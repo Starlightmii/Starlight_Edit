@@ -1,0 +1,2875 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>LUMEN BIO — Living Cellular &amp; Xenobiological Optical UI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+
+  <style>
+    /* ==========================================================================
+       1. CORE RESET & XENOBIOLOGICAL OLED DESIGN TOKENS
+       ========================================================================== */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    :root {
+      --motion-mult: 1;
+      --ease-bio: cubic-bezier(0.22, 1, 0.36, 1);
+      --dur-fast: calc(0.18s * var(--motion-mult));
+      --dur-med: calc(0.38s * var(--motion-mult));
+      --dur-slow: calc(0.58s * var(--motion-mult));
+
+      --ink-primary: #F4F9FF;
+      --ink-secondary: #98A9BE;
+      --ink-muted: rgba(152, 169, 190, 0.62);
+      --hairline: rgba(255, 255, 255, 0.10);
+      --surface-tint: rgba(255, 255, 255, 0.042);
+      --surface-hover: rgba(255, 255, 255, 0.09);
+      --input-bg: rgba(0, 0, 0, 0.44);
+      --accent: #00F2FE;
+      --accent-soft: rgba(0, 242, 254, 0.16);
+      --danger: #FF3366;
+      --success: #00FFAA;
+      --warn: #FFB800;
+      --text-shadow: 0 1px 10px rgba(0, 0, 0, 0.78);
+
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-display: 'Space Grotesk', sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+    }
+
+    body.slow-mo {
+      --motion-mult: 3.6;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background-color: #000000;
+      color: var(--ink-primary);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+      touch-action: none;
+    }
+
+    button, input, textarea, select {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    .tabular { font-variant-numeric: tabular-nums; }
+
+    ::-webkit-scrollbar { width: 4px; height: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--hairline); border-radius: 99px; }
+
+    /* ==========================================================================
+       2. WEBGL MEMBRANE CANVAS + MICROSCOPIC ABYSSAL LIFE CANVAS
+       ========================================================================== */
+    #glCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      display: block;
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    #microCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      display: block;
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    body.no-webgl {
+      background: radial-gradient(circle at 50% 30%, #06131c 0%, #000000 75%);
+    }
+    body.no-webgl [data-sdf] {
+      background: rgba(8, 16, 24, 0.72);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border: 1px solid rgba(0, 242, 254, 0.24);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75);
+    }
+
+    /* ==========================================================================
+       3. EDITORIAL WATERMARK, SNAP GUIDES & ZEN IMMERSION
+       ========================================================================== */
+    .abyss-watermark {
+      position: fixed;
+      inset: 0;
+      z-index: 3;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      transition: opacity var(--dur-med) ease;
+    }
+
+    .watermark-title {
+      font-family: var(--font-display);
+      font-size: clamp(3.2rem, 9.5vw, 8.2rem);
+      font-weight: 700;
+      letter-spacing: 0.24em;
+      padding-left: 0.24em;
+      color: rgba(255, 255, 255, 0.036);
+      line-height: 1;
+    }
+
+    .watermark-sub {
+      margin-top: 10px;
+      font-family: var(--font-mono);
+      font-size: 0.64rem;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.22);
+    }
+
+    body.zen-mode .abyss-watermark { opacity: 0.12; }
+    body.zen-mode .command-capsule:not(.expanded),
+    body.zen-mode .dock-shell { opacity: 0.26; }
+    body.zen-mode .command-capsule:hover,
+    body.zen-mode .dock-shell:hover { opacity: 1; }
+
+    .snap-guide {
+      position: fixed;
+      z-index: 18;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.1s ease;
+    }
+    .snap-guide.v {
+      top: 0; bottom: 0; width: 1px;
+      background: linear-gradient(180deg, transparent, var(--accent), transparent);
+      box-shadow: 0 0 10px var(--accent);
+    }
+    .snap-guide.h {
+      left: 0; right: 0; height: 1px;
+      background: linear-gradient(90deg, transparent, var(--accent), transparent);
+      box-shadow: 0 0 10px var(--accent);
+    }
+    .snap-guide.visible { opacity: 0.85; }
+
+    /* ==========================================================================
+       4. UI STAGE & PIXEL-SYNCED SDF CONTAINERS
+       ========================================================================== */
+    #uiStage {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+    }
+
+    [data-sdf] {
+      pointer-events: auto;
+      background: transparent;
+      text-shadow: var(--text-shadow);
+    }
+
+    /* ==========================================================================
+       5. TOP LIVING COMMAND CAPSULE (⌘K SPOTLIGHT + BIO-ACOUSTICS)
+       ========================================================================== */
+    .command-capsule {
+      position: fixed;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 600px;
+      max-width: calc(100vw - 20px);
+      border-radius: 999px;
+      z-index: 50;
+      overflow: hidden;
+      transition:
+        width var(--dur-med) var(--ease-bio),
+        border-radius var(--dur-med) var(--ease-bio),
+        opacity var(--dur-med) ease;
+    }
+
+    .command-capsule.expanded {
+      width: 640px;
+      border-radius: 26px;
+    }
+
+    .capsule-bar {
+      height: 44px;
+      padding: 0 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .colony-tabs {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .colony-tab {
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--ink-secondary);
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all var(--dur-fast) ease;
+      white-space: nowrap;
+    }
+    .colony-tab:hover { color: var(--ink-primary); background: var(--surface-tint); }
+    .colony-tab.active {
+      color: var(--ink-primary);
+      background: var(--accent-soft);
+      border-color: var(--accent);
+    }
+
+    .capsule-right {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-family: var(--font-mono);
+      font-size: 0.69rem;
+      color: var(--ink-secondary);
+    }
+
+    .mini-timer-badge {
+      display: none;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      border: 1px solid var(--accent);
+      color: var(--ink-primary);
+      font-weight: 600;
+    }
+    .mini-timer-badge.running { display: inline-flex; }
+
+    .bio-eq {
+      display: none;
+      align-items: flex-end;
+      gap: 2px;
+      height: 12px;
+    }
+    .bio-eq.playing { display: inline-flex; }
+    .bio-eq span {
+      width: 2.5px;
+      background: var(--accent);
+      border-radius: 2px;
+      animation: eqPulse 0.72s ease-in-out infinite alternate;
+    }
+    .bio-eq span:nth-child(1) { height: 5px; animation-delay: 0s; }
+    .bio-eq span:nth-child(2) { height: 11px; animation-delay: 0.16s; }
+    .bio-eq span:nth-child(3) { height: 7px; animation-delay: 0.32s; }
+    .bio-eq span:nth-child(4) { height: 10px; animation-delay: 0.1s; }
+    @keyframes eqPulse {
+      from { transform: scaleY(0.35); opacity: 0.55; }
+      to   { transform: scaleY(1); opacity: 1; }
+    }
+
+    .cmd-trigger-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      border: 1px solid var(--hairline);
+      background: var(--surface-tint);
+      color: var(--ink-primary);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all var(--dur-fast) ease;
+    }
+    .cmd-trigger-btn:hover { background: var(--surface-hover); border-color: var(--accent); }
+
+    .capsule-drawer {
+      display: none;
+      padding: 0 16px 16px;
+      border-top: 1px solid var(--hairline);
+      flex-direction: column;
+      gap: 12px;
+    }
+    .command-capsule.expanded .capsule-drawer { display: flex; }
+
+    .cmd-search-input {
+      margin-top: 12px;
+      width: 100%;
+      background: var(--input-bg);
+      border: 1px solid var(--hairline);
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-size: 0.85rem;
+      outline: none;
+      user-select: text;
+    }
+    .cmd-search-input:focus { border-color: var(--accent); }
+    .cmd-search-input::placeholder { color: var(--ink-muted); }
+
+    .cmd-results {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      max-height: 190px;
+      overflow-y: auto;
+    }
+
+    .cmd-item {
+      border: none;
+      background: transparent;
+      padding: 8px 11px;
+      border-radius: 10px;
+      font-size: 0.8rem;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      transition: background var(--dur-fast) ease;
+    }
+    .cmd-item:hover { background: var(--surface-hover); }
+    .cmd-item .cmd-meta {
+      font-family: var(--font-mono);
+      font-size: 0.62rem;
+      color: var(--ink-muted);
+      padding: 2px 6px;
+      border-radius: 6px;
+      border: 1px solid var(--hairline);
+      white-space: nowrap;
+    }
+    .cmd-item.math-result {
+      background: var(--accent-soft);
+      border: 1px solid var(--accent);
+      font-family: var(--font-mono);
+      font-weight: 600;
+    }
+
+    /* Bio-Acoustic Soundscape Deck */
+    .audio-deck {
+      padding-top: 10px;
+      border-top: 1px solid var(--hairline);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .audio-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .audio-modes { display: flex; flex-wrap: wrap; gap: 5px; }
+    .audio-pill {
+      border: 1px solid var(--hairline);
+      background: transparent;
+      color: var(--ink-secondary);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-family: var(--font-mono);
+      font-size: 0.63rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all var(--dur-fast) ease;
+    }
+    .audio-pill:hover { background: var(--surface-tint); color: var(--ink-primary); }
+    .audio-pill.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--ink-primary);
+    }
+    .audio-viz-canvas {
+      width: 100%;
+      height: 28px;
+      border-radius: 8px;
+      background: var(--input-bg);
+      border: 1px solid var(--hairline);
+      display: block;
+    }
+
+    /* ==========================================================================
+       6. LIVING ORGANISM CARDS & AUTONOMOUS SINGLE-CELL SPORES
+       ========================================================================== */
+    .bio-card {
+      position: fixed;
+      top: 0;
+      left: 0;
+      border-radius: 28px;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      will-change: transform;
+      transition: border-radius var(--dur-med) var(--ease-bio);
+    }
+
+    .bio-card.highlight-pulse {
+      outline: 2px solid var(--accent);
+      outline-offset: 3px;
+    }
+
+    /* Single-Cell Spore Contraction Mode */
+    .bio-card.spore {
+      width: 148px !important;
+      height: 46px !important;
+      border-radius: 999px !important;
+      justify-content: center;
+      align-items: center;
+      cursor: pointer;
+    }
+    .bio-card.spore .card-inner,
+    .bio-card.spore .resize-handle { display: none !important; }
+
+    .spore-view {
+      display: none;
+      align-items: center;
+      gap: 8px;
+      padding: 0 14px;
+      font-family: var(--font-mono);
+      font-size: 0.69rem;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      pointer-events: none;
+    }
+    .bio-card.spore .spore-view { display: flex; }
+
+    .spore-nucleus {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 12px var(--accent);
+      flex-shrink: 0;
+      animation: bioPulse 2.2s ease-in-out infinite;
+    }
+    @keyframes bioPulse {
+      0%, 100% { transform: scale(0.85); opacity: 0.7; }
+      50%      { transform: scale(1.25); opacity: 1; }
+    }
+
+    .card-inner {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100%;
+      padding: 16px 18px 16px;
+      gap: 11px;
+      overflow: hidden;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-bottom: 9px;
+      border-bottom: 1px solid var(--hairline);
+      cursor: grab;
+      flex-shrink: 0;
+    }
+    .card-header:active { cursor: grabbing; }
+
+    .card-title-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .card-label {
+      font-family: var(--font-mono);
+      font-size: 0.64rem;
+      font-weight: 600;
+      letter-spacing: 0.13em;
+      text-transform: uppercase;
+      color: var(--ink-secondary);
+      white-space: nowrap;
+    }
+
+    .card-win-btns { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+
+    .win-btn {
+      width: 21px;
+      height: 21px;
+      border-radius: 50%;
+      border: 1px solid var(--hairline);
+      background: var(--surface-tint);
+      color: var(--ink-secondary);
+      font-size: 0.74rem;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: all var(--dur-fast) ease;
+    }
+    .win-btn:hover { background: var(--surface-hover); color: var(--ink-primary); }
+    .win-btn.close:hover { background: rgba(255, 51, 102, 0.35); color: #fff; border-color: var(--danger); }
+
+    .resize-handle {
+      position: absolute;
+      right: 5px;
+      bottom: 5px;
+      width: 18px;
+      height: 18px;
+      cursor: nwse-resize;
+      z-index: 5;
+      opacity: 0.4;
+      transition: opacity var(--dur-fast) ease;
+    }
+    .resize-handle:hover { opacity: 1; }
+    .resize-handle::after {
+      content: '';
+      position: absolute;
+      right: 5px;
+      bottom: 5px;
+      width: 7px;
+      height: 7px;
+      border-right: 2px solid var(--ink-secondary);
+      border-bottom: 2px solid var(--ink-secondary);
+      border-radius: 1px;
+    }
+
+    /* Shared Micro Controls */
+    .micro-btn {
+      border: 1px solid var(--hairline);
+      background: var(--surface-tint);
+      color: var(--ink-primary);
+      padding: 4px 9px;
+      border-radius: 9px;
+      font-family: var(--font-mono);
+      font-size: 0.65rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all var(--dur-fast) ease;
+      white-space: nowrap;
+    }
+    .micro-btn:hover { background: var(--surface-hover); border-color: var(--accent); }
+    .micro-btn.active { background: var(--accent-soft); border-color: var(--accent); color: var(--ink-primary); }
+
+    .card-input {
+      background: var(--input-bg);
+      border: 1px solid var(--hairline);
+      border-radius: 10px;
+      padding: 7px 10px;
+      font-size: 0.8rem;
+      outline: none;
+      width: 100%;
+      user-select: text;
+    }
+    .card-input:focus { border-color: var(--accent); }
+    .card-input::placeholder { color: var(--ink-muted); }
+
+    /* ==========================================================================
+       7. DAILY-DRIVER ORGANISM CARD INTERIORS
+       ========================================================================== */
+
+    /* 1. Nucleus Note Cell */
+    .note-title-inp {
+      background: transparent;
+      border: none;
+      outline: none;
+      font-family: var(--font-display);
+      font-size: 1.04rem;
+      font-weight: 600;
+      width: 100%;
+      user-select: text;
+    }
+    .note-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+    .note-textarea, .note-preview {
+      flex: 1;
+      width: 100%;
+      min-height: 90px;
+      background: var(--input-bg);
+      border: 1px solid var(--hairline);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 0.78rem;
+      line-height: 1.58;
+      overflow-y: auto;
+      user-select: text;
+    }
+    .note-textarea { font-family: var(--font-mono); resize: none; outline: none; }
+    .note-textarea:focus { border-color: var(--accent); }
+    .note-preview { display: none; font-family: var(--font-sans); }
+    .note-preview h2, .note-preview h3 { font-family: var(--font-display); margin: 4px 0; font-size: 0.96rem; }
+    .note-preview code { font-family: var(--font-mono); background: var(--surface-hover); padding: 1px 5px; border-radius: 4px; font-size: 0.72rem; }
+    .note-preview ul { padding-left: 16px; margin: 4px 0; }
+    .note-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 0.62rem;
+      color: var(--ink-muted);
+    }
+
+    /* 2. Task Organism (Metabolism Checklist) */
+    .task-summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .task-add-row { display: flex; gap: 6px; }
+    .task-prio-select {
+      background: var(--input-bg);
+      border: 1px solid var(--hairline);
+      border-radius: 10px;
+      padding: 0 7px;
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      outline: none;
+      cursor: pointer;
+    }
+    .task-list { flex: 1; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; padding-right: 2px; }
+    .task-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 10px;
+      border-radius: 10px;
+      background: var(--surface-tint);
+      border: 1px solid var(--hairline);
+      font-size: 0.79rem;
+    }
+    .task-row.done .task-text { text-decoration: line-through; opacity: 0.45; }
+    .task-left { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; cursor: pointer; }
+    .task-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .prio-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+    .prio-dot.High { background: #FF3366; box-shadow: 0 0 8px #FF3366; }
+    .prio-dot.Med  { background: #FFB800; box-shadow: 0 0 8px #FFB800; }
+    .prio-dot.Low  { background: #00FFAA; box-shadow: 0 0 8px #00FFAA; }
+
+    /* 3. Bio-Pulse Chronometer */
+    .pomo-center { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
+    .pomo-ring-wrap { position: relative; width: 132px; height: 132px; display: grid; place-items: center; }
+    .pomo-ring-wrap.pulsing svg { animation: heartBeat 2.4s ease-in-out infinite; }
+    @keyframes heartBeat {
+      0%, 100% { transform: rotate(-90deg) scale(1); }
+      50%      { transform: rotate(-90deg) scale(1.045); }
+    }
+    .pomo-time { position: absolute; font-family: var(--font-mono); font-size: 1.5rem; font-weight: 700; letter-spacing: 0.04em; }
+    .pomo-stats {
+      display: flex; justify-content: space-between; width: 100%;
+      padding-top: 8px; border-top: 1px solid var(--hairline);
+      font-family: var(--font-mono); font-size: 0.64rem; color: var(--ink-secondary);
+    }
+
+    /* 4. Smart Utility Cell */
+    .tool-tabs { display: flex; gap: 5px; }
+    .calc-result-box {
+      padding: 8px 12px; border-radius: 12px;
+      background: var(--accent-soft); border: 1px solid var(--accent);
+      display: flex; justify-content: space-between; align-items: center;
+      font-family: var(--font-mono); cursor: pointer;
+    }
+    .calc-history { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; min-height: 52px; }
+    .calc-hist-row {
+      display: flex; justify-content: space-between; padding: 5px 9px;
+      border-radius: 7px; background: var(--surface-tint);
+      font-family: var(--font-mono); font-size: 0.69rem; cursor: pointer;
+    }
+    .harmony-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+    .harmony-chip { height: 32px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.25); cursor: pointer; }
+
+    /* 5. Spore Vault */
+    .vault-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+    .vault-item {
+      padding: 8px 10px; border-radius: 10px;
+      background: var(--surface-tint); border: 1px solid var(--hairline);
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .vault-code { font-family: var(--font-mono); font-size: 0.69rem; color: var(--ink-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    /* 6. Habit Colony */
+    .habit-header-days {
+      display: grid; grid-template-columns: 1fr repeat(7, 20px) 22px; gap: 4px;
+      align-items: center; font-family: var(--font-mono); font-size: 0.58rem;
+      color: var(--ink-muted); text-align: center; padding: 0 4px;
+    }
+    .habit-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+    .habit-row {
+      display: grid; grid-template-columns: 1fr repeat(7, 20px) 22px; gap: 4px;
+      align-items: center; padding: 6px; border-radius: 10px;
+      background: var(--surface-tint); border: 1px solid var(--hairline);
+    }
+    .habit-name { font-size: 0.76rem; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .habit-dot {
+      width: 16px; height: 16px; margin: 0 auto; border-radius: 50%;
+      border: 1px solid var(--hairline); background: transparent; cursor: pointer;
+      transition: all var(--dur-fast) var(--ease-bio);
+    }
+    .habit-dot:hover { border-color: var(--accent); transform: scale(1.18); }
+    .habit-dot.on {
+      background: var(--accent); border-color: var(--accent);
+      box-shadow: 0 0 11px var(--accent);
+      animation: bioPulse 2.8s ease-in-out infinite;
+    }
+
+    /* ==========================================================================
+       8. BOTTOM COLONY DOCK, 6 MITOSIS DAUGHTER SPORES & BIO-LAB POPOVER
+       ========================================================================== */
+    .dock-shell {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      height: 54px;
+      padding: 0 12px;
+      border-radius: 999px;
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: opacity var(--dur-med) ease;
+    }
+
+    .dock-btn {
+      position: relative;
+      height: 36px;
+      padding: 0 13px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--ink-secondary);
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      transition: all var(--dur-fast) ease;
+      white-space: nowrap;
+    }
+    .dock-btn:hover, .dock-btn.active { color: var(--ink-primary); background: var(--surface-tint); }
+    .dock-btn.nucleus-btn {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--ink-primary);
+      box-shadow: 0 0 16px var(--accent-soft);
+    }
+
+    .dock-divider { width: 1px; height: 20px; background: var(--hairline); }
+
+    /* 6 Living Mitosis Daughter Spores */
+    .mitosis-spore {
+      position: fixed;
+      top: 0;
+      left: 0;
+      height: 36px;
+      padding: 0 13px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      z-index: 48;
+      font-family: var(--font-mono);
+      font-size: 0.69rem;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      will-change: transform, opacity;
+      transition: opacity var(--dur-fast) ease;
+      white-space: nowrap;
+    }
+    .mitosis-spore.visible { opacity: 1; pointer-events: auto; }
+
+    /* Bio-Lab Popover */
+    .dock-popover {
+      position: fixed;
+      bottom: 84px;
+      left: 50%;
+      transform: translateX(-50%) translateY(10px) scale(0.96);
+      width: 372px;
+      max-width: calc(100vw - 24px);
+      border-radius: 26px;
+      padding: 16px 18px;
+      z-index: 52;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity var(--dur-med) ease, transform var(--dur-med) var(--ease-bio);
+    }
+    .dock-popover.open {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateX(-50%) translateY(0) scale(1);
+    }
+
+    .biome-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+    .biome-btn {
+      display: flex; align-items: center; gap: 8px;
+      padding: 6px 9px; border-radius: 10px;
+      border: 1px solid var(--hairline); background: var(--surface-tint);
+      color: var(--ink-primary); font-family: var(--font-mono); font-size: 0.63rem; font-weight: 600;
+      cursor: pointer; text-align: left; transition: all var(--dur-fast) ease;
+    }
+    .biome-btn:hover { background: var(--surface-hover); border-color: var(--accent); }
+    .biome-btn.active { background: var(--accent-soft); border-color: var(--accent); }
+    .biome-orb { width: 13px; height: 13px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.35); flex-shrink: 0; }
+
+    .swatch-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .tint-dot {
+      width: 24px; height: 24px; border-radius: 50%; border: 2px solid transparent;
+      cursor: pointer; transition: transform var(--dur-fast) ease, border-color var(--dur-fast) ease;
+    }
+    .tint-dot:hover, .tint-dot.active { transform: scale(1.16); border-color: #ffffff; }
+
+    .slider-row { display: flex; flex-direction: column; gap: 3px; }
+    .slider-meta { display: flex; justify-content: space-between; font-size: 0.71rem; }
+    .slider-meta .val { font-family: var(--font-mono); color: var(--accent); }
+
+    .bio-range {
+      width: 100%; appearance: none; -webkit-appearance: none;
+      height: 4px; border-radius: 99px; background: var(--hairline); outline: none; cursor: pointer;
+    }
+    .bio-range::-webkit-slider-thumb {
+      appearance: none; -webkit-appearance: none;
+      width: 13px; height: 13px; border-radius: 50%; background: var(--ink-primary); cursor: pointer;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      top: 68px;
+      left: 50%;
+      transform: translate(-50%, -10px);
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: rgba(4, 8, 12, 0.94);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #F8FAFC;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 80;
+      transition: opacity 0.2s ease, transform 0.28s var(--ease-bio);
+    }
+    .toast.show { opacity: 1; pointer-events: auto; transform: translate(-50%, 0); }
+    .toast-undo {
+      border: 1px solid var(--accent);
+      background: var(--accent-soft);
+      color: #fff;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.65rem;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 1. Full-Viewport 60fps WebGL Cellular Membrane Shader -->
+  <canvas id="glCanvas"></canvas>
+
+  <!-- 2. Ambient Microscopic Abyssal Plankton & Flagellates 2D Layer -->
+  <canvas id="microCanvas"></canvas>
+
+  <!-- 3. Editorial Watermark & Magnetic Alignment Snap Guides -->
+  <div class="abyss-watermark" aria-hidden="true">
+    <div class="watermark-title">LUMEN BIO</div>
+    <div class="watermark-sub" id="watermarkSub">01 FOCUS // PITCH BLACK ABYSS // ⌘K SPOTLIGHT</div>
+  </div>
+  <div class="snap-guide v" id="snapV"></div>
+  <div class="snap-guide h" id="snapH"></div>
+
+  <!-- 4. Crisp Pixel-Synced DOM Interface -->
+  <div id="uiStage">
+
+    <!-- Top Living Command Capsule -->
+    <header class="command-capsule" id="commandCapsule" data-sdf="capsule">
+      <div class="capsule-bar">
+        <div class="colony-tabs" id="colonyTabs">
+          <button class="colony-tab active" data-ws="focus">01 Focus</button>
+          <button class="colony-tab" data-ws="studio">02 Studio</button>
+          <button class="colony-tab" data-ws="vault">03 Vault</button>
+        </div>
+
+        <div class="capsule-right">
+          <span class="mini-timer-badge tabular" id="miniTimerBadge">⏱ 25:00</span>
+          <span class="bio-eq" id="bioEq" title="Bio-Acoustic Soundscape Active"><span></span><span></span><span></span><span></span></span>
+          <span id="liveClock" class="tabular">00:00</span>
+          <button class="cmd-trigger-btn" id="cmdTriggerBtn">⌘K</button>
+        </div>
+      </div>
+
+      <div class="capsule-drawer">
+        <input type="text" class="cmd-search-input" id="cmdInput" placeholder="Search notes, tasks, snippets, spawn organisms, or type '= 1440 / 16'..." autocomplete="off" />
+        <div class="cmd-results" id="cmdResults"></div>
+
+        <!-- Bio-Acoustic Soundscape Deck -->
+        <div class="audio-deck">
+          <div class="audio-top">
+            <div class="audio-modes" id="audioModes">
+              <button class="audio-pill active" data-amb="off">Silent</button>
+              <button class="audio-pill" data-amb="abyss">Abyssal Drone</button>
+              <button class="audio-pill" data-amb="cyto">Cytoplasmic Hum</button>
+              <button class="audio-pill" data-amb="rain">Bio-Rain</button>
+              <button class="audio-pill" data-amb="neural">40Hz Neural</button>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;width:108px;">
+              <span style="font-family:var(--font-mono);font-size:0.6rem;color:var(--ink-muted);">VOL</span>
+              <input type="range" class="bio-range" id="ambVol" min="0" max="1" step="0.02" value="0.5" />
+            </div>
+          </div>
+          <canvas class="audio-viz-canvas" id="audioVizCanvas" width="580" height="28"></canvas>
+        </div>
+      </div>
+    </header>
+
+    <!-- Dynamic Living Organism Cards Layer -->
+    <main id="cardsLayer"></main>
+
+    <!-- 6 Living Mitosis Daughter Spores -->
+    <button class="mitosis-spore" data-spawn="note" data-sdf="bud0">✎ Note Cell</button>
+    <button class="mitosis-spore" data-spawn="tasks" data-sdf="bud1">☑ Task Organism</button>
+    <button class="mitosis-spore" data-spawn="timer" data-sdf="bud2">⏱ Pulse Timer</button>
+    <button class="mitosis-spore" data-spawn="calc" data-sdf="bud3">⌘ Calc &amp; Color</button>
+    <button class="mitosis-spore" data-spawn="vault" data-sdf="bud4">{} Spore Vault</button>
+    <button class="mitosis-spore" data-spawn="habits" data-sdf="bud5">◉ Habit Colony</button>
+
+    <!-- Bottom Colony Dock -->
+    <nav class="dock-shell" id="dockShell" data-sdf="dock" aria-label="Colony Dock">
+      <button class="dock-btn nucleus-btn" id="dockMitosisBtn">◎ + Mitosis</button>
+      <div class="dock-divider"></div>
+      <button class="dock-btn" id="dockSnapBtn" title="Tidy Colony Bento Snap">⊞ Colony Snap</button>
+      <button class="dock-btn" id="dockZenBtn" title="Toggle Zen Immersion (Z)">◯ Zen</button>
+      <button class="dock-btn" id="dockLabBtn">◈ Bio-Lab</button>
+    </nav>
+
+    <!-- Bio-Lab Popover -->
+    <aside class="dock-popover" id="bioLabPopover" data-sdf="popLab">
+      <div class="card-header" style="cursor:default;padding-bottom:6px;">
+        <span class="card-label">Bio-Lab // Xenobiology</span>
+        <button class="win-btn close" id="closeLabPop">×</button>
+      </div>
+
+      <div class="biome-grid" id="biomeGrid">
+        <button class="biome-btn active" data-biome="abyss"><span class="biome-orb" style="background:#000000;"></span>Pitch Black Abyss</button>
+        <button class="biome-btn" data-biome="trench"><span class="biome-orb" style="background:linear-gradient(135deg,#021526,#00F2FE);"></span>Deep Trench</button>
+        <button class="biome-btn" data-biome="amber"><span class="biome-orb" style="background:linear-gradient(135deg,#140B02,#FFB800);"></span>Xenospore Amber</button>
+        <button class="biome-btn" data-biome="crimson"><span class="biome-orb" style="background:linear-gradient(135deg,#180206,#FF3366);"></span>Crimson Symbiote</button>
+        <button class="biome-btn" data-biome="amoeba"><span class="biome-orb" style="background:linear-gradient(135deg,#00FFAA,#D946EF);"></span>Iridescent Amoeba</button>
+        <button class="biome-btn" id="btnUploadSpecimen"><span class="biome-orb" style="background:conic-gradient(#00F2FE,#A855F7,#FFB800,#00F2FE);"></span>↑ Custom Specimen</button>
+      </div>
+      <input type="file" id="specimenInput" accept="image/*" hidden />
+
+      <div class="swatch-row" id="tintRow" title="Bioluminescent Membrane Tint"></div>
+
+      <div class="slider-row">
+        <div class="slider-meta"><span>Membrane Fluidity</span><span class="val tabular" id="valFluidity">1.00</span></div>
+        <input type="range" class="bio-range" id="slFluidity" min="0" max="2.2" step="0.05" value="1.0" />
+      </div>
+      <div class="slider-row">
+        <div class="slider-meta"><span>Symbiosis Merge</span><span class="val tabular" id="valMerge">34px</span></div>
+        <input type="range" class="bio-range" id="slMerge" min="0" max="64" step="1" value="34" />
+      </div>
+      <div class="slider-row">
+        <div class="slider-meta"><span>Bioluminescence</span><span class="val tabular" id="valBio">1.20</span></div>
+        <input type="range" class="bio-range" id="slBio" min="0.2" max="2.2" step="0.05" value="1.2" />
+      </div>
+      <div class="slider-row">
+        <div class="slider-meta"><span>Refraction &amp; Prism</span><span class="val tabular" id="valPrism">1.05</span></div>
+        <input type="range" class="bio-range" id="slPrism" min="0" max="2.4" step="0.05" value="1.05" />
+      </div>
+
+      <div style="display:flex;flex-wrap:wrap;gap:5px;padding-top:6px;border-top:1px solid var(--hairline);">
+        <button class="micro-btn active" id="togAmoebaBtn">Amoeba Cursor: ON</button>
+        <button class="micro-btn active" id="togPlanktonBtn">Plankton: ON</button>
+        <button class="micro-btn active" id="togSoundBtn">Sound: ON</button>
+        <button class="micro-btn" id="togSlowBtn">0.25x Slow-Mo</button>
+      </div>
+
+      <div style="display:flex;flex-wrap:wrap;gap:5px;padding-top:6px;border-top:1px solid var(--hairline);">
+        <button class="micro-btn" id="btnExportJson">Export JSON</button>
+        <button class="micro-btn" id="btnImportJson">Import JSON</button>
+        <input type="file" id="importJsonInput" accept="application/json" hidden />
+        <button class="micro-btn" id="btnExportMd">Notes .md</button>
+        <button class="micro-btn" id="btnResetWs" style="color:var(--danger);">Reset</button>
+      </div>
+    </aside>
+
+  </div>
+
+  <!-- Toast Notification -->
+  <div class="toast" id="toast">
+    <span id="toastMsg">Saved</span>
+    <button class="toast-undo" id="toastUndoBtn" style="display:none;">Undo</button>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* ======================================================================
+         1. CONSTANTS, BIOMES, TINTS & INITIAL COLONY LAYOUT
+         ====================================================================== */
+      const STORAGE_KEY = 'lumen_bio_colony_v1';
+
+      const BIOMES = {
+        abyss:    { id: 0, label: 'PITCH BLACK ABYSS' },
+        trench:   { id: 1, label: 'DEEP TRENCH' },
+        amber:    { id: 2, label: 'XENOSPORE AMBER' },
+        crimson:  { id: 3, label: 'CRIMSON SYMBIOTE' },
+        amoeba:   { id: 4, label: 'IRIDESCENT AMOEBA' },
+        specimen: { id: 5, label: 'CUSTOM SPECIMEN' }
+      };
+
+      const TINTS = [
+        { name: 'Cyan Jelly',    hex: '#00F2FE', rgb: [0.00, 0.95, 1.00] },
+        { name: 'Acid Spore',    hex: '#00FFAA', rgb: [0.00, 1.00, 0.67] },
+        { name: 'Ultraviolet',   hex: '#B366FF', rgb: [0.70, 0.40, 1.00] },
+        { name: 'Crimson Pulse', hex: '#FF3366', rgb: [1.00, 0.20, 0.40] },
+        { name: 'Solar Amber',   hex: '#FFB800', rgb: [1.00, 0.72, 0.00] },
+        { name: 'Pure Ice',      hex: '#E2F3FF', rgb: [0.89, 0.95, 1.00] }
+      ];
+
+      function defaultOrganisms() {
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        const padX = Math.max(24, Math.floor((w - 940) * 0.5));
+        const leftW = Math.min(430, Math.floor((w - padX * 2 - 28) * 0.52));
+        const rightW = Math.min(390, Math.floor((w - padX * 2 - 28) * 0.48));
+        const rightX = padX + leftW + 28;
+        const topY = 80;
+        const topH = Math.max(255, Math.min(300, Math.floor((h - 195) * 0.52)));
+        const botY = topY + topH + 22;
+        const botH = Math.max(220, Math.min(265, h - botY - 92));
+
+        return [
+          // === 01 FOCUS: 3 Spacious Living Cells + 1 Drifting Autonomous Spore ===
+          {
+            id: 'bio_note', ws: 'focus', type: 'note',
+            x: padX, y: topY, w: leftW, h: topH, collapsed: false, phase: 0.4,
+            data: {
+              title: 'LUMEN BIO // Field Guide',
+              preview: false,
+              content: '## Living Cellular UI\n- Drag any organism near another to watch their **cell membranes stretch & fuse**.\n- Click **–** (or double-click header) to contract a card into a drifting **single-cell spore**.\n- Press **⌘K** for Spotlight search, inline math (`= 1440 / 16`), & Bio-Acoustics.'
+            }
+          },
+          {
+            id: 'bio_tasks', ws: 'focus', type: 'tasks',
+            x: rightX, y: topY, w: rightW, h: topH, collapsed: false, phase: 1.9,
+            data: {
+              filter: 'All',
+              items: [
+                { id: 't1', text: 'Drag two cards close to trigger symbiosis fusion', prio: 'High', done: false },
+                { id: 't2', text: 'Click + Mitosis to bud a new daughter organism', prio: 'Med', done: false },
+                { id: 't3', text: 'Explore 6 alien biomes inside the Bio-Lab', prio: 'Low', done: true }
+              ]
+            }
+          },
+          {
+            id: 'bio_timer', ws: 'focus', type: 'timer',
+            x: padX, y: botY, w: Math.min(340, leftW), h: botH, collapsed: false, phase: 3.4,
+            data: { presetSec: 1500, leftSec: 1500 }
+          },
+          {
+            id: 'bio_spore_habits', ws: 'focus', type: 'habits',
+            x: rightX + 60, y: botY + 80, w: 360, h: 270, collapsed: true, phase: 5.1,
+            vx: 0.25, vy: -0.18,
+            data: {
+              items: [
+                { id: 'h1', name: 'Deep Focus', days: [1, 1, 1, 1, 0, 0, 0] },
+                { id: 'h2', name: 'Hydrate 3L', days: [1, 1, 0, 1, 1, 0, 0] },
+                { id: 'h3', name: 'Read 20m',   days: [0, 1, 1, 1, 1, 0, 0] }
+              ]
+            }
+          },
+
+          // === 02 STUDIO ===
+          {
+            id: 'st_calc', ws: 'studio', type: 'calc',
+            x: padX, y: topY, w: 340, h: 350, collapsed: false, phase: 0.9,
+            data: { tab: 'math', expr: '1440 / 16', history: ['1440 / 16 = 90', '1920 * 0.618 = 1186.56'], color: '#00F2FE', unitType: 'px-rem', unitVal: '16' }
+          },
+          {
+            id: 'st_vault', ws: 'studio', type: 'vault',
+            x: padX + 368, y: topY, w: 360, h: 350, collapsed: false, phase: 2.6,
+            data: {
+              items: [
+                { id: 'v1', title: 'Bio Spring Curve', cat: 'Code', body: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+                { id: 'v2', title: 'OLED Pitch Black', cat: 'Token', body: 'background: #000000; color: #F4F9FF;' }
+              ]
+            }
+          },
+
+          // === 03 VAULT ===
+          {
+            id: 'va_vault', ws: 'vault', type: 'vault',
+            x: padX, y: topY, w: leftW, h: 360, collapsed: false, phase: 1.2,
+            data: {
+              items: [
+                { id: 'vv1', title: 'UX Audit Prompt', cat: 'Prompt', body: 'Review this layout for spatial clarity, contrast, and motion hierarchy.' },
+                { id: 'vv2', title: 'Git Amend', cat: 'Command', body: 'git commit --amend --no-edit' }
+              ]
+            }
+          }
+        ];
+      }
+
+      const state = {
+        ws: 'focus',
+        biome: 'abyss',
+        tintHex: '#00F2FE',
+        tintRgb: [0.0, 0.95, 1.0],
+        fluidity: 1.0,
+        merge: 34,
+        biolum: 1.2,
+        prism: 1.05,
+        amoebaCursor: true,
+        planktonOn: true,
+        soundOn: true,
+        slowMo: false,
+        zenMode: false,
+        ambientMode: 'off',
+        ambientVol: 0.5,
+        focusStats: { sessions: 1, minutes: 25 },
+        cards: [],
+        // Ephemeral runtime state
+        cmdOpen: false,
+        mitosisOpen: false,
+        labOpen: false,
+        pointer: { x: window.innerWidth * 0.5, y: window.innerHeight * 0.4 },
+        smoothMouse: { x: window.innerWidth * 0.5, y: window.innerHeight * 0.4 },
+        amoebaNodes: [
+          { x: window.innerWidth * 0.5, y: window.innerHeight * 0.4 },
+          { x: window.innerWidth * 0.5, y: window.innerHeight * 0.4 },
+          { x: window.innerWidth * 0.5, y: window.innerHeight * 0.4 }
+        ],
+        shaderTime: 0,
+        photoAspect: 1.5,
+        ripples: [],
+        topZ: 25
+      };
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            ws: state.ws, biome: state.biome, tintHex: state.tintHex,
+            fluidity: state.fluidity, merge: state.merge, biolum: state.biolum, prism: state.prism,
+            amoebaCursor: state.amoebaCursor, planktonOn: state.planktonOn, soundOn: state.soundOn, slowMo: state.slowMo,
+            focusStats: state.focusStats, cards: state.cards
+          }));
+        } catch (_) {}
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) { state.cards = defaultOrganisms(); return; }
+          const p = JSON.parse(raw);
+          if (p.ws) state.ws = p.ws;
+          if (p.biome && BIOMES[p.biome]) state.biome = p.biome;
+          if (p.tintHex) {
+            const f = TINTS.find((t) => t.hex === p.tintHex);
+            if (f) { state.tintHex = f.hex; state.tintRgb = f.rgb; }
+          }
+          ['fluidity','merge','biolum','prism'].forEach((k) => { if (typeof p[k] === 'number') state[k] = p[k]; });
+          ['amoebaCursor','planktonOn','soundOn','slowMo'].forEach((k) => { if (typeof p[k] === 'boolean') state[k] = p[k]; });
+          if (p.focusStats) state.focusStats = p.focusStats;
+          state.cards = Array.isArray(p.cards) && p.cards.length ? p.cards : defaultOrganisms();
+        } catch (_) {
+          state.cards = defaultOrganisms();
+        }
+      }
+
+      /* ======================================================================
+         2. UTILITIES: TOAST, CLIPBOARD, MATH, MARKDOWN & COLOR
+         ====================================================================== */
+      let toastTimer = null;
+      const toastEl = document.getElementById('toast');
+      const toastMsg = document.getElementById('toastMsg');
+      const toastUndoBtn = document.getElementById('toastUndoBtn');
+
+      function showToast(msg, onUndo = null) {
+        toastMsg.textContent = msg;
+        if (onUndo) {
+          toastUndoBtn.style.display = 'inline-block';
+          toastUndoBtn.onclick = () => { onUndo(); toastEl.classList.remove('show'); };
+        } else {
+          toastUndoBtn.style.display = 'none';
+          toastUndoBtn.onclick = null;
+        }
+        toastEl.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove('show'), onUndo ? 4500 : 2200);
+      }
+
+      function copyText(text, label = 'Copied to clipboard') {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); } catch (_) {}
+        document.body.removeChild(ta);
+        playWetPlop(true);
+        showToast(label);
+      }
+
+      function escapeHtml(str) {
+        return String(str).replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+      }
+
+      function renderMarkdownLite(md) {
+        let html = escapeHtml(md)
+          .replace(/^### (.*)$/gm, '<h3>$1</h3>')
+          .replace(/^## (.*)$/gm, '<h2>$1</h2>')
+          .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+          .replace(/`([^`]+)`/g, '<code>$1</code>')
+          .replace(/^- \[x\] (.*)$/gm, '<li>☑ $1</li>')
+          .replace(/^- \[ \] (.*)$/gm, '<li>☐ $1</li>')
+          .replace(/^- (.*)$/gm, '<li>$1</li>');
+        return html.replace(/(<li>.*<\/li>)/gs, '<ul>$1</ul>').replace(/\n/g, '<br/>');
+      }
+
+      function safeEvalMath(expr) {
+        const clean = expr.trim().replace(/^=/, '').trim();
+        if (!clean) return null;
+        const sanitized = clean
+          .replace(/\bpi\b/gi, 'Math.PI')
+          .replace(/\bsqrt\b/gi, 'Math.sqrt')
+          .replace(/(\d+(?:\.\d+)?)%/g, '($1/100)')
+          .replace(/\^/g, '**');
+        if (!/^[0-9+\-*/().,\sMathPIsqrt]+$/.test(sanitized)) return null;
+        try {
+          const val = Function('"use strict"; return (' + sanitized + ');')();
+          if (typeof val === 'number' && Number.isFinite(val)) return Math.round(val * 100000) / 100000;
+        } catch (_) {}
+        return null;
+      }
+
+      function hexToRgbHsl(hex) {
+        const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+        if (!m) return { rgb: 'rgb(0, 242, 254)', hsl: 'hsl(183, 100%, 50%)', h: 183, s: 100, l: 50 };
+        const r = parseInt(m[1], 16), g = parseInt(m[2], 16), b = parseInt(m[3], 16);
+        const rn = r / 255, gn = g / 255, bn = b / 255;
+        const max = Math.max(rn, gn, bn), min = Math.min(rn, gn, bn);
+        let h = 0, s = 0, l = (max + min) / 2;
+        if (max !== min) {
+          const d = max - min;
+          s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+          if (max === rn) h = (gn - bn) / d + (gn < bn ? 6 : 0);
+          else if (max === gn) h = (bn - rn) / d + 2;
+          else h = (rn - gn) / d + 4;
+          h /= 6;
+        }
+        const hDeg = Math.round(h * 360), sPct = Math.round(s * 100), lPct = Math.round(l * 100);
+        return { rgb: `rgb(${r}, ${g}, ${b})`, hsl: `hsl(${hDeg}, ${sPct}%, ${lPct}%)`, h: hDeg, s: sPct, l: lPct };
+      }
+
+      function downloadFile(filename, content, type = 'text/markdown') {
+        const blob = new Blob([content], { type });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = filename;
+        a.click();
+        showToast(`Downloaded ${filename}`);
+      }
+
+      /* ======================================================================
+         3. PROCEDURAL BIO-ACOUSTIC WEB AUDIO ENGINE
+         ====================================================================== */
+      let audioCtx = null, ambGain = null, ambNodes = [];
+
+      function getAudio() {
+        if (!state.soundOn) return null;
+        if (!audioCtx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (Ctx) audioCtx = new Ctx();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+        return audioCtx;
+      }
+
+      function playWetPlop(up = true) {
+        const ctx = getAudio();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator(), g = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(up ? 240 : 480, now);
+        osc.frequency.exponentialRampToValueAtTime(up ? 640 : 185, now + 0.075);
+        g.gain.setValueAtTime(0.04, now);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.085);
+        osc.connect(g).connect(ctx.destination);
+        osc.start(now); osc.stop(now + 0.09);
+      }
+
+      function playBioChime() {
+        const ctx = getAudio();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        [392.0, 493.88, 587.33, 783.99].forEach((f, i) => {
+          const osc = ctx.createOscillator(), g = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(f, now + i * 0.048);
+          g.gain.setValueAtTime(0.0001, now + i * 0.048);
+          g.gain.linearRampToValueAtTime(0.036, now + i * 0.048 + 0.025);
+          g.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.048 + 0.7);
+          osc.connect(g).connect(ctx.destination);
+          osc.start(now + i * 0.048); osc.stop(now + i * 0.048 + 0.75);
+        });
+      }
+
+      function stopAmbient() {
+        ambNodes.forEach((n) => { try { n.stop(); } catch (_) {} try { n.disconnect(); } catch (_) {} });
+        ambNodes = [];
+        if (ambGain) { try { ambGain.disconnect(); } catch (_) {} ambGain = null; }
+        document.getElementById('bioEq').classList.remove('playing');
+      }
+
+      function setAmbient(mode) {
+        state.ambientMode = mode;
+        document.querySelectorAll('#audioModes .audio-pill').forEach((b) => b.classList.toggle('active', b.dataset.amb === mode));
+        stopAmbient();
+        if (mode === 'off') return;
+        const ctx = getAudio();
+        if (!ctx) return;
+        document.getElementById('bioEq').classList.add('playing');
+
+        ambGain = ctx.createGain();
+        ambGain.gain.setValueAtTime(0.0001, ctx.currentTime);
+        ambGain.gain.linearRampToValueAtTime(0.08 * state.ambientVol, ctx.currentTime + 0.4);
+        ambGain.connect(ctx.destination);
+
+        if (mode === 'abyss' || mode === 'cyto') {
+          const filt = ctx.createBiquadFilter();
+          filt.type = 'lowpass';
+          filt.frequency.value = mode === 'abyss' ? 190 : 340;
+          filt.connect(ambGain);
+          ambNodes.push(filt);
+          const freqs = mode === 'abyss' ? [48, 72, 96] : [110, 164.81, 220];
+          freqs.forEach((f, idx) => {
+            const o = ctx.createOscillator();
+            o.type = idx === 0 ? 'sine' : 'triangle';
+            o.frequency.value = f;
+            o.connect(filt); o.start();
+            ambNodes.push(o);
+          });
+        } else if (mode === 'rain') {
+          const bufSize = ctx.sampleRate * 2;
+          const buf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+          const data = buf.getChannelData(0);
+          for (let i = 0; i < bufSize; i++) data[i] = (Math.random() * 2 - 1) * 0.48;
+          const src = ctx.createBufferSource();
+          src.buffer = buf; src.loop = true;
+          const filt = ctx.createBiquadFilter();
+          filt.type = 'bandpass'; filt.frequency.value = 1350;
+          src.connect(filt).connect(ambGain);
+          src.start();
+          ambNodes.push(src, filt);
+        } else if (mode === 'neural') {
+          [180, 220].forEach((f) => {
+            const o = ctx.createOscillator();
+            o.type = 'sine'; o.frequency.value = f;
+            o.connect(ambGain); o.start();
+            ambNodes.push(o);
+          });
+        }
+      }
+
+      /* ======================================================================
+         4. WEBGL LIVING CELL MEMBRANE & SYMBIOSIS SHADER (60FPS)
+         ====================================================================== */
+      const glCanvas = document.getElementById('glCanvas');
+      const gl = glCanvas.getContext('webgl', { alpha: false, antialias: true, powerPreference: 'high-performance' });
+
+      const vsSource = `
+        attribute vec2 aPos;
+        varying vec2 vUv;
+        void main() {
+          vUv = aPos * 0.5 + 0.5;
+          gl_Position = vec4(aPos, 0.0, 1.0);
+        }
+      `;
+
+      const fsSource = `
+        precision highp float;
+        varying vec2 vUv;
+
+        uniform vec2 uRes;
+        uniform float uTime;
+        uniform vec2 uMouse;
+        uniform int uBiome;
+        uniform float uFluidity;
+        uniform float uMerge;
+        uniform float uBiolum;
+        uniform float uPrism;
+        uniform vec3 uTint;
+        uniform int uCount;
+        uniform vec4 uRects[18];
+        uniform float uRadii[18];
+        uniform float uPhases[18];
+        uniform vec4 uRipples[8];
+        uniform sampler2D uPhotoTex;
+        uniform float uPhotoAspect;
+
+        float hash21(vec2 p) {
+          p = fract(p * vec2(123.34, 456.21));
+          p += dot(p, p + 45.32);
+          return fract(p.x * p.y);
+        }
+
+        float voronoi(vec2 x) {
+          vec2 n = floor(x), f = fract(x);
+          float md = 8.0;
+          for (int j = -1; j <= 1; j++) {
+            for (int i = -1; i <= 1; i++) {
+              vec2 g = vec2(float(i), float(j));
+              vec2 o = vec2(hash21(n + g), hash21(n + g + 19.7));
+              o = 0.5 + 0.5 * sin(uTime * 0.75 + 6.2831 * o);
+              vec2 r = g + o - f;
+              float d = dot(r, r);
+              if (d < md) md = d;
+            }
+          }
+          return sqrt(md);
+        }
+
+        vec3 evalRipples(vec2 px) {
+          vec2 disp = vec2(0.0);
+          float glow = 0.0;
+          for (int i = 0; i < 8; i++) {
+            vec4 rp = uRipples[i];
+            if (rp.w <= 0.001) continue;
+            float age = uTime - rp.z;
+            if (age < 0.0 || age > 4.0) continue;
+            vec2 diff = px - rp.xy;
+            float dist = length(diff) + 1e-4;
+            float radius = age * 290.0;
+            float band = exp(-abs(dist - radius) * 0.024);
+            float env = exp(-age * 0.88) * rp.w;
+            float wave = sin((dist - radius) * 0.11) * band * env;
+            disp += (diff / dist) * wave * 13.0;
+            glow += band * env * 0.52;
+          }
+          return vec3(disp, glow);
+        }
+
+        vec3 sampleBiome(vec2 uv) {
+          vec2 aspect = vec2(uRes.x / uRes.y, 1.0);
+          vec2 p = (uv - 0.5) * aspect;
+          vec2 mNorm = (uMouse / uRes - 0.5) * aspect;
+          float mDist = length(p - mNorm);
+
+          if (uBiome == 0) {
+            // 0. PITCH BLACK ABYSS (#000000 OLED void + subtle bioluminescent chemotaxis glow)
+            vec3 col = vec3(0.0);
+            col += uTint * exp(-mDist * 3.6) * 0.10 * uBiolum;
+            return col;
+          } else if (uBiome == 1) {
+            // 1. DEEP TRENCH (midnight abyssal blue + jellyfish cyan caustics)
+            vec3 col = mix(vec3(0.006, 0.022, 0.048), vec3(0.015, 0.06, 0.11), uv.y * 0.5 + 0.3);
+            float v = voronoi(p * 4.5 + vec2(uTime * 0.08, -uTime * 0.06));
+            col += vec3(0.0, 0.82, 1.0) * pow(clamp(v, 0.0, 1.0), 3.2) * 0.36;
+            col += uTint * exp(-mDist * 3.0) * 0.16;
+            return col;
+          } else if (uBiome == 2) {
+            // 2. XENOSPORE AMBER (obsidian + warm bioluminescent amber spore veins)
+            vec3 col = vec3(0.014, 0.008, 0.003);
+            float v = voronoi(p * 5.2 + vec2(-uTime * 0.06, uTime * 0.05));
+            col += vec3(1.0, 0.58, 0.08) * pow(clamp(v, 0.0, 1.0), 3.4) * 0.42;
+            col += vec3(1.0, 0.72, 0.12) * exp(-mDist * 3.1) * 0.18;
+            return col;
+          } else if (uBiome == 3) {
+            // 3. CRIMSON SYMBIOTE (darkroom #000000 + living scarlet infrared pulse)
+            vec3 col = vec3(0.012, 0.002, 0.004);
+            float pulse = 0.75 + 0.25 * sin(uTime * 1.8);
+            col += vec3(0.9, 0.08, 0.16) * exp(-length(p - vec2(-0.28, 0.14)) * 2.4) * 0.35 * pulse;
+            col += vec3(1.0, 0.14, 0.28) * exp(-mDist * 3.0) * 0.22;
+            return col;
+          } else if (uBiome == 4) {
+            // 4. IRIDESCENT AMOEBA (pitch black + mint/magenta prismatic oil-slick waves)
+            vec3 col = vec3(0.008, 0.01, 0.016);
+            float w = sin(p.x * 3.1 + uTime * 0.3) * cos(p.y * 2.7 - uTime * 0.24);
+            vec3 irid = mix(vec3(0.0, 0.95, 0.65), vec3(0.85, 0.25, 0.95), 0.5 + 0.5 * sin(w * 2.5 + uTime * 0.4));
+            col += irid * exp(-mDist * 2.6) * 0.26;
+            col += irid * pow(0.5 + 0.5 * w, 3.0) * 0.16;
+            return col;
+          } else {
+            // 5. CUSTOM SPECIMEN WALLPAPER
+            float screenAspect = uRes.x / uRes.y;
+            vec2 pUv = uv - 0.5;
+            if (screenAspect > uPhotoAspect) pUv.y *= uPhotoAspect / screenAspect;
+            else pUv.x *= screenAspect / uPhotoAspect;
+            pUv = clamp(pUv * 0.95 + 0.5 - (uMouse / uRes - 0.5) * 0.022, 0.002, 0.998);
+            return texture2D(uPhotoTex, vec2(pUv.x, 1.0 - pUv.y)).rgb;
+          }
+        }
+
+        // Organic Cell Membrane SDF with harmonic breathing & perimeter cilia micro-undulations
+        float sdBioCell(vec2 p, vec2 b, float r, float phase) {
+          vec2 q = abs(p) - b + r;
+          float d = min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - r;
+          if (uFluidity > 0.01) {
+            float ang = atan(p.y, p.x);
+            float breathe = sin(uTime * 1.7 + phase) * 2.2
+                          + sin(ang * 3.0 + uTime * 1.4 + phase) * 2.4
+                          + cos(ang * 5.0 - uTime * 2.1 + phase) * 1.3;
+            float cilia = sin(ang * 14.0 + uTime * 3.6 + phase) * 0.65;
+            d += (breathe + cilia) * uFluidity;
+          }
+          return d;
+        }
+
+        float smin(float a, float b, float k) {
+          if (k <= 0.001) return min(a, b);
+          float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);
+          return mix(b, a, h) - k * h * (1.0 - h);
+        }
+
+        float mapOrganisms(vec2 px) {
+          float d = 1e5;
+          for (int i = 0; i < 18; i++) {
+            if (i >= uCount) break;
+            vec4 rc = uRects[i];
+            float di = sdBioCell(px - rc.xy, rc.zw, uRadii[i], uPhases[i]);
+            d = (i == 0) ? di : smin(d, di, uMerge);
+          }
+          return d;
+        }
+
+        void main() {
+          vec2 px = vUv * uRes;
+          vec3 rp = evalRipples(px);
+          vec2 baseUv = clamp(vUv + rp.xy / uRes, 0.001, 0.999);
+
+          vec3 bg = sampleBiome(baseUv);
+          bg += uTint * rp.z * 0.42 * uBiolum;
+          vec3 col = max(vec3(0.0), bg);
+
+          if (uCount > 0) {
+            float d = mapOrganisms(px);
+
+            // Outer bioluminescent membrane halo
+            if (d > 0.0 && d < 32.0) {
+              float halo = exp(-d * 0.14) * 0.24 * uBiolum;
+              col += uTint * halo;
+            }
+
+            if (d < 1.5) {
+              float aa = 1.0 - smoothstep(-1.1, 1.1, d);
+              float eps = 1.8;
+              vec2 grad = vec2(
+                mapOrganisms(px + vec2(eps, 0.0)) - mapOrganisms(px - vec2(eps, 0.0)),
+                mapOrganisms(px + vec2(0.0, eps)) - mapOrganisms(px - vec2(0.0, eps))
+              );
+              vec2 n2d = normalize(grad + 1e-5);
+
+              float edgeDepth = clamp(-d, 0.0, 44.0);
+              float bevel = exp(-edgeDepth * 0.088);
+
+              // Optical Snell's Law membrane refraction + oil-slick chromatic prism
+              vec2 refractOff = -n2d * bevel * (22.0 / uRes);
+              vec2 dispOff = -n2d * bevel * uPrism * (7.2 / uRes);
+              float rCh = sampleBiome(clamp(baseUv + refractOff + dispOff, 0.001, 0.999)).r;
+              float gCh = sampleBiome(clamp(baseUv + refractOff, 0.001, 0.999)).g;
+              float bCh = sampleBiome(clamp(baseUv + refractOff - dispOff, 0.001, 0.999)).b;
+              vec3 refracted = vec3(rCh, gCh, bCh);
+
+              // Translucent dark cytoplasmic interior
+              vec3 cyto = mix(vec3(0.028, 0.042, 0.058), refracted, 0.56);
+
+              // Gently drifting internal cytoplasmic currents / organelles
+              float curr = sin(px.x * 0.015 + uTime * 0.65 + sin(px.y * 0.018 - uTime * 0.45));
+              float orgMask = pow(0.5 + 0.5 * curr, 4.0) * (1.0 - bevel * 0.6);
+              cyto += uTint * orgMask * 0.075 * uBiolum;
+
+              // Chemotaxis nucleus glow subtly tracking the cursor
+              float mProx = exp(-length(px - uMouse) * 0.0052);
+              cyto += uTint * mProx * 0.14 * uBiolum;
+
+              // Iridescent jellyfish-like Fresnel rim specular
+              vec3 n3d = normalize(vec3(n2d * bevel * 1.4, 1.0));
+              vec3 lightDir = normalize(vec3((uMouse - px) / max(uRes.x, uRes.y) * 2.4, 0.6));
+              float spec = pow(max(dot(n3d, lightDir), 0.0), 18.0);
+              float fresnel = pow(bevel, 1.9);
+
+              vec3 iridRim = mix(uTint, vec3(0.95, 0.65, 1.0), 0.35 * sin(uTime + edgeDepth * 0.12) + 0.35);
+              cyto += iridRim * (fresnel * 0.32 + spec * 0.62) * uBiolum;
+
+              // Crisp glowing membrane outline
+              float rimLine = smoothstep(2.0, 0.0, abs(d + 0.6));
+              cyto += mix(uTint, vec3(1.0), 0.35) * rimLine * 0.56 * uBiolum;
+
+              col = mix(col, cyto, aa);
+            }
+          }
+
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `;
+
+      let program = null, uniforms = {}, photoTex = null;
+
+      function initWebGL() {
+        if (!gl) { document.body.classList.add('no-webgl'); return false; }
+        const compile = (type, src) => {
+          const s = gl.createShader(type);
+          gl.shaderSource(s, src);
+          gl.compileShader(s);
+          return gl.getShaderParameter(s, gl.COMPILE_STATUS) ? s : null;
+        };
+        const vs = compile(gl.VERTEX_SHADER, vsSource);
+        const fs = compile(gl.FRAGMENT_SHADER, fsSource);
+        if (!vs || !fs) { document.body.classList.add('no-webgl'); return false; }
+
+        program = gl.createProgram();
+        gl.attachShader(program, vs);
+        gl.attachShader(program, fs);
+        gl.linkProgram(program);
+        gl.useProgram(program);
+
+        const buf = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+        const aPos = gl.getAttribLocation(program, 'aPos');
+        gl.enableVertexAttribArray(aPos);
+        gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+
+        ['uRes','uTime','uMouse','uBiome','uFluidity','uMerge','uBiolum','uPrism','uTint','uCount','uRects','uRadii','uPhases','uRipples','uPhotoTex','uPhotoAspect']
+          .forEach((k) => { uniforms[k] = gl.getUniformLocation(program, k); });
+
+        photoTex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, photoTex);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([4, 10, 16, 255]));
+        return true;
+      }
+
+      const webglReady = initWebGL();
+
+      /* ======================================================================
+         5. AMBIENT MICROSCOPIC LIFE LAYER (48 PLANKTON, FLAGELLATES & SPORES)
+         ====================================================================== */
+      const microCanvas = document.getElementById('microCanvas');
+      const mCtx = microCanvas.getContext('2d');
+      const microbes = Array.from({ length: 48 }, (_, i) => ({
+        x: Math.random() * window.innerWidth,
+        y: Math.random() * window.innerHeight,
+        vx: (Math.random() - 0.5) * 0.45,
+        vy: (Math.random() - 0.5) * 0.45,
+        kind: i % 3 === 0 ? 'flagellate' : (i % 3 === 1 ? 'paramecium' : 'spore'),
+        r: 2.2 + Math.random() * 3.6,
+        phase: Math.random() * Math.PI * 2,
+        ang: Math.random() * Math.PI * 2
+      }));
+
+      function scatterMicrobes(cx, cy) {
+        microbes.forEach((m) => {
+          const dx = m.x - cx, dy = m.y - cy;
+          const dist = Math.hypot(dx, dy) + 1;
+          if (dist < 260) {
+            const push = (1 - dist / 260) * 5.5;
+            m.vx += (dx / dist) * push;
+            m.vy += (dy / dist) * push;
+          }
+        });
+      }
+
+      function renderMicrobes(t) {
+        const w = microCanvas.width, h = microCanvas.height;
+        mCtx.clearRect(0, 0, w, h);
+        if (!state.planktonOn) return;
+
+        const [tr, tg, tb] = state.tintRgb.map((v) => Math.round(v * 255));
+        microbes.forEach((m) => {
+          // Gentle chemotaxis toward cursor
+          const dx = state.pointer.x - m.x, dy = state.pointer.y - m.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist > 45 && dist < 240) {
+            m.vx += (dx / dist) * 0.015;
+            m.vy += (dy / dist) * 0.015;
+          }
+          m.vx += Math.sin(t * 0.7 + m.phase) * 0.012;
+          m.vy += Math.cos(t * 0.6 + m.phase) * 0.012;
+          m.vx *= 0.985; m.vy *= 0.985;
+          m.x += m.vx * (state.slowMo ? 0.25 : 1);
+          m.y += m.vy * (state.slowMo ? 0.25 : 1);
+
+          if (m.x < -20) m.x = w + 20;
+          if (m.x > w + 20) m.x = -20;
+          if (m.y < -20) m.y = h + 20;
+          if (m.y > h + 20) m.y = -20;
+          m.ang = Math.atan2(m.vy, m.vx);
+
+          const alpha = 0.22 + 0.16 * Math.sin(t * 1.6 + m.phase);
+          mCtx.save();
+          mCtx.translate(m.x, m.y);
+          mCtx.rotate(m.ang);
+
+          if (m.kind === 'flagellate') {
+            // Wiggly alien tail + glowing head
+            mCtx.beginPath();
+            mCtx.moveTo(-m.r, 0);
+            for (let s = 1; s <= 5; s++) {
+              mCtx.lineTo(-m.r - s * 3.2, Math.sin(t * 9 + m.phase + s * 1.1) * 2.4);
+            }
+            mCtx.strokeStyle = `rgba(${tr}, ${tg}, ${tb}, ${alpha * 0.9})`;
+            mCtx.lineWidth = 1.1;
+            mCtx.stroke();
+
+            mCtx.beginPath();
+            mCtx.ellipse(0, 0, m.r * 1.2, m.r * 0.75, 0, 0, Math.PI * 2);
+            mCtx.fillStyle = `rgba(${tr}, ${tg}, ${tb}, ${alpha * 1.2})`;
+            mCtx.fill();
+          } else if (m.kind === 'paramecium') {
+            mCtx.beginPath();
+            mCtx.ellipse(0, 0, m.r * 1.7, m.r * 0.85, 0, 0, Math.PI * 2);
+            mCtx.strokeStyle = `rgba(${tr}, ${tg}, ${tb}, ${alpha * 1.1})`;
+            mCtx.lineWidth = 1;
+            mCtx.stroke();
+            mCtx.beginPath();
+            mCtx.arc(m.r * 0.3, 0, m.r * 0.35, 0, Math.PI * 2);
+            mCtx.fillStyle = `rgba(255, 255, 255, ${alpha * 0.9})`;
+            mCtx.fill();
+          } else {
+            mCtx.beginPath();
+            mCtx.arc(0, 0, m.r * 0.85, 0, Math.PI * 2);
+            mCtx.fillStyle = `rgba(${tr}, ${tg}, ${tb}, ${alpha * 1.1})`;
+            mCtx.fill();
+          }
+          mCtx.restore();
+        });
+      }
+
+      function spawnRipple(clientX, clientY, strength = 1.0) {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        state.ripples.push({ x: clientX * dpr, y: glCanvas.height - clientY * dpr, start: state.shaderTime, strength });
+        if (state.ripples.length > 8) state.ripples.shift();
+        scatterMicrobes(clientX, clientY);
+      }
+
+      function resizeAll() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        glCanvas.width = Math.floor(window.innerWidth * dpr);
+        glCanvas.height = Math.floor(window.innerHeight * dpr);
+        microCanvas.width = window.innerWidth;
+        microCanvas.height = window.innerHeight;
+        if (webglReady) gl.viewport(0, 0, glCanvas.width, glCanvas.height);
+      }
+      window.addEventListener('resize', resizeAll);
+
+      /* ======================================================================
+         6. LIVING ORGANISM CARD ENGINE (DRAG, SQUASH/STRETCH, SPORE DRIFT)
+         ====================================================================== */
+      const cardsLayer = document.getElementById('cardsLayer');
+      const snapV = document.getElementById('snapV');
+      const snapH = document.getElementById('snapH');
+      const cardDomMap = new Map();
+      const activeTimers = new Map();
+
+      function createOrganismData(type) {
+        const id = 'org_' + Date.now() + '_' + Math.floor(Math.random() * 999);
+        const offset = (state.cards.filter((c) => c.ws === state.ws).length % 5) * 28;
+        const base = {
+          id, ws: state.ws, type,
+          x: Math.max(24, Math.min(window.innerWidth - 360, window.innerWidth * 0.5 - 165 + offset)),
+          y: Math.max(76, Math.min(window.innerHeight - 340, window.innerHeight * 0.24 + offset)),
+          w: 350, h: 300, collapsed: false, phase: Math.random() * 6.28, vx: 0.2, vy: -0.15
+        };
+
+        if (type === 'note') base.data = { title: 'Nucleus Note', preview: false, content: '## Observations\n- ' };
+        else if (type === 'tasks') base.data = { filter: 'All', items: [] };
+        else if (type === 'timer') { base.w = 290; base.h = 300; base.data = { presetSec: 1500, leftSec: 1500 }; }
+        else if (type === 'calc') { base.w = 330; base.h = 340; base.data = { tab: 'math', expr: '1440 / 16', history: ['1440 / 16 = 90'], color: '#00F2FE', unitType: 'px-rem', unitVal: '16' }; }
+        else if (type === 'vault') { base.w = 340; base.h = 310; base.data = { items: [{ id: 'v1', title: 'Spring Curve', cat: 'Code', body: 'cubic-bezier(0.22, 1, 0.36, 1)' }] }; }
+        else if (type === 'habits') { base.w = 360; base.h = 270; base.data = { items: [{ id: 'h1', name: 'Deep Work', days: [1, 1, 1, 0, 0, 0, 0] }] }; }
+        return base;
+      }
+
+      function renderColonyCards() {
+        cardsLayer.innerHTML = '';
+        cardDomMap.clear();
+        state.cards.filter((c) => c.ws === state.ws).forEach((card) => {
+          const el = buildOrganismElement(card);
+          cardsLayer.appendChild(el);
+          cardDomMap.set(card.id, el);
+        });
+      }
+
+      function buildOrganismElement(card) {
+        const el = document.createElement('section');
+        el.className = 'bio-card' + (card.collapsed ? ' spore' : '');
+        el.setAttribute('data-sdf', card.id);
+        el.style.width = card.w + 'px';
+        el.style.height = card.h + 'px';
+        el.style.transform = `translate3d(${card.x}px, ${card.y}px, 0)`;
+        el.style.zIndex = ++state.topZ;
+
+        const meta = {
+          note:   { label: 'Nucleus Note' },
+          tasks:  { label: 'Task Organism' },
+          timer:  { label: 'Bio-Pulse' },
+          calc:   { label: 'Utility Cell' },
+          vault:  { label: 'Spore Vault' },
+          habits: { label: 'Habit Colony' }
+        }[card.type];
+
+        const sporeTitle = card.type === 'note' ? (card.data.title || 'Note') : meta.label;
+
+        el.innerHTML = `
+          <div class="spore-view"><span class="spore-nucleus"></span><span>${escapeHtml(sporeTitle)}</span></div>
+          <div class="card-inner">
+            <div class="card-header">
+              <div class="card-title-group">
+                <span class="spore-nucleus"></span>
+                <span class="card-label">${meta.label}</span>
+              </div>
+              <div class="card-win-btns">
+                <button class="win-btn min-btn" title="Contract to Single-Cell Spore">–</button>
+                <button class="win-btn close" title="Dissolve Organism">×</button>
+              </div>
+            </div>
+            <div class="card-body" style="flex:1;display:flex;flex-direction:column;gap:9px;min-height:0;overflow:hidden;"></div>
+          </div>
+          <div class="resize-handle" title="Resize"></div>
+        `;
+
+        const bodyEl = el.querySelector('.card-body');
+        if (card.type === 'note') mountNoteCell(card, bodyEl, el);
+        else if (card.type === 'tasks') mountTaskOrganism(card, bodyEl);
+        else if (card.type === 'timer') mountPulseTimer(card, bodyEl);
+        else if (card.type === 'calc') mountUtilityCell(card, bodyEl);
+        else if (card.type === 'vault') mountSporeVault(card, bodyEl);
+        else if (card.type === 'habits') mountHabitColony(card, bodyEl);
+
+        const toggleSpore = () => {
+          card.collapsed = !card.collapsed;
+          el.classList.toggle('spore', card.collapsed);
+          playWetPlop(!card.collapsed);
+          saveState();
+        };
+        el.querySelector('.min-btn').addEventListener('click', (e) => { e.stopPropagation(); toggleSpore(); });
+        el.querySelector('.card-header').addEventListener('dblclick', toggleSpore);
+
+        el.querySelector('.close').addEventListener('click', (e) => {
+          e.stopPropagation();
+          const idx = state.cards.findIndex((c) => c.id === card.id);
+          if (idx !== -1) {
+            const removed = state.cards.splice(idx, 1)[0];
+            if (activeTimers.has(card.id)) { clearInterval(activeTimers.get(card.id)); activeTimers.delete(card.id); }
+            el.remove();
+            cardDomMap.delete(card.id);
+            playWetPlop(false);
+            saveState();
+            showToast(`Dissolved ${meta.label}`, () => {
+              state.cards.push(removed);
+              saveState(); renderColonyCards(); playWetPlop(true);
+            });
+          }
+        });
+
+        // Smooth Chemotaxis Dragging with Amoeba Velocity Squash-and-Stretch
+        const header = el.querySelector('.card-header');
+        let dragging = false, moved = false, startX = 0, startY = 0, origX = 0, origY = 0, lastX = 0, lastY = 0;
+
+        const onDown = (e) => {
+          if (e.target.closest('button, input, textarea, select')) return;
+          e.stopPropagation();
+          el.style.zIndex = ++state.topZ;
+          dragging = true; moved = false; card._dragging = true;
+          startX = lastX = e.clientX; startY = lastY = e.clientY;
+          origX = card.x; origY = card.y;
+          el.setPointerCapture(e.pointerId);
+        };
+
+        header.addEventListener('pointerdown', onDown);
+        el.addEventListener('pointerdown', (e) => {
+          el.style.zIndex = ++state.topZ;
+          if (card.collapsed) onDown(e);
+        });
+
+        el.addEventListener('pointermove', (e) => {
+          if (!dragging) return;
+          const dx = e.clientX - startX, dy = e.clientY - startY;
+          if (Math.hypot(dx, dy) > 4) moved = true;
+
+          const vx = e.clientX - lastX, vy = e.clientY - lastY;
+          lastX = e.clientX; lastY = e.clientY;
+
+          let nx = origX + dx, ny = origY + dy;
+          const curW = card.collapsed ? 148 : card.w;
+          const curH = card.collapsed ? 46 : card.h;
+
+          let snappedV = null, snappedH = null;
+          for (const other of state.cards) {
+            if (other.id === card.id || other.ws !== state.ws) continue;
+            const ow = other.collapsed ? 148 : other.w, oh = other.collapsed ? 46 : other.h;
+            if (Math.abs(nx - other.x) < 10) { nx = other.x; snappedV = other.x; }
+            else if (Math.abs(nx - (other.x + ow + 18)) < 10) { nx = other.x + ow + 18; snappedV = nx; }
+            if (Math.abs(ny - other.y) < 10) { ny = other.y; snappedH = other.y; }
+            else if (Math.abs(ny - (other.y + oh + 18)) < 10) { ny = other.y + oh + 18; snappedH = ny; }
+          }
+          snapV.style.left = snappedV !== null ? snappedV + 'px' : '-99px';
+          snapV.classList.toggle('visible', snappedV !== null);
+          snapH.style.top = snappedH !== null ? snappedH + 'px' : '-99px';
+          snapH.classList.toggle('visible', snappedH !== null);
+
+          card.x = Math.max(12, Math.min(window.innerWidth - curW - 12, nx));
+          card.y = Math.max(66, Math.min(window.innerHeight - curH - 80, ny));
+
+          const sx = 1 + Math.min(0.06, Math.abs(vx) * 0.0025);
+          const sy = 1 + Math.min(0.06, Math.abs(vy) * 0.0025);
+          const tilt = Math.max(-4, Math.min(4, vx * 0.16));
+          el.style.transform = `translate3d(${card.x}px, ${card.y}px, 0) scale(${sx.toFixed(3)}, ${sy.toFixed(3)}) rotate(${tilt.toFixed(1)}deg)`;
+        });
+
+        const endDrag = (e) => {
+          if (!dragging) return;
+          dragging = false; card._dragging = false;
+          snapV.classList.remove('visible'); snapH.classList.remove('visible');
+          el.style.transform = `translate3d(${card.x}px, ${card.y}px, 0)`;
+          if (el.hasPointerCapture && el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
+          if (!moved && card.collapsed) toggleSpore();
+          else if (moved) {
+            spawnRipple(card.x + (card.collapsed ? 74 : card.w * 0.5), card.y + (card.collapsed ? 23 : card.h * 0.5), 0.78);
+            saveState();
+          }
+        };
+        el.addEventListener('pointerup', endDrag);
+        el.addEventListener('pointercancel', endDrag);
+
+        // Resize Handle
+        const resHandle = el.querySelector('.resize-handle');
+        let resizing = false, rStartX = 0, rStartY = 0, rOrigW = 0, rOrigH = 0;
+        resHandle.addEventListener('pointerdown', (e) => {
+          e.stopPropagation();
+          resizing = true; rStartX = e.clientX; rStartY = e.clientY;
+          rOrigW = card.w; rOrigH = card.h;
+          resHandle.setPointerCapture(e.pointerId);
+        });
+        resHandle.addEventListener('pointermove', (e) => {
+          if (!resizing) return;
+          card.w = Math.max(255, Math.min(window.innerWidth - card.x - 16, rOrigW + (e.clientX - rStartX)));
+          card.h = Math.max(220, Math.min(window.innerHeight - card.y - 84, rOrigH + (e.clientY - rStartY)));
+          el.style.width = card.w + 'px'; el.style.height = card.h + 'px';
+        });
+        resHandle.addEventListener('pointerup', (e) => {
+          if (!resizing) return;
+          resizing = false;
+          if (resHandle.hasPointerCapture(e.pointerId)) resHandle.releasePointerCapture(e.pointerId);
+          saveState();
+        });
+
+        return el;
+      }
+
+      /* ======================================================================
+         7. MOUNTING THE 6 DAILY-DRIVER ORGANISM CARDS
+         ====================================================================== */
+      function mountNoteCell(card, body, cardEl) {
+        body.innerHTML = `
+          <div style="display:flex;align-items:center;gap:6px;">
+            <input class="note-title-inp" value="${escapeHtml(card.data.title)}" placeholder="Nucleus title..." />
+            <button class="micro-btn toggle-prev ${card.data.preview ? 'active' : ''}">${card.data.preview ? 'Edit' : 'Preview'}</button>
+          </div>
+          <div class="note-toolbar">
+            <button class="micro-btn" data-ins="**bold**">Bold</button>
+            <button class="micro-btn" data-ins="- ">List</button>
+            <button class="micro-btn" data-ins="- [ ] ">Check</button>
+            <button class="micro-btn" data-ins="\`code\`">Code</button>
+            <button class="micro-btn copy-md" style="margin-left:auto;">Copy</button>
+            <button class="micro-btn dl-md">.md</button>
+          </div>
+          <textarea class="note-textarea" placeholder="Write in Markdown...">${escapeHtml(card.data.content)}</textarea>
+          <div class="note-preview"></div>
+          <div class="note-footer tabular"><span class="note-stats">0 words</span><span>Persisted</span></div>
+        `;
+        const titleInp = body.querySelector('.note-title-inp'), ta = body.querySelector('.note-textarea');
+        const prev = body.querySelector('.note-preview'), prevBtn = body.querySelector('.toggle-prev'), stats = body.querySelector('.note-stats');
+
+        const sync = () => {
+          const words = ta.value.trim() ? ta.value.trim().split(/\s+/).length : 0;
+          stats.textContent = `${words} words · ${Math.max(1, Math.ceil(words / 200))} min read`;
+          prev.innerHTML = renderMarkdownLite(ta.value);
+          ta.style.display = card.data.preview ? 'none' : 'block';
+          prev.style.display = card.data.preview ? 'block' : 'none';
+          prevBtn.textContent = card.data.preview ? 'Edit' : 'Preview';
+          prevBtn.classList.toggle('active', card.data.preview);
+        };
+        sync();
+        prevBtn.addEventListener('click', () => { card.data.preview = !card.data.preview; sync(); saveState(); playWetPlop(true); });
+        titleInp.addEventListener('input', () => {
+          card.data.title = titleInp.value;
+          const sp = cardEl.querySelector('.spore-view span:last-child');
+          if (sp) sp.textContent = titleInp.value || 'Note';
+          saveState();
+        });
+        ta.addEventListener('input', () => { card.data.content = ta.value; sync(); saveState(); });
+        body.querySelectorAll('[data-ins]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            if (card.data.preview) { card.data.preview = false; sync(); }
+            const ins = btn.dataset.ins, s = ta.selectionStart, e = ta.selectionEnd;
+            ta.value = ta.value.slice(0, s) + ins + ta.value.slice(e);
+            ta.focus(); ta.selectionStart = ta.selectionEnd = s + ins.length;
+            card.data.content = ta.value; sync(); saveState(); playWetPlop(true);
+          });
+        });
+        body.querySelector('.copy-md').addEventListener('click', () => copyText(`# ${card.data.title}\n\n${card.data.content}`, 'Copied Markdown ✓'));
+        body.querySelector('.dl-md').addEventListener('click', () => downloadFile(`${(card.data.title || 'note').toLowerCase().replace(/\s+/g, '_')}.md`, `# ${card.data.title}\n\n${card.data.content}`));
+      }
+
+      function mountTaskOrganism(card, body) {
+        body.innerHTML = `
+          <div class="task-summary">
+            <div style="display:flex;align-items:center;gap:10px;">
+              <svg width="38" height="38" viewBox="0 0 38 38" style="transform:rotate(-90deg);">
+                <circle cx="19" cy="19" r="15" fill="none" stroke="var(--hairline)" stroke-width="3.5"></circle>
+                <circle class="task-ring" cx="19" cy="19" r="15" fill="none" stroke="var(--accent)" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="94.2" stroke-dashoffset="94.2" style="filter:drop-shadow(0 0 5px var(--accent));transition:stroke-dashoffset 0.35s ease;"></circle>
+              </svg>
+              <div>
+                <div class="task-pct tabular" style="font-family:var(--font-mono);font-size:0.86rem;font-weight:700;">0%</div>
+                <div class="task-count tabular" style="font-size:0.67rem;color:var(--ink-muted);">0 of 0 metabolized</div>
+              </div>
+            </div>
+            <div style="display:flex;gap:4px;">
+              ${['All','Active','Done'].map((f) => `<button class="micro-btn task-filt ${card.data.filter === f ? 'active' : ''}" data-f="${f}">${f}</button>`).join('')}
+            </div>
+          </div>
+          <div class="task-add-row">
+            <input class="card-input task-new-inp" placeholder="Add nutrient task..." />
+            <select class="task-prio-select task-new-prio">
+              <option value="High">High</option><option value="Med" selected>Med</option><option value="Low">Low</option>
+            </select>
+            <button class="micro-btn task-add-btn">+</button>
+          </div>
+          <div class="task-list"></div>
+        `;
+        const listEl = body.querySelector('.task-list'), ringEl = body.querySelector('.task-ring');
+        const pctEl = body.querySelector('.task-pct'), cntEl = body.querySelector('.task-count');
+        const inp = body.querySelector('.task-new-inp'), prioSel = body.querySelector('.task-new-prio');
+
+        const renderList = () => {
+          const all = card.data.items, doneCount = all.filter((i) => i.done).length;
+          const pct = all.length ? Math.round((doneCount / all.length) * 100) : 0;
+          pctEl.textContent = `${pct}% metabolism`;
+          cntEl.textContent = `${doneCount} of ${all.length} complete`;
+          ringEl.style.strokeDashoffset = (94.2 * (1 - pct / 100)).toFixed(1);
+
+          const filtered = all.filter((i) => card.data.filter === 'All' || (card.data.filter === 'Active' ? !i.done : i.done));
+          listEl.innerHTML = filtered.map((item) => `
+            <div class="task-row ${item.done ? 'done' : ''}" data-tid="${item.id}">
+              <label class="task-left">
+                <input type="checkbox" ${item.done ? 'checked' : ''} style="accent-color:var(--accent);" />
+                <span class="prio-dot ${item.prio}"></span>
+                <span class="task-text">${escapeHtml(item.text)}</span>
+              </label>
+              <button class="win-btn del-t" style="width:18px;height:18px;font-size:0.65rem;">×</button>
+            </div>
+          `).join('');
+
+          listEl.querySelectorAll('.task-row').forEach((row) => {
+            const tid = row.dataset.tid;
+            row.querySelector('input').addEventListener('change', (e) => {
+              const it = card.data.items.find((x) => x.id === tid);
+              if (it) {
+                it.done = e.target.checked; saveState(); renderList();
+                if (it.done) {
+                  const r = row.getBoundingClientRect();
+                  spawnRipple(r.left + r.width * 0.5, r.top + r.height * 0.5, 1.0);
+                  playBioChime();
+                } else playWetPlop(false);
+              }
+            });
+            row.querySelector('.del-t').addEventListener('click', () => {
+              card.data.items = card.data.items.filter((x) => x.id !== tid);
+              saveState(); renderList(); playWetPlop(false);
+            });
+          });
+        };
+
+        const addTask = () => {
+          if (!inp.value.trim()) return;
+          card.data.items.unshift({ id: 't_' + Date.now(), text: inp.value.trim(), prio: prioSel.value, done: false });
+          inp.value = ''; saveState(); renderList(); playWetPlop(true);
+        };
+        body.querySelector('.task-add-btn').addEventListener('click', addTask);
+        inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') addTask(); });
+        body.querySelectorAll('.task-filt').forEach((b) => {
+          b.addEventListener('click', () => {
+            card.data.filter = b.dataset.f;
+            body.querySelectorAll('.task-filt').forEach((x) => x.classList.remove('active'));
+            b.classList.add('active'); saveState(); renderList(); playWetPlop(true);
+          });
+        });
+        renderList();
+      }
+
+      function mountPulseTimer(card, body) {
+        body.innerHTML = `
+          <div class="pomo-center">
+            <div class="pomo-ring-wrap">
+              <svg width="132" height="132" viewBox="0 0 132 132" style="transform:rotate(-90deg);">
+                <circle cx="66" cy="66" r="58" fill="none" stroke="var(--hairline)" stroke-width="2" stroke-dasharray="3 6"></circle>
+                <circle cx="66" cy="66" r="50" fill="none" stroke="var(--hairline)" stroke-width="5"></circle>
+                <circle class="pomo-arc" cx="66" cy="66" r="50" fill="none" stroke="var(--accent)" stroke-width="5" stroke-linecap="round" stroke-dasharray="314.16" stroke-dashoffset="0" style="filter:drop-shadow(0 0 7px var(--accent));transition:stroke-dashoffset 0.4s ease;"></circle>
+              </svg>
+              <span class="pomo-time tabular">25:00</span>
+            </div>
+            <div style="display:flex;gap:4px;">
+              <button class="micro-btn p-pre" data-sec="1500">25m</button>
+              <button class="micro-btn p-pre" data-sec="3000">50m</button>
+              <button class="micro-btn p-pre" data-sec="300">5m</button>
+              <button class="micro-btn p-pre" data-sec="900">15m</button>
+            </div>
+            <div style="display:flex;gap:8px;">
+              <button class="micro-btn active p-toggle" style="padding:6px 18px;">Start</button>
+              <button class="micro-btn p-reset" style="padding:6px 12px;">Reset</button>
+            </div>
+          </div>
+          <div class="pomo-stats tabular">
+            <span class="p-sess">Cycles: ${state.focusStats.sessions}</span>
+            <span class="p-mins">Focused: ${state.focusStats.minutes}m</span>
+          </div>
+        `;
+        const wrap = body.querySelector('.pomo-ring-wrap'), timeEl = body.querySelector('.pomo-time');
+        const arcEl = body.querySelector('.pomo-arc'), toggleBtn = body.querySelector('.p-toggle');
+        const sessEl = body.querySelector('.p-sess'), minsEl = body.querySelector('.p-mins');
+
+        const sync = () => {
+          const m = String(Math.floor(card.data.leftSec / 60)).padStart(2, '0');
+          const s = String(card.data.leftSec % 60).padStart(2, '0');
+          const str = `${m}:${s}`;
+          timeEl.textContent = str;
+          arcEl.style.strokeDashoffset = (314.16 * (1 - card.data.leftSec / Math.max(1, card.data.presetSec))).toFixed(1);
+          sessEl.textContent = `Cycles: ${state.focusStats.sessions}`;
+          minsEl.textContent = `Focused: ${state.focusStats.minutes}m`;
+          const running = activeTimers.has(card.id);
+          toggleBtn.textContent = running ? 'Pause' : 'Start';
+          wrap.classList.toggle('pulsing', running);
+          const badge = document.getElementById('miniTimerBadge');
+          if (running) {
+            badge.textContent = `⏱ ${str}`;
+            badge.classList.add('running');
+            document.title = `${str} — LUMEN BIO`;
+          }
+        };
+
+        body.querySelectorAll('.p-pre').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            if (activeTimers.has(card.id)) { clearInterval(activeTimers.get(card.id)); activeTimers.delete(card.id); }
+            card.data.presetSec = parseInt(btn.dataset.sec, 10);
+            card.data.leftSec = card.data.presetSec;
+            saveState(); sync(); playWetPlop(true);
+          });
+        });
+
+        toggleBtn.addEventListener('click', () => {
+          if (activeTimers.has(card.id)) {
+            clearInterval(activeTimers.get(card.id)); activeTimers.delete(card.id);
+            document.getElementById('miniTimerBadge').classList.remove('running');
+            document.title = 'LUMEN BIO — Living Cellular & Xenobiological Optical UI';
+          } else {
+            const iv = setInterval(() => {
+              if (card.data.leftSec > 0) { card.data.leftSec--; sync(); }
+              else {
+                clearInterval(iv); activeTimers.delete(card.id);
+                state.focusStats.sessions += 1;
+                state.focusStats.minutes += Math.round(card.data.presetSec / 60);
+                card.data.leftSec = card.data.presetSec;
+                saveState(); sync();
+                document.getElementById('miniTimerBadge').classList.remove('running');
+                document.title = 'LUMEN BIO — Living Cellular & Xenobiological Optical UI';
+                playBioChime();
+                showToast(`Bio-Pulse cycle complete! (+${Math.round(card.data.presetSec / 60)}m)`);
+              }
+            }, 1000);
+            activeTimers.set(card.id, iv);
+          }
+          sync(); playWetPlop(true);
+        });
+
+        body.querySelector('.p-reset').addEventListener('click', () => {
+          if (activeTimers.has(card.id)) { clearInterval(activeTimers.get(card.id)); activeTimers.delete(card.id); }
+          card.data.leftSec = card.data.presetSec;
+          document.getElementById('miniTimerBadge').classList.remove('running');
+          document.title = 'LUMEN BIO — Living Cellular & Xenobiological Optical UI';
+          saveState(); sync(); playWetPlop(false);
+        });
+        sync();
+      }
+
+      function mountUtilityCell(card, body) {
+        body.innerHTML = `
+          <div class="tool-tabs">
+            <button class="micro-btn c-tab ${card.data.tab === 'math' ? 'active' : ''}" data-t="math">Calc</button>
+            <button class="micro-btn c-tab ${card.data.tab === 'color' ? 'active' : ''}" data-t="color">Color</button>
+            <button class="micro-btn c-tab ${card.data.tab === 'unit' ? 'active' : ''}" data-t="unit">Units</button>
+          </div>
+          <div class="c-pane" data-p="math" style="display:flex;flex-direction:column;gap:8px;flex:1;min-height:0;">
+            <input class="card-input c-expr tabular" value="${escapeHtml(card.data.expr)}" placeholder="1440 / 16" />
+            <div class="calc-result-box tabular" title="Click to copy">
+              <span style="font-size:0.64rem;color:var(--ink-secondary);">RESULT</span>
+              <span class="c-out" style="font-size:1.1rem;font-weight:700;">—</span>
+            </div>
+            <div class="calc-history tabular"></div>
+          </div>
+          <div class="c-pane" data-p="color" style="display:none;flex-direction:column;gap:8px;flex:1;">
+            <div style="display:flex;align-items:center;gap:10px;">
+              <input type="color" class="c-picker" value="${card.data.color}" style="width:48px;height:38px;border:none;background:transparent;cursor:pointer;" />
+              <input class="card-input c-hex-inp tabular" value="${card.data.color}" />
+            </div>
+            <button class="micro-btn c-copy-rgb tabular" style="text-align:left;padding:7px;"></button>
+            <button class="micro-btn c-copy-hsl tabular" style="text-align:left;padding:7px;"></button>
+            <div class="harmony-row"></div>
+          </div>
+          <div class="c-pane" data-p="unit" style="display:none;flex-direction:column;gap:8px;flex:1;">
+            <select class="task-prio-select c-unit-sel" style="height:32px;width:100%;">
+              <option value="px-rem">px → rem (base 16)</option>
+              <option value="c-f">°C → °F</option>
+              <option value="kg-lb">kg → lb</option>
+              <option value="mb-gb">MB → GB</option>
+            </select>
+            <input type="number" class="card-input c-unit-inp tabular" value="${card.data.unitVal}" />
+            <div class="calc-result-box c-unit-out-box tabular">
+              <span style="font-size:0.64rem;color:var(--ink-secondary);">CONVERTED</span>
+              <span class="c-unit-out" style="font-size:1rem;font-weight:700;">1 rem</span>
+            </div>
+          </div>
+        `;
+        const switchTab = (t) => {
+          card.data.tab = t;
+          body.querySelectorAll('.c-tab').forEach((b) => b.classList.toggle('active', b.dataset.t === t));
+          body.querySelectorAll('.c-pane').forEach((p) => { p.style.display = p.dataset.p === t ? 'flex' : 'none'; });
+          saveState();
+        };
+        body.querySelectorAll('.c-tab').forEach((b) => b.addEventListener('click', () => { switchTab(b.dataset.t); playWetPlop(true); }));
+
+        const exprInp = body.querySelector('.c-expr'), outEl = body.querySelector('.c-out'), histEl = body.querySelector('.calc-history');
+        const evalNow = () => { const res = safeEvalMath(exprInp.value); outEl.textContent = res !== null ? String(res) : '—'; return res; };
+        const renderHist = () => {
+          histEl.innerHTML = card.data.history.slice(0, 6).map((h) => `<div class="calc-hist-row"><span>${escapeHtml(h)}</span><span style="color:var(--accent);">Copy</span></div>`).join('');
+          histEl.querySelectorAll('.calc-hist-row').forEach((r, i) => r.addEventListener('click', () => copyText(card.data.history[i].split('=').pop().trim(), 'Copied result')));
+        };
+        exprInp.addEventListener('input', () => { card.data.expr = exprInp.value; evalNow(); saveState(); });
+        exprInp.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            const res = evalNow();
+            if (res !== null) { card.data.history.unshift(`${exprInp.value.trim()} = ${res}`); saveState(); renderHist(); playWetPlop(true); }
+          }
+        });
+        body.querySelector('.calc-result-box').addEventListener('click', () => { if (outEl.textContent !== '—') copyText(outEl.textContent, `Copied ${outEl.textContent}`); });
+
+        const picker = body.querySelector('.c-picker'), hexInp = body.querySelector('.c-hex-inp');
+        const rgbBtn = body.querySelector('.c-copy-rgb'), hslBtn = body.querySelector('.c-copy-hsl'), harmRow = body.querySelector('.harmony-row');
+        const syncColor = (hex) => {
+          card.data.color = hex; picker.value = hex; hexInp.value = hex.toUpperCase();
+          const c = hexToRgbHsl(hex);
+          rgbBtn.textContent = c.rgb; hslBtn.textContent = c.hsl;
+          harmRow.innerHTML = [0, 35, 180, 215].map((o) => {
+            const col = `hsl(${(c.h + o) % 360}, ${c.s}%, ${c.l}%)`;
+            return `<div class="harmony-chip" style="background:${col};" data-col="${col}" title="Copy ${col}"></div>`;
+          }).join('');
+          harmRow.querySelectorAll('.harmony-chip').forEach((ch) => ch.addEventListener('click', () => copyText(ch.dataset.col, `Copied ${ch.dataset.col}`)));
+          saveState();
+        };
+        picker.addEventListener('input', () => syncColor(picker.value));
+        hexInp.addEventListener('change', () => { if (/^#[0-9a-f]{6}$/i.test(hexInp.value)) syncColor(hexInp.value); });
+        rgbBtn.addEventListener('click', () => copyText(rgbBtn.textContent, 'Copied RGB ✓'));
+        hslBtn.addEventListener('click', () => copyText(hslBtn.textContent, 'Copied HSL ✓'));
+
+        const uSel = body.querySelector('.c-unit-sel'), uInp = body.querySelector('.c-unit-inp'), uOut = body.querySelector('.c-unit-out');
+        uSel.value = card.data.unitType;
+        const syncUnit = () => {
+          const v = parseFloat(uInp.value) || 0;
+          card.data.unitType = uSel.value; card.data.unitVal = uInp.value;
+          if (uSel.value === 'px-rem') uOut.textContent = `${(v / 16).toFixed(3).replace(/\.?0+$/, '')} rem`;
+          else if (uSel.value === 'c-f') uOut.textContent = `${((v * 9) / 5 + 32).toFixed(1)} °F`;
+          else if (uSel.value === 'kg-lb') uOut.textContent = `${(v * 2.20462).toFixed(2)} lb`;
+          else uOut.textContent = `${(v / 1024).toFixed(3).replace(/\.?0+$/, '')} GB`;
+          saveState();
+        };
+        uSel.addEventListener('change', syncUnit);
+        uInp.addEventListener('input', syncUnit);
+        body.querySelector('.c-unit-out-box').addEventListener('click', () => copyText(uOut.textContent, `Copied ${uOut.textContent}`));
+
+        switchTab(card.data.tab); evalNow(); renderHist(); syncColor(card.data.color); syncUnit();
+      }
+
+      function mountSporeVault(card, body) {
+        body.innerHTML = `
+          <input class="card-input v-search" placeholder="Search snippets & links..." />
+          <div style="display:flex;gap:5px;">
+            <input class="card-input v-title" placeholder="Title" style="flex:1;" />
+            <input class="card-input v-body" placeholder="Snippet / URL" style="flex:1.4;" />
+            <button class="micro-btn v-add">Save</button>
+          </div>
+          <div class="vault-list"></div>
+        `;
+        const searchInp = body.querySelector('.v-search'), titleInp = body.querySelector('.v-title');
+        const bodyInp = body.querySelector('.v-body'), listEl = body.querySelector('.vault-list');
+
+        const renderVault = () => {
+          const q = searchInp.value.trim().toLowerCase();
+          const items = card.data.items.filter((i) => !q || i.title.toLowerCase().includes(q) || i.body.toLowerCase().includes(q));
+          listEl.innerHTML = items.map((it) => `
+            <div class="vault-item" data-vid="${it.id}">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                <strong style="font-size:0.76rem;">${escapeHtml(it.title)}</strong>
+                <div style="display:flex;gap:4px;">
+                  <button class="micro-btn v-copy">Copy</button>
+                  <button class="win-btn v-del" style="width:18px;height:18px;font-size:0.64rem;">×</button>
+                </div>
+              </div>
+              <div class="vault-code">${escapeHtml(it.body)}</div>
+            </div>
+          `).join('');
+          listEl.querySelectorAll('.vault-item').forEach((row) => {
+            const vid = row.dataset.vid, item = card.data.items.find((x) => x.id === vid);
+            row.querySelector('.v-copy').addEventListener('click', (e) => {
+              const r = e.target.getBoundingClientRect();
+              spawnRipple(r.left + r.width / 2, r.top + r.height / 2, 0.85);
+              copyText(item.body, `Copied "${item.title}" ✓`);
+            });
+            row.querySelector('.v-del').addEventListener('click', () => {
+              card.data.items = card.data.items.filter((x) => x.id !== vid);
+              saveState(); renderVault(); playWetPlop(false);
+            });
+          });
+        };
+        const add = () => {
+          if (!titleInp.value.trim() || !bodyInp.value.trim()) return;
+          card.data.items.unshift({ id: 'v_' + Date.now(), title: titleInp.value.trim(), cat: 'Spore', body: bodyInp.value.trim() });
+          titleInp.value = ''; bodyInp.value = ''; saveState(); renderVault(); playWetPlop(true);
+        };
+        body.querySelector('.v-add').addEventListener('click', add);
+        bodyInp.addEventListener('keydown', (e) => { if (e.key === 'Enter') add(); });
+        searchInp.addEventListener('input', renderVault);
+        renderVault();
+      }
+
+      function mountHabitColony(card, body) {
+        body.innerHTML = `
+          <div style="display:flex;gap:6px;">
+            <input class="card-input h-new-inp" placeholder="Add habit culture..." />
+            <button class="micro-btn h-add-btn">+</button>
+          </div>
+          <div class="habit-header-days">
+            <span style="text-align:left;">CULTURE</span>
+            <span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span>
+            <span></span>
+          </div>
+          <div class="habit-list"></div>
+        `;
+        const listEl = body.querySelector('.habit-list'), inp = body.querySelector('.h-new-inp');
+        const renderHabits = () => {
+          listEl.innerHTML = card.data.items.map((h) => `
+            <div class="habit-row" data-hid="${h.id}">
+              <span class="habit-name">${escapeHtml(h.name)}</span>
+              ${h.days.map((d, i) => `<button class="habit-dot ${d ? 'on' : ''}" data-di="${i}"></button>`).join('')}
+              <button class="win-btn h-del" style="width:18px;height:18px;font-size:0.64rem;">×</button>
+            </div>
+          `).join('');
+          listEl.querySelectorAll('.habit-row').forEach((row) => {
+            const hid = row.dataset.hid, item = card.data.items.find((x) => x.id === hid);
+            row.querySelectorAll('.habit-dot').forEach((dot) => {
+              dot.addEventListener('click', (e) => {
+                const di = parseInt(dot.dataset.di, 10);
+                item.days[di] = item.days[di] ? 0 : 1;
+                saveState(); renderHabits();
+                if (item.days[di]) {
+                  const r = e.target.getBoundingClientRect();
+                  spawnRipple(r.left + 8, r.top + 8, 0.65);
+                  playWetPlop(true);
+                } else playWetPlop(false);
+              });
+            });
+            row.querySelector('.h-del').addEventListener('click', () => {
+              card.data.items = card.data.items.filter((x) => x.id !== hid);
+              saveState(); renderHabits(); playWetPlop(false);
+            });
+          });
+        };
+        const add = () => {
+          if (!inp.value.trim()) return;
+          card.data.items.push({ id: 'h_' + Date.now(), name: inp.value.trim(), days: [0,0,0,0,0,0,0] });
+          inp.value = ''; saveState(); renderHabits(); playWetPlop(true);
+        };
+        body.querySelector('.h-add-btn').addEventListener('click', add);
+        inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') add(); });
+        renderHabits();
+      }
+
+      /* ======================================================================
+         8. COLONIES, ⌘K SPOTLIGHT, MITOSIS HUB & BIO-LAB CONTROLS
+         ====================================================================== */
+      function setColony(ws) {
+        state.ws = ws;
+        document.querySelectorAll('#colonyTabs .colony-tab').forEach((b) => b.classList.toggle('active', b.dataset.ws === ws));
+        const wsLabels = { focus: '01 FOCUS', studio: '02 STUDIO', vault: '03 VAULT' };
+        document.getElementById('watermarkSub').textContent = `${wsLabels[ws]} // ${BIOMES[state.biome].label} // ⌘K SPOTLIGHT`;
+        renderColonyCards();
+        saveState();
+        playWetPlop(true);
+      }
+      document.querySelectorAll('#colonyTabs .colony-tab').forEach((b) => b.addEventListener('click', () => setColony(b.dataset.ws)));
+
+      const commandCapsule = document.getElementById('commandCapsule');
+      const cmdInput = document.getElementById('cmdInput');
+      const cmdResults = document.getElementById('cmdResults');
+
+      function toggleCommandPalette(force) {
+        state.cmdOpen = typeof force === 'boolean' ? force : !state.cmdOpen;
+        commandCapsule.classList.toggle('expanded', state.cmdOpen);
+        playWetPlop(state.cmdOpen);
+        if (state.cmdOpen) {
+          cmdInput.value = '';
+          renderCommandResults('');
+          setTimeout(() => cmdInput.focus(), 60);
+        }
+      }
+
+      function renderCommandResults(q) {
+        const term = q.trim(), items = [];
+        if (term.startsWith('=') || /^[0-9(][\d+\-*/().%\s^]+$/.test(term)) {
+          const val = safeEvalMath(term);
+          if (val !== null) items.push({ label: `= ${val}`, meta: 'COPY MATH', isMath: true, run: () => copyText(String(val), `Copied ${val}`) });
+        }
+        if (term) {
+          const low = term.toLowerCase();
+          state.cards.forEach((c) => {
+            if (c.type === 'note' && ((c.data.title || '').toLowerCase().includes(low) || (c.data.content || '').toLowerCase().includes(low)))
+              items.push({ label: `Note: ${c.data.title}`, meta: c.ws.toUpperCase(), run: () => focusCard(c) });
+            else if (c.type === 'tasks')
+              c.data.items.forEach((t) => { if (t.text.toLowerCase().includes(low)) items.push({ label: `Task: ${t.text}`, meta: c.ws.toUpperCase(), run: () => focusCard(c) }); });
+            else if (c.type === 'vault')
+              c.data.items.forEach((v) => { if (v.title.toLowerCase().includes(low) || v.body.toLowerCase().includes(low)) items.push({ label: `Spore: ${v.title}`, meta: 'COPY', run: () => copyText(v.body, `Copied ${v.title}`) }); });
+          });
+        }
+        const actions = [
+          { label: 'Mitosis: Spawn Nucleus Note Cell', meta: 'SPAWN', run: () => spawnOrganism('note') },
+          { label: 'Mitosis: Spawn Task Organism', meta: 'SPAWN', run: () => spawnOrganism('tasks') },
+          { label: 'Mitosis: Spawn Bio-Pulse Timer', meta: 'SPAWN', run: () => spawnOrganism('timer') },
+          { label: 'Mitosis: Spawn Utility Cell (Calc/Color/Units)', meta: 'SPAWN', run: () => spawnOrganism('calc') },
+          { label: 'Mitosis: Spawn Spore Vault', meta: 'SPAWN', run: () => spawnOrganism('vault') },
+          { label: 'Mitosis: Spawn Habit Colony', meta: 'SPAWN', run: () => spawnOrganism('habits') },
+          { label: 'Colony Bento Snap', meta: 'LAYOUT', run: applyColonySnap },
+          { label: 'Toggle Zen Immersion (Z)', meta: 'VIEW', run: toggleZen }
+        ];
+        const low = term.toLowerCase();
+        actions.forEach((a) => { if (!low || a.label.toLowerCase().includes(low) || a.meta.toLowerCase().includes(low)) items.push(a); });
+
+        cmdResults.innerHTML = items.slice(0, 9).map((it, i) => `
+          <button class="cmd-item ${it.isMath ? 'math-result' : ''}" data-i="${i}">
+            <span>${escapeHtml(it.label)}</span><span class="cmd-meta">${it.meta}</span>
+          </button>
+        `).join('');
+        cmdResults.querySelectorAll('.cmd-item').forEach((btn, i) => btn.addEventListener('click', () => { items[i].run(); toggleCommandPalette(false); }));
+      }
+
+      function focusCard(card) {
+        if (state.ws !== card.ws) setColony(card.ws);
+        card.collapsed = false; saveState(); renderColonyCards();
+        const el = cardDomMap.get(card.id);
+        if (el) {
+          el.style.zIndex = ++state.topZ;
+          el.classList.add('highlight-pulse');
+          setTimeout(() => el.classList.remove('highlight-pulse'), 1100);
+        }
+      }
+
+      document.getElementById('cmdTriggerBtn').addEventListener('click', () => toggleCommandPalette());
+      cmdInput.addEventListener('input', () => renderCommandResults(cmdInput.value));
+      document.querySelectorAll('#audioModes .audio-pill').forEach((b) => b.addEventListener('click', () => setAmbient(b.dataset.amb)));
+      document.getElementById('ambVol').addEventListener('input', (e) => {
+        state.ambientVol = parseFloat(e.target.value);
+        if (ambGain && audioCtx) ambGain.gain.setTargetAtTime(0.08 * state.ambientVol, audioCtx.currentTime, 0.05);
+      });
+
+      function toggleZen() {
+        state.zenMode = !state.zenMode;
+        document.body.classList.toggle('zen-mode', state.zenMode);
+        document.getElementById('dockZenBtn').classList.toggle('active', state.zenMode);
+        playWetPlop(true);
+      }
+      document.getElementById('dockZenBtn').addEventListener('click', toggleZen);
+
+      window.addEventListener('keydown', (e) => {
+        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); toggleCommandPalette(); }
+        else if (e.key === 'Escape') {
+          if (state.cmdOpen) toggleCommandPalette(false);
+          if (state.labOpen) toggleBioLab(false);
+          if (state.mitosisOpen) toggleMitosis(false);
+        } else if (!e.target.closest('input, textarea, select')) {
+          if (e.key === '1') setColony('focus');
+          else if (e.key === '2') setColony('studio');
+          else if (e.key === '3') setColony('vault');
+          else if (e.key.toLowerCase() === 'z') toggleZen();
+        }
+      });
+
+      // Mitosis Spawning Hub
+      const dockMitosisBtn = document.getElementById('dockMitosisBtn');
+      const sporeEls = Array.from(document.querySelectorAll('.mitosis-spore'));
+      const sporePos = sporeEls.map(() => ({ x: window.innerWidth * 0.5, y: window.innerHeight - 44 }));
+
+      function toggleMitosis(force) {
+        state.mitosisOpen = typeof force === 'boolean' ? force : !state.mitosisOpen;
+        dockMitosisBtn.classList.toggle('active', state.mitosisOpen);
+        sporeEls.forEach((s) => s.classList.toggle('visible', state.mitosisOpen));
+        if (state.mitosisOpen) toggleBioLab(false);
+        playWetPlop(state.mitosisOpen);
+      }
+
+      function spawnOrganism(type) {
+        const card = createOrganismData(type);
+        state.cards.push(card);
+        saveState(); renderColonyCards(); toggleMitosis(false);
+        spawnRipple(card.x + card.w * 0.5, card.y + card.h * 0.5, 1.0);
+        playBioChime();
+      }
+      dockMitosisBtn.addEventListener('click', () => toggleMitosis());
+      sporeEls.forEach((s) => s.addEventListener('click', () => spawnOrganism(s.dataset.spawn)));
+
+      // Colony Bento Snap
+      function applyColonySnap() {
+        const vis = state.cards.filter((c) => c.ws === state.ws);
+        if (!vis.length) return;
+        const pad = 22, topY = 76, botH = 88;
+        const cols = Math.min(3, vis.length === 4 ? 2 : vis.length);
+        const rows = Math.ceil(vis.length / cols);
+        const cellW = Math.floor((window.innerWidth - pad * (cols + 1)) / cols);
+        const cellH = Math.floor((window.innerHeight - topY - botH - pad * (rows - 1)) / rows);
+        vis.forEach((c, i) => {
+          c.collapsed = false;
+          c.w = Math.max(255, cellW); c.h = Math.max(220, cellH);
+          c.x = pad + (i % cols) * (cellW + pad);
+          c.y = topY + Math.floor(i / cols) * (cellH + pad);
+        });
+        saveState(); renderColonyCards(); playBioChime();
+        showToast('Colony aligned into Bento grid ✓');
+      }
+      document.getElementById('dockSnapBtn').addEventListener('click', applyColonySnap);
+
+      // Bio-Lab Popover
+      const bioLabPopover = document.getElementById('bioLabPopover');
+      function toggleBioLab(force) {
+        state.labOpen = typeof force === 'boolean' ? force : !state.labOpen;
+        bioLabPopover.classList.toggle('open', state.labOpen);
+        document.getElementById('dockLabBtn').classList.toggle('active', state.labOpen);
+        if (state.labOpen) toggleMitosis(false);
+        playWetPlop(state.labOpen);
+      }
+      document.getElementById('dockLabBtn').addEventListener('click', () => toggleBioLab());
+      document.getElementById('closeLabPop').addEventListener('click', () => toggleBioLab(false));
+
+      function applyBiome(bKey) {
+        state.biome = bKey;
+        document.querySelectorAll('#biomeGrid [data-biome]').forEach((b) => b.classList.toggle('active', b.dataset.biome === bKey));
+        const wsLabels = { focus: '01 FOCUS', studio: '02 STUDIO', vault: '03 VAULT' };
+        document.getElementById('watermarkSub').textContent = `${wsLabels[state.ws]} // ${BIOMES[bKey].label} // ⌘K SPOTLIGHT`;
+        saveState();
+      }
+      document.querySelectorAll('#biomeGrid [data-biome]').forEach((b) => b.addEventListener('click', () => { applyBiome(b.dataset.biome); playWetPlop(true); }));
+
+      const tintRow = document.getElementById('tintRow');
+      TINTS.forEach((t) => {
+        const dot = document.createElement('button');
+        dot.className = 'tint-dot' + (t.hex === state.tintHex ? ' active' : '');
+        dot.style.background = t.hex; dot.title = t.name;
+        dot.addEventListener('click', () => {
+          state.tintHex = t.hex; state.tintRgb = t.rgb;
+          document.documentElement.style.setProperty('--accent', t.hex);
+          tintRow.querySelectorAll('.tint-dot').forEach((d) => d.classList.remove('active'));
+          dot.classList.add('active'); saveState(); playWetPlop(true);
+        });
+        tintRow.appendChild(dot);
+      });
+
+      const bindSlider = (id, key, valId, fmt) => {
+        const el = document.getElementById(id);
+        el.value = state[key];
+        document.getElementById(valId).textContent = fmt(state[key]);
+        el.addEventListener('input', () => {
+          state[key] = parseFloat(el.value);
+          document.getElementById(valId).textContent = fmt(state[key]);
+          saveState();
+        });
+      };
+
+      document.getElementById('togAmoebaBtn').addEventListener('click', (e) => {
+        state.amoebaCursor = !state.amoebaCursor;
+        e.currentTarget.classList.toggle('active', state.amoebaCursor);
+        e.currentTarget.textContent = state.amoebaCursor ? 'Amoeba Cursor: ON' : 'Amoeba Cursor: OFF';
+        saveState();
+      });
+      document.getElementById('togPlanktonBtn').addEventListener('click', (e) => {
+        state.planktonOn = !state.planktonOn;
+        e.currentTarget.classList.toggle('active', state.planktonOn);
+        e.currentTarget.textContent = state.planktonOn ? 'Plankton: ON' : 'Plankton: OFF';
+        saveState();
+      });
+      document.getElementById('togSoundBtn').addEventListener('click', (e) => {
+        state.soundOn = !state.soundOn;
+        e.currentTarget.classList.toggle('active', state.soundOn);
+        e.currentTarget.textContent = state.soundOn ? 'Sound: ON' : 'Sound: OFF';
+        if (!state.soundOn) stopAmbient();
+        saveState();
+      });
+      document.getElementById('togSlowBtn').addEventListener('click', (e) => {
+        state.slowMo = !state.slowMo;
+        document.body.classList.toggle('slow-mo', state.slowMo);
+        e.currentTarget.classList.toggle('active', state.slowMo);
+        saveState();
+      });
+
+      function loadSpecimenFile(file) {
+        if (!file || !file.type.startsWith('image/') || !webglReady) return;
+        const img = new Image();
+        img.onload = () => {
+          gl.bindTexture(gl.TEXTURE_2D, photoTex);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+          state.photoAspect = img.naturalWidth / Math.max(1, img.naturalHeight);
+          applyBiome('specimen');
+          showToast('Custom specimen refracting inside membranes ✓');
+          playBioChime();
+        };
+        img.src = URL.createObjectURL(file);
+      }
+      document.getElementById('btnUploadSpecimen').addEventListener('click', () => document.getElementById('specimenInput').click());
+      document.getElementById('specimenInput').addEventListener('change', (e) => { if (e.target.files[0]) loadSpecimenFile(e.target.files[0]); });
+      window.addEventListener('dragover', (e) => e.preventDefault());
+      window.addEventListener('drop', (e) => { e.preventDefault(); if (e.dataTransfer.files[0]) loadSpecimenFile(e.dataTransfer.files[0]); });
+
+      document.getElementById('btnExportMd').addEventListener('click', () => {
+        const notes = state.cards.filter((c) => c.type === 'note');
+        downloadFile('lumen_bio_notes.md', notes.map((n) => `# ${n.data.title}\n\n${n.data.content}`).join('\n\n---\n\n') || '# No notes');
+      });
+      document.getElementById('btnExportJson').addEventListener('click', () => downloadFile('lumen_bio_colony.json', JSON.stringify(state.cards, null, 2), 'application/json'));
+      document.getElementById('btnImportJson').addEventListener('click', () => document.getElementById('importJsonInput').click());
+      document.getElementById('importJsonInput').addEventListener('change', (e) => {
+        const f = e.target.files[0]; if (!f) return;
+        const r = new FileReader();
+        r.onload = (ev) => {
+          try {
+            const parsed = JSON.parse(ev.target.result);
+            if (Array.isArray(parsed)) { state.cards = parsed; saveState(); renderColonyCards(); showToast('Colony JSON imported ✓'); }
+          } catch (_) { showToast('Invalid JSON file'); }
+        };
+        r.readAsText(f);
+      });
+      document.getElementById('btnResetWs').addEventListener('click', () => {
+        try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
+        state.cards = defaultOrganisms(); state.ws = 'focus';
+        applyBiome('abyss'); setColony('focus'); toggleBioLab(false);
+        showToast('Colony reset to default ✓');
+      });
+
+      /* ======================================================================
+         9. 60FPS MASTER LIVING LOOP (WEBGL, MICROBES, SPORE DRIFT & AUDIO VIZ)
+         ====================================================================== */
+      window.addEventListener('pointermove', (e) => { state.pointer.x = e.clientX; state.pointer.y = e.clientY; }, { passive: true });
+      window.addEventListener('pointerdown', (e) => {
+        if (!e.target.closest('[data-sdf]')) {
+          spawnRipple(e.clientX, e.clientY, 1.0);
+          if (state.cmdOpen) toggleCommandPalette(false);
+          if (state.labOpen) toggleBioLab(false);
+        }
+      });
+
+      setInterval(() => {
+        document.getElementById('liveClock').textContent = new Date().toTimeString().slice(0, 5);
+      }, 1000);
+
+      const audioVizCanvas = document.getElementById('audioVizCanvas');
+      const avCtx = audioVizCanvas.getContext('2d');
+      const rectData = new Float32Array(18 * 4);
+      const radiiData = new Float32Array(18);
+      const phaseData = new Float32Array(18);
+      const rippleData = new Float32Array(8 * 4);
+      let lastNow = performance.now();
+
+      function tick(now) {
+        const dt = Math.min(0.05, (now - lastNow) / 1000) * (state.slowMo ? 0.25 : 1.0);
+        lastNow = now;
+        state.shaderTime += dt;
+
+        // Smooth pointer & multi-node spring Amoeba Cursor
+        state.smoothMouse.x += (state.pointer.x - state.smoothMouse.x) * 0.16;
+        state.smoothMouse.y += (state.pointer.y - state.smoothMouse.y) * 0.16;
+        state.amoebaNodes[0].x += (state.pointer.x - state.amoebaNodes[0].x) * 0.26;
+        state.amoebaNodes[0].y += (state.pointer.y - state.amoebaNodes[0].y) * 0.26;
+        state.amoebaNodes[1].x += (state.amoebaNodes[0].x - state.amoebaNodes[1].x) * 0.17;
+        state.amoebaNodes[1].y += (state.amoebaNodes[0].y - state.amoebaNodes[1].y) * 0.17;
+        state.amoebaNodes[2].x += (state.amoebaNodes[1].x - state.amoebaNodes[2].x) * 0.12;
+        state.amoebaNodes[2].y += (state.amoebaNodes[1].y - state.amoebaNodes[2].y) * 0.12;
+
+        // Autonomous gentle drifting & buoyancy for collapsed single-cell Spores
+        state.cards.forEach((c) => {
+          if (c.ws === state.ws && c.collapsed && !c._dragging) {
+            c.vx = (c.vx || 0.2) + Math.sin(state.shaderTime * 0.9 + (c.phase || 0)) * 0.006;
+            c.vy = (c.vy || -0.15) + Math.cos(state.shaderTime * 0.8 + (c.phase || 0)) * 0.006;
+            c.vx = Math.max(-0.45, Math.min(0.45, c.vx));
+            c.vy = Math.max(-0.45, Math.min(0.45, c.vy));
+            c.x += c.vx * (state.slowMo ? 0.25 : 1);
+            c.y += c.vy * (state.slowMo ? 0.25 : 1);
+            if (c.x < 18 || c.x > window.innerWidth - 166) c.vx *= -1;
+            if (c.y < 72 || c.y > window.innerHeight - 134) c.vy *= -1;
+            const el = cardDomMap.get(c.id);
+            if (el) el.style.transform = `translate3d(${c.x.toFixed(1)}px, ${c.y.toFixed(1)}px, 0)`;
+          }
+        });
+
+        // Render Microscopic Plankton & Flagellates
+        renderMicrobes(state.shaderTime);
+
+        // Render Bio-Acoustic Waveform inside Command Capsule
+        if (state.cmdOpen) {
+          const vw = audioVizCanvas.width, vh = audioVizCanvas.height;
+          avCtx.clearRect(0, 0, vw, vh);
+          const playing = state.ambientMode !== 'off' && state.soundOn;
+          avCtx.beginPath();
+          for (let x = 0; x <= vw; x += 6) {
+            const amp = playing ? (Math.sin(x * 0.03 + state.shaderTime * 5) * Math.cos(x * 0.012 - state.shaderTime * 2.5) * (vh * 0.38 * state.ambientVol + 2)) : 0;
+            const y = vh * 0.5 + amp;
+            if (x === 0) avCtx.moveTo(x, y); else avCtx.lineTo(x, y);
+          }
+          avCtx.strokeStyle = state.tintHex;
+          avCtx.lineWidth = 2;
+          avCtx.stroke();
+        }
+
+        // Animate 6 Mitosis Daughter Spores blooming in an organic arc
+        const dRect = dockMitosisBtn.getBoundingClientRect();
+        const originX = dRect.left + dRect.width * 0.5;
+        const originY = dRect.top + dRect.height * 0.5;
+        const offsets = [
+          { dx: -245, dy: -62 }, { dx: -148, dy: -78 }, { dx: -50, dy: -86 },
+          { dx:   50, dy: -86 }, { dx:  148, dy: -78 }, { dx: 245, dy: -62 }
+        ];
+        sporeEls.forEach((el, i) => {
+          const tx = state.mitosisOpen ? originX + offsets[i].dx : originX;
+          const ty = state.mitosisOpen ? originY + offsets[i].dy : originY;
+          sporePos[i].x += (tx - sporePos[i].x) * 0.17;
+          sporePos[i].y += (ty - sporePos[i].y) * 0.17;
+          el.style.transform = `translate3d(${(sporePos[i].x - el.offsetWidth * 0.5).toFixed(1)}px, ${(sporePos[i].y - el.offsetHeight * 0.5).toFixed(1)}px, 0)`;
+        });
+
+        // Sync visible [data-sdf] organisms + Amoeba Cursor to WebGL Shader
+        if (webglReady) {
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          const glH = glCanvas.height;
+          let count = 0;
+          const maxDom = state.amoebaCursor ? 15 : 18;
+
+          const nodes = document.querySelectorAll('[data-sdf]');
+          for (let i = 0; i < nodes.length && count < maxDom; i++) {
+            const node = nodes[i];
+            if (node === bioLabPopover && !state.labOpen) continue;
+            if (node.classList.contains('mitosis-spore') && !state.mitosisOpen && Math.hypot(sporePos[0].x - originX, sporePos[0].y - originY) < 4) continue;
+
+            const r = node.getBoundingClientRect();
+            if (r.width < 2 || r.height < 2) continue;
+            const hw = (r.width * 0.5) * dpr, hh = (r.height * 0.5) * dpr;
+            const rawR = parseFloat(getComputedStyle(node).borderRadius) || 24;
+
+            rectData[count * 4 + 0] = (r.left + r.width * 0.5) * dpr;
+            rectData[count * 4 + 1] = glH - (r.top + r.height * 0.5) * dpr;
+            rectData[count * 4 + 2] = hw;
+            rectData[count * 4 + 3] = hh;
+            radiiData[count] = Math.min(rawR * dpr, Math.min(hw, hh));
+            phaseData[count] = i * 1.37;
+            count++;
+          }
+
+          // Multi-node trailing Amoeba Cursor directly inside the WebGL SDF field
+          if (state.amoebaCursor) {
+            const radii = [14, 10, 7];
+            for (let k = 0; k < 3 && count < 18; k++) {
+              const rad = radii[k] * dpr;
+              rectData[count * 4 + 0] = state.amoebaNodes[k].x * dpr;
+              rectData[count * 4 + 1] = glH - state.amoebaNodes[k].y * dpr;
+              rectData[count * 4 + 2] = rad;
+              rectData[count * 4 + 3] = rad;
+              radiiData[count] = rad;
+              phaseData[count] = k * 2.1;
+              count++;
+            }
+          }
+
+          for (let i = 0; i < 8; i++) {
+            const rp = state.ripples[i];
+            if (rp) {
+              rippleData[i * 4 + 0] = rp.x;
+              rippleData[i * 4 + 1] = rp.y;
+              rippleData[i * 4 + 2] = rp.start;
+              rippleData[i * 4 + 3] = rp.strength;
+            } else rippleData[i * 4 + 3] = 0;
+          }
+
+          gl.uniform2f(uniforms.uRes, glCanvas.width, glCanvas.height);
+          gl.uniform1f(uniforms.uTime, state.shaderTime);
+          gl.uniform2f(uniforms.uMouse, state.smoothMouse.x * dpr, glH - state.smoothMouse.y * dpr);
+          gl.uniform1i(uniforms.uBiome, BIOMES[state.biome].id);
+          gl.uniform1f(uniforms.uFluidity, state.fluidity);
+          gl.uniform1f(uniforms.uMerge, state.merge * dpr);
+          gl.uniform1f(uniforms.uBiolum, state.biolum);
+          gl.uniform1f(uniforms.uPrism, state.prism);
+          gl.uniform3f(uniforms.uTint, state.tintRgb[0], state.tintRgb[1], state.tintRgb[2]);
+          gl.uniform1i(uniforms.uCount, count);
+          gl.uniform4fv(uniforms.uRects, rectData);
+          gl.uniform1fv(uniforms.uRadii, radiiData);
+          gl.uniform1fv(uniforms.uPhases, phaseData);
+          gl.uniform4fv(uniforms.uRipples, rippleData);
+          gl.uniform1i(uniforms.uPhotoTex, 0);
+          gl.uniform1f(uniforms.uPhotoAspect, state.photoAspect);
+
+          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        }
+
+        requestAnimationFrame(tick);
+      }
+
+      /* ======================================================================
+         10. BOOTSTRAP
+         ====================================================================== */
+      window.onload = function () {
+        loadState();
+        resizeAll();
+        document.documentElement.style.setProperty('--accent', state.tintHex);
+        document.body.classList.toggle('slow-mo', state.slowMo);
+        document.getElementById('togSlowBtn').classList.toggle('active', state.slowMo);
+        bindSlider('slFluidity', 'fluidity', 'valFluidity', (v) => v.toFixed(2));
+        bindSlider('slMerge', 'merge', 'valMerge', (v) => `${Math.round(v)}px`);
+        bindSlider('slBio', 'biolum', 'valBio', (v) => v.toFixed(2));
+        bindSlider('slPrism', 'prism', 'valPrism', (v) => v.toFixed(2));
+        applyBiome(state.biome);
+        setColony(state.ws);
+        requestAnimationFrame(tick);
+      };
+    })();
+  </script>
+</body>
+</html>

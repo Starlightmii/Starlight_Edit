@@ -1,0 +1,417 @@
+{
+  "schemaVersion": "2.0.0",
+  "project": {
+    "id": "vertical-reel",
+    "title": "Neon Launch Reel",
+    "width": 1080,
+    "height": 1920,
+    "fps": 60,
+    "durationSec": 15,
+    "colorSpace": "rec709",
+    "bpm": 124,
+    "beatMarkersSec": [
+      0,
+      0.517,
+      1.034,
+      1.552,
+      2.069,
+      2.586,
+      3.103,
+      3.621,
+      4.138,
+      4.655,
+      5.172,
+      5.69,
+      6.207,
+      6.724,
+      7.241,
+      7.759,
+      8.276,
+      8.793,
+      9.31,
+      9.828,
+      10.345,
+      10.862,
+      11.379,
+      11.897,
+      12.414,
+      12.931,
+      13.448,
+      13.966,
+      14.483,
+      15,
+      15.517,
+      16.034,
+      16.552,
+      17.069,
+      17.586,
+      18.103,
+      18.621,
+      19.138,
+      19.655,
+      20.172,
+      20.69,
+      21.207,
+      21.724,
+      22.241,
+      22.759,
+      23.276,
+      23.793,
+      24.31,
+      24.828,
+      25.345,
+      25.862,
+      26.379,
+      26.897,
+      27.414,
+      27.931,
+      28.448,
+      28.966,
+      29.483,
+      30,
+      30.517,
+      31.034,
+      31.552,
+      32.069,
+      32.586,
+      33.103,
+      33.621,
+      34.138,
+      34.655
+    ]
+  },
+  "assets": [
+    {
+      "id": "bgm_neurostar",
+      "name": "Neurostar Pulse (116 BPM)",
+      "type": "audio",
+      "path": "assets/bgm_neurostar.wav",
+      "hash": "blake3:8f41c09e7b2a4d81",
+      "durationSec": 35
+    },
+    {
+      "id": "vo_scene_01",
+      "name": "VO 01 — Hook Intro",
+      "type": "audio",
+      "path": "assets/vo_01_hook.wav",
+      "hash": "blake3:31a92b0c9f44d012",
+      "durationSec": 4.8
+    },
+    {
+      "id": "vo_scene_03",
+      "name": "VO 03 — Neural Memory",
+      "type": "audio",
+      "path": "assets/vo_03_graph.wav",
+      "hash": "blake3:9a12ee7c5521b8a4",
+      "durationSec": 4.8
+    },
+    {
+      "id": "sfx_prism_whoosh",
+      "name": "Prism Sweep Whoosh",
+      "type": "sfx",
+      "path": "procedural://sfx/whoosh",
+      "sfxPreset": "whoosh",
+      "durationSec": 0.9
+    },
+    {
+      "id": "sfx_sub_impact",
+      "name": "Sub-Bass Slam",
+      "type": "sfx",
+      "path": "procedural://sfx/sub_drop",
+      "sfxPreset": "sub_drop",
+      "durationSec": 1.1
+    },
+    {
+      "id": "hero_orbital_glb",
+      "name": "Orbital Core.glb",
+      "type": "gltf",
+      "path": "assets/orbital_core.glb",
+      "hash": "blake3:61c8b440a21e77c9"
+    },
+    {
+      "id": "lut_teal_amber",
+      "name": "Teal & Amber Film.cube",
+      "type": "lut3d",
+      "path": "luts/teal_amber_film.cube",
+      "hash": "blake3:0b94a1f3c8e72d11"
+    }
+  ],
+  "tracks": [
+    {
+      "id": "track_bg",
+      "name": "Backdrop Shaders",
+      "kind": "visual",
+      "zIndex": 0,
+      "muted": false,
+      "solo": false,
+      "locked": false,
+      "gainDb": 0,
+      "clips": [
+        {
+          "id": "v_bg_1",
+          "name": "01 Aurora Veil",
+          "kind": "shader",
+          "preset": "aurora_veil",
+          "startSec": 0,
+          "durationSec": 5,
+          "uniforms": {
+            "speed": 1.3,
+            "intensity": 1.15,
+            "beatReactive": true
+          },
+          "transitionOut": {
+            "type": "liquid_prism_sweep",
+            "durationSec": 0.7
+          }
+        },
+        {
+          "id": "v_bg_2",
+          "name": "02 Liquid Glass",
+          "kind": "shader",
+          "preset": "liquid_glass",
+          "startSec": 5,
+          "durationSec": 5,
+          "uniforms": {
+            "speed": 1.2,
+            "intensity": 1.1,
+            "beatReactive": true
+          },
+          "transitionOut": {
+            "type": "starlight_supernova_iris",
+            "durationSec": 0.75
+          }
+        },
+        {
+          "id": "v_bg_3",
+          "name": "03 Prism Refract",
+          "kind": "shader",
+          "preset": "prism_refract",
+          "startSec": 10,
+          "durationSec": 5,
+          "uniforms": {
+            "speed": 1.4,
+            "intensity": 1.2,
+            "beatReactive": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "track_3d",
+      "name": "3D Stage (PBR)",
+      "kind": "scene3d",
+      "zIndex": 5,
+      "muted": false,
+      "solo": false,
+      "locked": false,
+      "gainDb": 0,
+      "clips": [
+        {
+          "id": "v_3d_1",
+          "name": "Particle Swarm",
+          "kind": "scene3d",
+          "preset": "particle_nebula",
+          "startSec": 0,
+          "durationSec": 8,
+          "camera": {
+            "distance": 5,
+            "orbitSpeed": 0.65,
+            "elevation": 0.3,
+            "fovDeg": 52
+          }
+        },
+        {
+          "id": "v_3d_2",
+          "name": "Crystalline Monolith",
+          "kind": "scene3d",
+          "preset": "crystalline_monolith",
+          "startSec": 8,
+          "durationSec": 7,
+          "camera": {
+            "distance": 4.8,
+            "orbitSpeed": 0.55,
+            "elevation": 0.25,
+            "fovDeg": 48
+          }
+        }
+      ]
+    },
+    {
+      "id": "track_mograph",
+      "name": "Motion Graphics",
+      "kind": "visual",
+      "zIndex": 10,
+      "muted": false,
+      "solo": false,
+      "locked": false,
+      "gainDb": 0,
+      "clips": [
+        {
+          "id": "v_title_1",
+          "name": "Vertical Hook Slam",
+          "kind": "template",
+          "templateId": "kinetic_headline_slam",
+          "startSec": 0,
+          "durationSec": 5,
+          "props": {
+            "eyebrow": "VERTICAL REEL · 60 FPS GPU",
+            "line1": "EDIT AT LIGHTSPEED.",
+            "line2": "SHIP EVERYWHERE.",
+            "slamAtSec": 2,
+            "accentColor": "#34d399"
+          }
+        },
+        {
+          "id": "v_title_2",
+          "name": "Voice Captions",
+          "kind": "template",
+          "templateId": "capcut_word_captions",
+          "startSec": 5,
+          "durationSec": 5,
+          "props": {
+            "eyebrow": "AGENTIC WORKFLOW",
+            "line1": "ONE JSON GRAPH",
+            "line2": "ZERO TIMELINE GAPS",
+            "accentColor": "#38bdf8"
+          }
+        },
+        {
+          "id": "v_title_3",
+          "name": "Launch CTA Card",
+          "kind": "template",
+          "templateId": "kpi_benchmark_cards",
+          "startSec": 10,
+          "durationSec": 5,
+          "props": {
+            "eyebrow": "STAREDIT STUDIO",
+            "line1": "MULTI-WINDOW SYNC",
+            "line2": "LIVE MCP + LOCAL FILES",
+            "accentColor": "#fbbf24"
+          }
+        }
+      ]
+    },
+    {
+      "id": "track_audio_vo",
+      "name": "Dialogue Bus",
+      "kind": "audio",
+      "zIndex": 20,
+      "bus": "dialogue",
+      "muted": false,
+      "solo": false,
+      "locked": false,
+      "gainDb": 0,
+      "clips": [
+        {
+          "id": "vo_01",
+          "name": "VO 01 Hook",
+          "kind": "audio",
+          "assetId": "vo_scene_01",
+          "startSec": 0.2,
+          "durationSec": 4.6,
+          "gainDb": 0,
+          "fadeInSec": 0.1,
+          "fadeOutSec": 0.2
+        },
+        {
+          "id": "vo_03",
+          "name": "VO 03 Memory",
+          "kind": "audio",
+          "assetId": "vo_scene_03",
+          "startSec": 10.2,
+          "durationSec": 4.5,
+          "gainDb": 0,
+          "fadeInSec": 0.1,
+          "fadeOutSec": 0.2
+        }
+      ]
+    },
+    {
+      "id": "track_audio_bgm",
+      "name": "BGM (Sidechained)",
+      "kind": "audio",
+      "zIndex": 21,
+      "bus": "bgm",
+      "muted": false,
+      "solo": false,
+      "locked": false,
+      "gainDb": -4,
+      "clips": [
+        {
+          "id": "bgm_clip_main",
+          "name": "Neurostar Pulse 116 BPM",
+          "kind": "audio",
+          "assetId": "bgm_neurostar",
+          "startSec": 0,
+          "durationSec": 15,
+          "gainDb": -4,
+          "fadeInSec": 0.5,
+          "fadeOutSec": 1.2
+        }
+      ]
+    },
+    {
+      "id": "track_audio_sfx",
+      "name": "Procedural SFX",
+      "kind": "audio",
+      "zIndex": 22,
+      "bus": "sfx",
+      "muted": false,
+      "solo": false,
+      "locked": false,
+      "gainDb": -2,
+      "clips": [
+        {
+          "id": "sfx_hit_slam",
+          "name": "Sub-Drop Slam",
+          "kind": "audio",
+          "assetId": "sfx_sub_impact",
+          "startSec": 2.15,
+          "durationSec": 1.1,
+          "gainDb": -1.5
+        },
+        {
+          "id": "sfx_seam_1",
+          "name": "Prism Whoosh",
+          "kind": "audio",
+          "assetId": "sfx_prism_whoosh",
+          "startSec": 4.6,
+          "durationSec": 0.9,
+          "gainDb": -3
+        }
+      ]
+    }
+  ],
+  "masterGrade": {
+    "lutAssetId": null,
+    "exposure": 0.04,
+    "contrast": 1.06,
+    "saturation": 1.08,
+    "vignette": 0.22,
+    "lift": {
+      "r": -0.02,
+      "g": 0,
+      "b": 0.03
+    },
+    "gamma": {
+      "r": 0,
+      "g": 0.01,
+      "b": 0.01
+    },
+    "gain": {
+      "r": 0.02,
+      "g": 0.01,
+      "b": 0
+    }
+  },
+  "audioMaster": {
+    "targetLufs": -14,
+    "truePeakDb": -1.5,
+    "sidechainDuckBgmFromDialogue": {
+      "enabled": true,
+      "duckDb": -8,
+      "attackMs": 25,
+      "releaseMs": 280
+    }
+  }
+}

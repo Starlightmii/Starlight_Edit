@@ -1,0 +1,2037 @@
+{
+  "schemaVersion": "2.0.0",
+  "project": {
+    "id": "staredit-intro",
+    "title": "StarEdit Studio Intro",
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "durationSec": 67.5,
+    "colorSpace": "rec709",
+    "bpm": 124,
+    "beatMarkersSec": [
+      0,
+      0.484,
+      0.968,
+      1.452,
+      1.935,
+      2.419,
+      2.903,
+      3.387,
+      3.871,
+      4.355,
+      4.839,
+      5.323,
+      5.806,
+      6.29,
+      6.774,
+      7.258,
+      7.742,
+      8.226,
+      8.71,
+      9.194,
+      9.677,
+      10.161,
+      10.645,
+      11.129,
+      11.613,
+      12.097,
+      12.581,
+      13.065,
+      13.548,
+      14.032,
+      14.516,
+      15,
+      15.484,
+      15.968,
+      16.452,
+      16.935,
+      17.419,
+      17.903,
+      18.387,
+      18.871,
+      19.355,
+      19.839,
+      20.323,
+      20.806,
+      21.29,
+      21.774,
+      22.258,
+      22.742,
+      23.226,
+      23.71,
+      24.194,
+      24.677,
+      25.161,
+      25.645,
+      26.129,
+      26.613,
+      27.097,
+      27.581,
+      28.065,
+      28.548,
+      29.032,
+      29.516,
+      30,
+      30.484,
+      30.968,
+      31.452,
+      31.935,
+      32.419,
+      32.903,
+      33.387,
+      33.871,
+      34.355,
+      34.839,
+      35.323,
+      35.806,
+      36.29,
+      36.774,
+      37.258,
+      37.742,
+      38.226,
+      38.71,
+      39.194,
+      39.677,
+      40.161,
+      40.645,
+      41.129,
+      41.613,
+      42.097,
+      42.581,
+      43.065,
+      43.548,
+      44.032,
+      44.516,
+      45,
+      45.484,
+      45.968,
+      46.452,
+      46.935,
+      47.419,
+      47.903,
+      48.387,
+      48.871,
+      49.355,
+      49.839,
+      50.323,
+      50.806,
+      51.29,
+      51.774,
+      52.258,
+      52.742,
+      53.226,
+      53.71,
+      54.194,
+      54.677,
+      55.161,
+      55.645,
+      56.129,
+      56.613,
+      57.097,
+      57.581,
+      58.065,
+      58.548,
+      59.032,
+      59.516,
+      60,
+      60.484,
+      60.968,
+      61.452,
+      61.935,
+      62.419,
+      62.903,
+      63.387,
+      63.871,
+      64.355,
+      64.839,
+      65.323,
+      65.806,
+      66.29,
+      66.774,
+      67.258
+    ],
+    "markers": [
+      {
+        "id": "m_intro_1",
+        "timeSec": 0,
+        "label": "01 Meet StarEdit",
+        "color": "#E5A952"
+      },
+      {
+        "id": "m_intro_2",
+        "timeSec": 8.5,
+        "label": "02 Workspace",
+        "color": "#93C5FD"
+      },
+      {
+        "id": "m_intro_3",
+        "timeSec": 18,
+        "label": "03 Pro Timeline",
+        "color": "#F59E0B"
+      },
+      {
+        "id": "m_intro_4",
+        "timeSec": 28.6,
+        "label": "04 Themes & 3D",
+        "color": "#A78BFA"
+      },
+      {
+        "id": "m_intro_5",
+        "timeSec": 40.2,
+        "label": "05 GPU Engine",
+        "color": "#34D399"
+      },
+      {
+        "id": "m_intro_6",
+        "timeSec": 50,
+        "label": "06 Drop Finale",
+        "color": "#E5A952"
+      },
+      {
+        "id": "m_intro_7",
+        "timeSec": 59.4,
+        "label": "07 Create Now",
+        "color": "#E5A952"
+      }
+    ]
+  },
+  "assets": [
+    {
+      "id": "intro_img_lens",
+      "type": "image",
+      "name": "Scene 01 · Anamorphic T1.5 Hero Optics (16:9)",
+      "path": "/src/assets/images/scene_banner_01_hero_optics_1797277751728.jpg",
+      "durationSec": 8.5
+    },
+    {
+      "id": "intro_img_suite",
+      "type": "image",
+      "name": "Scene 02 · Luxury Color Grading Suite (16:9)",
+      "path": "/src/assets/images/scene_banner_02_color_suite_1797277751503.jpg",
+      "durationSec": 9.5
+    },
+    {
+      "id": "intro_img_fader",
+      "type": "image",
+      "name": "Scene 03 · CNC Jog Wheel & Fader Deck (16:9)",
+      "path": "/src/assets/images/scene_banner_03_precision_deck_1797277751120.jpg",
+      "durationSec": 10.6
+    },
+    {
+      "id": "intro_img_dial",
+      "type": "image",
+      "name": "Scene 04 · Optical Glass & Porcelain Monolith (16:9)",
+      "path": "/src/assets/images/scene_banner_04_glass_prism_1797277754002.jpg",
+      "durationSec": 11.6
+    },
+    {
+      "id": "intro_img_silicon",
+      "type": "image",
+      "name": "Scene 05 · Quartz-Capped GPU Compute Silicon (16:9)",
+      "path": "/src/assets/images/scene_banner_05_gpu_architecture_1797277752984.jpg",
+      "durationSec": 9.8
+    },
+    {
+      "id": "intro_img_prism",
+      "type": "image",
+      "name": "Scene 06 · Golden Soundstage Cinema Rig (16:9)",
+      "path": "/src/assets/images/scene_banner_06_finale_stage_1797277753594.jpg",
+      "durationSec": 9.4
+    },
+    {
+      "id": "intro_img_finale",
+      "type": "image",
+      "name": "Scene 07 · Solar Eclipse Mirror Lake Finale (16:9)",
+      "path": "/src/assets/images/scene_banner_07_create_finale_1797278520309.jpg",
+      "durationSec": 8.1
+    },
+    {
+      "id": "intro_bgm_jade_horizon",
+      "type": "audio",
+      "name": "Jade Horizon (Original Score)",
+      "path": "/assets/aistudio/jade_horizon_52790da1.mp3",
+      "durationSec": 63.84
+    },
+    {
+      "id": "intro_vo_1_audio",
+      "type": "audio",
+      "name": "VO 01 — Welcome to StarEdit Studio (MP3)",
+      "path": "/assets/aistudio/Voice-DL-2026-12-13-12-21-Welcome-to-StarEdit-Studio-_-your-real-time-WebG_f191e28e.mp3",
+      "durationSec": 8.52
+    },
+    {
+      "id": "intro_vo_2_audio",
+      "type": "audio",
+      "name": "VO 02 — Studio Workspace (MP3)",
+      "path": "/assets/aistudio/Voice-DL-2026-12-13-12-22-Drop-media-or-shaders-on-the-left_-preview-at-si_9829065d.mp3",
+      "durationSec": 9.67
+    },
+    {
+      "id": "intro_vo_3_audio",
+      "type": "audio",
+      "name": "VO 03 — Pro Timeline Tools (MP3)",
+      "path": "/assets/aistudio/Voice-DL-2026-12-13-12-23-Slice-with-Razor-C_-ripple-trim-with-B_-and-drag_dc60aea8.mp3",
+      "durationSec": 10.66
+    },
+    {
+      "id": "intro_vo_4_audio",
+      "type": "audio",
+      "name": "VO 04 — Themes, 3D & Shaders (MP3)",
+      "path": "/assets/aistudio/Voice-DL-2026-12-13-12-24-Switch-from-Pitch-Black-to-Liquid-Glass-or-custo_af44a308.mp3",
+      "durationSec": 11.68
+    },
+    {
+      "id": "intro_vo_5_audio",
+      "type": "audio",
+      "name": "VO 05 — How It Works (MP3)",
+      "path": "/assets/aistudio/Voice-DL-2026-12-13-12-24-Under-the-hood_-a-deterministic-five-pass-GPU-en_211b0b43.mp3",
+      "durationSec": 9.9
+    },
+    {
+      "id": "intro_vo_6_audio",
+      "type": "audio",
+      "name": "VO 06 — Drop Performance (MP3)",
+      "path": "/assets/aistudio/Voice-DL-2026-12-13-12-24-Zero-lag_-automatic-sidechain-audio-ducking_-and_bbad935f.mp3",
+      "durationSec": 9.64
+    },
+    {
+      "id": "intro_vo_7_audio",
+      "type": "audio",
+      "name": "VO 07 — Start Creating (MP3)",
+      "path": "/assets/aistudio/Voice-DL-2026-12-13-12-25-Your-studio-is-live.-Press-play_-remix-this-time_64c8a14f.mp3",
+      "durationSec": 8.28
+    },
+    {
+      "id": "intro_sfx_sub",
+      "type": "sfx",
+      "name": "Abyssal Sub Impact",
+      "path": "procedural://sfx/sub_drop",
+      "durationSec": 1,
+      "sfxPreset": "sub_drop"
+    },
+    {
+      "id": "intro_sfx_whoosh",
+      "type": "sfx",
+      "name": "Optical Prism Sweep",
+      "path": "procedural://sfx/whoosh",
+      "durationSec": 0.85,
+      "sfxPreset": "whoosh"
+    },
+    {
+      "id": "intro_sfx_tick",
+      "type": "sfx",
+      "name": "Studio UI Crystal Tick",
+      "path": "procedural://sfx/ui_tick",
+      "durationSec": 0.35,
+      "sfxPreset": "ui_tick"
+    },
+    {
+      "id": "intro_sfx_riser",
+      "type": "sfx",
+      "name": "Beat Drop Tension Riser",
+      "path": "procedural://sfx/glitch_riser",
+      "durationSec": 1.4,
+      "sfxPreset": "glitch_riser"
+    },
+    {
+      "id": "intro_orbital_glb",
+      "type": "gltf",
+      "name": "StarEdit Core.glb",
+      "path": "assets/orbital_core.glb",
+      "hash": "blake3:91d4a7c8b2f103e5"
+    }
+  ],
+  "tracks": [
+    {
+      "id": "track_bg",
+      "name": "Animated WebGL2 Shaders",
+      "kind": "visual",
+      "zIndex": 0,
+      "muted": false,
+      "solo": false,
+      "locked": false,
+      "gainDb": 0,
+      "clips": [
+        {
+          "id": "intro_scene_1_bg",
+          "name": "01 Obsidian Void WebGL2",
+          "kind": "shader",
+          "startSec": 0,
+          "durationSec": 8.5,
+          "preset": "obsidian_void",
+          "uniforms": {
+            "speed": 1.05,
+            "intensity": 0.94,
+            "beatReactive": true,
+            "accentHue": 0.52
+          },
+          "transitionOut": {
+            "type": "liquid_prism_sweep",
+            "durationSec": 0.38
+          }
+        },
+        {
+          "id": "intro_scene_2_bg",
+          "name": "02 Aurora Veil WebGL2",
+          "kind": "shader",
+          "startSec": 8.5,
+          "durationSec": 9.5,
+          "preset": "aurora_veil",
+          "uniforms": {
+            "speed": 0.95,
+            "intensity": 0.86,
+            "beatReactive": true,
+            "accentHue": 0.47
+          },
+          "transitionOut": {
+            "type": "aurora_eclipse_bloom",
+            "durationSec": 0.38
+          }
+        },
+        {
+          "id": "intro_scene_3_bg",
+          "name": "03 Liquid Glass WebGL2",
+          "kind": "shader",
+          "startSec": 18,
+          "durationSec": 10.6,
+          "preset": "liquid_glass",
+          "uniforms": {
+            "speed": 0.94,
+            "intensity": 0.82,
+            "beatReactive": true,
+            "accentHue": 0.54
+          },
+          "transitionOut": {
+            "type": "whip_pan_blur",
+            "durationSec": 0.36
+          }
+        },
+        {
+          "id": "intro_scene_4_bg",
+          "name": "04 Holo Grid WebGL2",
+          "kind": "shader",
+          "startSec": 28.6,
+          "durationSec": 11.6,
+          "preset": "holo_grid",
+          "uniforms": {
+            "speed": 1.08,
+            "intensity": 0.86,
+            "beatReactive": true,
+            "accentHue": 0.68
+          },
+          "transitionOut": {
+            "type": "neural_warp_tunnel",
+            "durationSec": 0.38
+          }
+        },
+        {
+          "id": "intro_scene_5_bg",
+          "name": "05 Neural Synapse WebGL2",
+          "kind": "shader",
+          "startSec": 40.2,
+          "durationSec": 9.8,
+          "preset": "neural_synapse",
+          "uniforms": {
+            "speed": 1.18,
+            "intensity": 0.9,
+            "beatReactive": true,
+            "accentHue": 0.46
+          },
+          "transitionOut": {
+            "type": "starlight_supernova_iris",
+            "durationSec": 0.42
+          }
+        },
+        {
+          "id": "intro_scene_6_bg",
+          "name": "06 Prism Refract Beat Drop",
+          "kind": "shader",
+          "startSec": 50,
+          "durationSec": 17.5,
+          "preset": "prism_refract",
+          "uniforms": {
+            "speed": 1.16,
+            "intensity": 0.96,
+            "beatReactive": true,
+            "accentHue": 0.48
+          }
+        }
+      ]
+    },
+    {
+      "id": "track_plates",
+      "name": "Cinema Visual Plates",
+      "kind": "visual",
+      "zIndex": 2,
+      "muted": false,
+      "solo": false,
+      "locked": false,
+      "gainDb": 0,
+      "clips": [
+        {
+          "id": "intro_plate_1_lens",
+          "name": "01 Anamorphic T1.5 Hero Banner",
+          "kind": "video",
+          "startSec": 0,
+          "durationSec": 8.5,
+          "labelColor": "amber",
+          "blendMode": "normal",
+          "assetId": "intro_img_lens",
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "scale": 1.03,
+            "rotationDeg": 0,
+            "opacity": 0.96
+          },
+          "keyframes": {
+            "transform.scale": [
+              {
+                "timeSec": 0,
+                "value": 1.01,
+                "easing": "cubic_in_out"
+              },
+              {
+                "timeSec": 8.5,
+                "value": 1.09,
+                "easing": "cubic_in_out"
+              }
+            ],
+            "transform.x": [
+              {
+                "timeSec": 0,
+                "value": 14,
+                "easing": "cubic_in_out"
+              },
+              {
+                "timeSec": 8.5,
+                "value": -16,
+                "easing": "cubic_in_out"
+              }
+            ]
+          },
+          "transitionOut": {
+            "type": "aurora_eclipse_bloom",
+            "durationSec": 0.5
+          }
+        },
+        {
+          "id": "intro_plate_2_suite",
+          "name": "02 Color Grading Suite Banner",
+          "kind": "video",
+          "startSec": 8.5,
+          "durationSec": 9.5,
+          "labelColor": "amber",
+          "blendMode": "normal",
+          "assetId": "intro_img_suite",
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "scale": 1.04,
+            "rotationDeg": 0,
+            "opacity": 0.92
+          },
+          "keyframes": {
+            "transform.scale": [
+              {
+                "timeSec": 0,
+                "value": 1.08,
+                "easing": "cubic_in_out"
+              },
+              {
+                "timeSec": 9.5,
+                "value": 1.01,
+                "easing": "cubic_in_out"
+              }
+            ],
+            "transform.x": [
+              {
+                "timeSec": 0,
+                "value": -16,
+                "easing": "cubic_in_out"
+              },
+              {
+                "timeSec": 9.5,
+                "value": 12,
+                "easing": "cubic_in_out"
+              }
+            ]
+          },
+          "transitionOut": {
+            "type": "aurora_eclipse_bloom",
+            "durationSec": 0.45
+          }
+        },
+        {
+          "id": "intro_plate_3_fader",
+          "name": "03 CNC Precision Deck Banner",
+          "kind": "video",
+          "startSec": 18,
+          "durationSec": 10.6,
+          "labelColor": "amber",
+          "blendMode": "normal",
+          "assetId": "intro_img_fader",
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "scale": 1.04,
+            "rotationDeg": 0,
+            "opacity": 0.94
+          },
+          "keyframes": {
+            "transform.scale": [
+              {
+                "timeSec": 0,
+                "value": 1.02,
+                "easing": "cubic_in_out"
+              },
+              {
+                "timeSec": 10.6,
+                "value": 1.09,
+                "easing": "cubic_in_out"
+              }
+            ],
+            "transform.x": [
+              {
+                "timeSec": 0,
+                "value": 10,
+                "easing": "cubic_in_out"
+              },
+              {
+                "timeSec": 10.6,
+                "value": -14,
+                "easing": "cubic_in_out"
+              }
+            ]
+          },
+          "transitionOut": {
+            "type": "aurora_eclipse_bloom",
+            "durationSec": 0.45
+          }
+        },
+        {
+          "id": "intro_plate_4_dial",
+          "name": "04 Optical Glass Monolith Banner",
+          "kind": "video",
+          "startSec": 28.6,
+          "durationSec": 11.6,
+          "labelColor": "amber",
+          "blendMode": "normal",
+          "assetId": "intro_img_dial",
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "scale": 1.04,
+            "rotationDeg": 0,
+            "opacity": 0.9
+          },
+          "keyframes": {
+            "transform.scale": [
+              {
+                "timeSec": 0,
+                "value": 1.09,
+                "easing": "cubic_in_out"
+              },
+              {
+                "timeSec": 11.6,
+                "value": 1.02,
+                "easing": "cubic_in_out"
+              }
+            ],
+            "transform.x": [
+              {
+                "timeSec": 0,
+                "value": -12,
+                "easing": "cubic_in_out"
+              },
+              {
+                "timeSec": 11.6,
+                "value": 14,
+                "easing": "cubic_in_out"
+              }
+            ]
+          },
+          "transitionOut": {
+            "type": "aurora_eclipse_bloom",
+            "durationSec": 0.48
+          }
+        },
+        {
+          "id": "intro_plate_5_silicon",
+          "name": "05 Quartz GPU Silicon Banner",
+          "kind": "video",
+          "startSec": 40.2,
+          "durationSec": 9.8,
+          "labelColor": "amber",
+          "blendMode": "normal",
+          "assetId": "intro_img_silicon",
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "scale": 1.04,
+            "rotationDeg": 0,
+            "opacity": 0.94
+          },
+          "keyframes": {
+            "transform.scale": [
+              {
+                "timeSec": 0,
+                "value": 1.02,
+                "easing": "cubic_in_out"
+              },
+              {
+                "timeSec": 9.8,
+                "value": 1.1,
+                "easing": "cubic_in_out"
+              }
+            ],
+            "transform.x": [
+              {
+                "timeSec": 0,
+                "value": 12,
+                "easing": "cubic_in_out"
+              },
+              {
+                "timeSec": 9.8,
+                "value": -14,
+                "easing": "cubic_in_out"
+              }
+            ]
+          },
+          "transitionOut": {
+            "type": "aurora_eclipse_bloom",
+            "durationSec": 0.5
+          }
+        },
+        {
+          "id": "intro_plate_6_prism",
+          "name": "06 Soundstage Rig Banner",
+          "kind": "video",
+          "startSec": 50,
+          "durationSec": 9.4,
+          "labelColor": "amber",
+          "blendMode": "normal",
+          "assetId": "intro_img_prism",
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "scale": 1.04,
+            "rotationDeg": 0,
+            "opacity": 0.95
+          },
+          "keyframes": {
+            "transform.scale": [
+              {
+                "timeSec": 0,
+                "value": 1.11,
+                "easing": "expo_out"
+              },
+              {
+                "timeSec": 9.4,
+                "value": 1.03,
+                "easing": "cubic_in_out"
+              }
+            ],
+            "transform.x": [
+              {
+                "timeSec": 0,
+                "value": -10,
+                "easing": "cubic_in_out"
+              },
+              {
+                "timeSec": 9.4,
+                "value": 10,
+                "easing": "cubic_in_out"
+              }
+            ]
+          },
+          "transitionOut": {
+            "type": "aurora_eclipse_bloom",
+            "durationSec": 0.45
+          }
+        },
+        {
+          "id": "intro_plate_7_finale",
+          "name": "07 Solar Eclipse Finale Banner",
+          "kind": "video",
+          "startSec": 59.4,
+          "durationSec": 8.1,
+          "labelColor": "amber",
+          "blendMode": "normal",
+          "assetId": "intro_img_finale",
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "scale": 1.04,
+            "rotationDeg": 0,
+            "opacity": 0.96
+          },
+          "keyframes": {
+            "transform.scale": [
+              {
+                "timeSec": 0,
+                "value": 1.09,
+                "easing": "cubic_in_out"
+              },
+              {
+                "timeSec": 8.1,
+                "value": 1.01,
+                "easing": "cubic_in_out"
+              }
+            ],
+            "transform.x": [
+              {
+                "timeSec": 0,
+                "value": 8,
+                "easing": "cubic_in_out"
+              },
+              {
+                "timeSec": 8.1,
+                "value": -8,
+                "easing": "cubic_in_out"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "track_3d",
+      "name": "3D Optical Stage",
+      "kind": "scene3d",
+      "zIndex": 5,
+      "muted": false,
+      "solo": false,
+      "locked": false,
+      "gainDb": 0,
+      "clips": [
+        {
+          "id": "intro_3d_torus",
+          "name": "01 Atmospheric Dust Depth (3D)",
+          "kind": "scene3d",
+          "startSec": 0,
+          "durationSec": 8.5,
+          "scene3dPreset": "particle_nebula",
+          "camera": {
+            "distance": 8.2,
+            "orbitSpeed": 0.22,
+            "elevation": 0.18,
+            "fovDeg": 45
+          },
+          "assetId": "intro_orbital_glb",
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "scale": 1,
+            "rotationDeg": 0,
+            "opacity": 0.14
+          }
+        },
+        {
+          "id": "intro_3d_nebula",
+          "name": "02 Studio Haze Particles (3D)",
+          "kind": "scene3d",
+          "startSec": 8.5,
+          "durationSec": 9.5,
+          "scene3dPreset": "particle_nebula",
+          "camera": {
+            "distance": 8.4,
+            "orbitSpeed": 0.18,
+            "elevation": 0.16,
+            "fovDeg": 48
+          },
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "scale": 1,
+            "rotationDeg": 0,
+            "opacity": 0.12
+          }
+        },
+        {
+          "id": "intro_3d_wireframe_timeline",
+          "name": "03 Subtle Depth Field (3D)",
+          "kind": "scene3d",
+          "startSec": 18,
+          "durationSec": 10.6,
+          "scene3dPreset": "particle_nebula",
+          "camera": {
+            "distance": 8.6,
+            "orbitSpeed": -0.2,
+            "elevation": 0.18,
+            "fovDeg": 48
+          },
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "scale": 1,
+            "rotationDeg": 0,
+            "opacity": 0.1
+          }
+        },
+        {
+          "id": "intro_3d_monolith_mid",
+          "name": "04 Atmospheric Dust Field (3D)",
+          "kind": "scene3d",
+          "startSec": 28.6,
+          "durationSec": 11.6,
+          "scene3dPreset": "particle_nebula",
+          "camera": {
+            "distance": 8.6,
+            "orbitSpeed": -0.22,
+            "elevation": 0.2,
+            "fovDeg": 46
+          },
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "scale": 0.96,
+            "rotationDeg": 0,
+            "opacity": 0.08
+          },
+          "reactiveBindings": [
+            {
+              "property": "transform.scale",
+              "source": "audio.beatPulse",
+              "amount": 0.02
+            }
+          ]
+        },
+        {
+          "id": "intro_3d_pipeline_gyro",
+          "name": "05 GPU Particle Depth (3D)",
+          "kind": "scene3d",
+          "startSec": 40.2,
+          "durationSec": 9.8,
+          "scene3dPreset": "particle_nebula",
+          "camera": {
+            "distance": 8.2,
+            "orbitSpeed": 0.28,
+            "elevation": 0.2,
+            "fovDeg": 48
+          },
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "scale": 1,
+            "rotationDeg": 0,
+            "opacity": 0.14
+          }
+        },
+        {
+          "id": "intro_3d_monolith",
+          "name": "06 Finale Optical Bokeh (3D)",
+          "kind": "scene3d",
+          "startSec": 50,
+          "durationSec": 17.5,
+          "scene3dPreset": "particle_nebula",
+          "camera": {
+            "distance": 7.8,
+            "orbitSpeed": 0.26,
+            "elevation": 0.22,
+            "fovDeg": 46
+          },
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "scale": 1,
+            "rotationDeg": 0,
+            "opacity": 0.16
+          },
+          "reactiveBindings": [
+            {
+              "property": "transform.scale",
+              "source": "audio.bassEnergy",
+              "amount": 0.04
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "track_mograph",
+      "name": "App Showcase Graphics",
+      "kind": "visual",
+      "zIndex": 10,
+      "muted": false,
+      "solo": false,
+      "locked": false,
+      "gainDb": 0,
+      "clips": [
+        {
+          "id": "intro_title_1",
+          "name": "01 StarEdit Title Reveal",
+          "kind": "template",
+          "startSec": 0,
+          "durationSec": 8.5,
+          "templateId": "kinetic_headline_slam",
+          "props": {
+            "layout": "editorial_left",
+            "eyebrow": "StarEdit Studio · Real-Time Cinema NLE",
+            "line1": "StarEdit Studio.",
+            "line2": "Create at Light Speed.",
+            "subtitle": "Real-time WebGL2 shaders, precision timeline, and studio audio — in the browser.",
+            "slamAtSec": 2.45,
+            "accentColor": "#E5A952"
+          },
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "scale": 1,
+            "rotationDeg": 0,
+            "opacity": 1
+          },
+          "keyframes": {
+            "transform.scale": [
+              {
+                "timeSec": 0,
+                "value": 1.025,
+                "easing": "expo_out"
+              },
+              {
+                "timeSec": 0.45,
+                "value": 1,
+                "easing": "cubic_in_out"
+              },
+              {
+                "timeSec": 2.45,
+                "value": 1.014,
+                "easing": "expo_out"
+              },
+              {
+                "timeSec": 3.1,
+                "value": 1,
+                "easing": "cubic_in_out"
+              }
+            ]
+          },
+          "effects": [
+            {
+              "type": "optical_bloom",
+              "intensity": 0.16,
+              "threshold": 0.72,
+              "enabled": true
+            }
+          ]
+        },
+        {
+          "id": "intro_ui_workspace_2",
+          "name": "02 Workspace Walkthrough UI",
+          "kind": "template",
+          "startSec": 8.5,
+          "durationSec": 9.5,
+          "templateId": "studio_ui_walkthrough",
+          "props": {
+            "mode": "workspace_tour",
+            "eyebrow": "02 · Studio Workspace",
+            "title": "Three Panels. Sixty Frames.",
+            "accentColor": "#E5A952"
+          },
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "scale": 1,
+            "rotationDeg": 0,
+            "opacity": 1
+          }
+        },
+        {
+          "id": "intro_ui_timeline_3",
+          "name": "03 Pro Timeline Tools Demo",
+          "kind": "template",
+          "startSec": 18,
+          "durationSec": 10.6,
+          "templateId": "studio_ui_walkthrough",
+          "props": {
+            "mode": "timeline_tools",
+            "eyebrow": "03 · Precision Editing",
+            "title": "Cut, Ripple & Sculpt.",
+            "accentColor": "#E5A952"
+          },
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "scale": 1,
+            "rotationDeg": 0,
+            "opacity": 1
+          }
+        },
+        {
+          "id": "intro_ui_themes_4",
+          "name": "04 Themes, 3D & Color Grade",
+          "kind": "template",
+          "startSec": 28.6,
+          "durationSec": 11.6,
+          "templateId": "studio_ui_walkthrough",
+          "props": {
+            "mode": "themes_and_fx",
+            "eyebrow": "04 · Surfaces & Color Science",
+            "title": "Five Surfaces. Infinite Shaders.",
+            "accentColor": "#E5A952"
+          },
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "scale": 1,
+            "rotationDeg": 0,
+            "opacity": 1
+          }
+        },
+        {
+          "id": "intro_ui_pipeline_5",
+          "name": "05 How StarEdit Works (GPU + AI)",
+          "kind": "template",
+          "startSec": 40.2,
+          "durationSec": 9.8,
+          "templateId": "studio_ui_walkthrough",
+          "props": {
+            "mode": "workflow_pipeline",
+            "eyebrow": "05 · Five-Pass GPU Architecture",
+            "title": "Deterministic Engine. AI Skills.",
+            "accentColor": "#E5A952"
+          },
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "scale": 1,
+            "rotationDeg": 0,
+            "opacity": 1
+          }
+        },
+        {
+          "id": "intro_kpi_drop_6",
+          "name": "06 Beat Drop Architecture KPIs",
+          "kind": "template",
+          "startSec": 50,
+          "durationSec": 9.4,
+          "templateId": "kpi_metric_cards",
+          "props": {
+            "headline": "Engineered for Zero Lag.",
+            "subheadline": "Real-time GPU compositing · AI Auto-Reframe & Script Edit · TypeScript .tsx Export",
+            "metrics": [
+              {
+                "label": "Live Monitor",
+                "value": "60 FPS",
+                "delta": "WebGPU / WebGL2"
+              },
+              {
+                "label": "AI Skills",
+                "value": "TS + MCP",
+                "delta": "Reframe · PCM Beats"
+              },
+              {
+                "label": "Audio Master",
+                "value": "-14 LUFS",
+                "delta": "Auto Sidechain"
+              },
+              {
+                "label": "Code Export",
+                "value": ".TSX",
+                "delta": "Remotion / FFmpeg"
+              }
+            ],
+            "accentColor": "#E5A952"
+          },
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "scale": 1,
+            "rotationDeg": 0,
+            "opacity": 1
+          }
+        },
+        {
+          "id": "intro_finale_7",
+          "name": "07 Press Play & Create Finale",
+          "kind": "template",
+          "startSec": 59.4,
+          "durationSec": 8.1,
+          "templateId": "kinetic_headline_slam",
+          "props": {
+            "layout": "cinema_center",
+            "eyebrow": "StarEdit Studio · Ready to Create",
+            "line1": "Your Studio Is Live.",
+            "line2": "Remix This Timeline.",
+            "subtitle": "Run AI Skills, edit by transcript, or export 60 FPS WebM & TypeScript .tsx.",
+            "slamAtSec": 2.35,
+            "accentColor": "#E5A952"
+          },
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "scale": 1,
+            "rotationDeg": 0,
+            "opacity": 1
+          },
+          "keyframes": {
+            "transform.opacity": [
+              {
+                "timeSec": 0,
+                "value": 0,
+                "easing": "expo_out"
+              },
+              {
+                "timeSec": 0.3,
+                "value": 1,
+                "easing": "cubic_in_out"
+              },
+              {
+                "timeSec": 7.55,
+                "value": 1,
+                "easing": "linear"
+              },
+              {
+                "timeSec": 8.1,
+                "value": 0,
+                "easing": "cubic_in_out"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "track_fx_hud",
+      "name": "Editorial Chapter Rail",
+      "kind": "visual",
+      "zIndex": 11,
+      "muted": false,
+      "solo": false,
+      "locked": false,
+      "gainDb": 0,
+      "clips": [
+        {
+          "id": "hud_tag_1_engine",
+          "name": "RAIL 01 · Meet StarEdit",
+          "kind": "template",
+          "startSec": 0,
+          "durationSec": 8.5,
+          "labelColor": "amber",
+          "templateId": "editorial_chapter_rail",
+          "props": {
+            "chapterLabel": "01 · Meet StarEdit Studio",
+            "rightLabel": "Jade Horizon · Original Score",
+            "chapterStartRatio": 0,
+            "chapterEndRatio": 0.1259259259259259,
+            "accentColor": "#E5A952"
+          },
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "scale": 1,
+            "rotationDeg": 0,
+            "opacity": 1
+          }
+        },
+        {
+          "id": "hud_tag_2_workspace",
+          "name": "RAIL 02 · Studio Workspace",
+          "kind": "template",
+          "startSec": 8.5,
+          "durationSec": 9.5,
+          "labelColor": "cyan",
+          "templateId": "editorial_chapter_rail",
+          "props": {
+            "chapterLabel": "02 · Studio Workspace",
+            "rightLabel": "Media · 60 FPS Monitor · Inspector",
+            "chapterStartRatio": 0.1259259259259259,
+            "chapterEndRatio": 0.26666666666666666,
+            "accentColor": "#E5A952"
+          },
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "scale": 1,
+            "rotationDeg": 0,
+            "opacity": 1
+          }
+        },
+        {
+          "id": "hud_tag_3_timeline",
+          "name": "RAIL 03 · Pro Timeline Tools",
+          "kind": "template",
+          "startSec": 18,
+          "durationSec": 10.6,
+          "labelColor": "amber",
+          "templateId": "editorial_chapter_rail",
+          "props": {
+            "chapterLabel": "03 · Multi-Track Timeline",
+            "rightLabel": "Razor [C] · Ripple [B] · Keyframes",
+            "chapterStartRatio": 0.26666666666666666,
+            "chapterEndRatio": 0.42370370370370375,
+            "accentColor": "#E5A952"
+          },
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "scale": 1,
+            "rotationDeg": 0,
+            "opacity": 1
+          }
+        },
+        {
+          "id": "hud_tag_4_themes",
+          "name": "RAIL 04 · Themes & Color",
+          "kind": "template",
+          "startSec": 28.6,
+          "durationSec": 11.6,
+          "labelColor": "amber",
+          "templateId": "editorial_chapter_rail",
+          "props": {
+            "chapterLabel": "04 · Surfaces & Color Science",
+            "rightLabel": "Liquid Glass · 3-Way Wheels · LUTs",
+            "chapterStartRatio": 0.42370370370370375,
+            "chapterEndRatio": 0.5955555555555556,
+            "accentColor": "#E5A952"
+          },
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "scale": 1,
+            "rotationDeg": 0,
+            "opacity": 1
+          }
+        },
+        {
+          "id": "hud_tag_5_pipeline",
+          "name": "RAIL 05 · 5-Pass GPU & AI",
+          "kind": "template",
+          "startSec": 40.2,
+          "durationSec": 9.8,
+          "labelColor": "amber",
+          "templateId": "editorial_chapter_rail",
+          "props": {
+            "chapterLabel": "05 · 5-Pass GPU & AI Skills",
+            "rightLabel": "WebGL2 · Transcript Edit · MCP",
+            "chapterStartRatio": 0.5955555555555556,
+            "chapterEndRatio": 0.7407407407407407,
+            "accentColor": "#E5A952"
+          },
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "scale": 1,
+            "rotationDeg": 0,
+            "opacity": 1
+          }
+        },
+        {
+          "id": "hud_tag_6_drop",
+          "name": "RAIL 06 · Beat Drop Metrics",
+          "kind": "template",
+          "startSec": 50,
+          "durationSec": 9.4,
+          "labelColor": "amber",
+          "templateId": "editorial_chapter_rail",
+          "props": {
+            "chapterLabel": "06 · Performance Architecture",
+            "rightLabel": "-14 LUFS Sidechain · Auto-Reframe",
+            "chapterStartRatio": 0.7407407407407407,
+            "chapterEndRatio": 0.88,
+            "accentColor": "#E5A952"
+          },
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "scale": 1,
+            "rotationDeg": 0,
+            "opacity": 1
+          }
+        },
+        {
+          "id": "hud_tag_7_finale",
+          "name": "RAIL 07 · Start Creating",
+          "kind": "template",
+          "startSec": 59.4,
+          "durationSec": 8.1,
+          "labelColor": "amber",
+          "templateId": "editorial_chapter_rail",
+          "props": {
+            "chapterLabel": "07 · Your Studio Is Live",
+            "rightLabel": "60 FPS WebM · TypeScript .tsx",
+            "chapterStartRatio": 0.88,
+            "chapterEndRatio": 1,
+            "accentColor": "#E5A952"
+          },
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "scale": 1,
+            "rotationDeg": 0,
+            "opacity": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "track_captions",
+      "name": "Voice Dialog Captions",
+      "kind": "visual",
+      "zIndex": 12,
+      "muted": false,
+      "solo": false,
+      "locked": false,
+      "gainDb": 0,
+      "clips": [
+        {
+          "id": "sub_vo_1_intro",
+          "name": "SUB · Welcome to StarEdit",
+          "kind": "template",
+          "startSec": 0.15,
+          "durationSec": 8.15,
+          "labelColor": "cyan",
+          "templateId": "voice_dialog_subtitle",
+          "props": {
+            "speaker": "ALEX · HOST",
+            "text": "Welcome to StarEdit Studio — your real-time WebGL video editor running right in the browser.",
+            "wordTimings": [
+              0,
+              0.738,
+              0.972,
+              1.744,
+              2.28,
+              2.71,
+              3.052,
+              3.924,
+              4.304,
+              4.873,
+              6.04,
+              6.555,
+              6.857,
+              7.069,
+              7.312
+            ],
+            "accentColor": "#E5A952"
+          },
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "scale": 1,
+            "rotationDeg": 0,
+            "opacity": 1
+          }
+        },
+        {
+          "id": "sub_vo_2_workspace",
+          "name": "SUB · Studio Workspace",
+          "kind": "template",
+          "startSec": 8.7,
+          "durationSec": 9.2,
+          "labelColor": "cyan",
+          "templateId": "voice_dialog_subtitle",
+          "props": {
+            "speaker": "NOVA · DESIGN",
+            "text": "Drop media or shaders on the left, preview at sixty frames per second, and fine-tune every layer live.",
+            "wordTimings": [
+              0,
+              0.296,
+              0.79,
+              1.021,
+              1.58,
+              1.811,
+              2.074,
+              3,
+              3.478,
+              3.674,
+              4.096,
+              4.545,
+              4.77,
+              5.81,
+              6.083,
+              7.2,
+              7.873,
+              8.38
+            ],
+            "accentColor": "#E5A952"
+          },
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "scale": 1,
+            "rotationDeg": 0,
+            "opacity": 1
+          }
+        },
+        {
+          "id": "sub_vo_3_timeline",
+          "name": "SUB · Pro Timeline Tools",
+          "kind": "template",
+          "startSec": 18.2,
+          "durationSec": 10.25,
+          "labelColor": "cyan",
+          "templateId": "voice_dialog_subtitle",
+          "props": {
+            "speaker": "ALEX · HOST",
+            "text": "Slice with Razor C, ripple trim with B, and drag keyframe diamonds or audio gain straight on the timeline.",
+            "wordTimings": [
+              0,
+              0.564,
+              0.903,
+              1.467,
+              2.29,
+              2.869,
+              3.195,
+              3.521,
+              4.28,
+              4.599,
+              4.957,
+              5.873,
+              6.89,
+              7.188,
+              7.827,
+              8.44,
+              8.788,
+              8.975,
+              9.189
+            ],
+            "accentColor": "#E5A952"
+          },
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "scale": 1,
+            "rotationDeg": 0,
+            "opacity": 1
+          }
+        },
+        {
+          "id": "sub_vo_4_themes_fx",
+          "name": "SUB · Themes, 3D & Shaders",
+          "kind": "template",
+          "startSec": 28.8,
+          "durationSec": 11.25,
+          "labelColor": "cyan",
+          "templateId": "voice_dialog_subtitle",
+          "props": {
+            "speaker": "NOVA · DESIGN",
+            "text": "Switch from Pitch Black to Liquid Glass or custom RGB themes, and layer animated WebGL shaders with 3D stages.",
+            "wordTimings": [
+              0,
+              0.413,
+              0.75,
+              1.125,
+              1.81,
+              2.065,
+              2.646,
+              3.39,
+              3.695,
+              4.393,
+              4.741,
+              6.06,
+              6.375,
+              6.768,
+              7.868,
+              8.262,
+              9.26,
+              9.613,
+              10.224
+            ],
+            "accentColor": "#E5A952"
+          },
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "scale": 1,
+            "rotationDeg": 0,
+            "opacity": 1
+          }
+        },
+        {
+          "id": "sub_vo_5_architecture",
+          "name": "SUB · How It Works",
+          "kind": "template",
+          "startSec": 40.4,
+          "durationSec": 9.5,
+          "labelColor": "cyan",
+          "templateId": "voice_dialog_subtitle",
+          "props": {
+            "speaker": "ALEX · HOST",
+            "text": "Under the hood, a deterministic five-pass GPU engine powers live compositing and AI agent tools.",
+            "wordTimings": [
+              0,
+              0.359,
+              0.551,
+              1.21,
+              1.431,
+              2.833,
+              3.681,
+              3.976,
+              4.99,
+              5.483,
+              5.915,
+              7.17,
+              7.55,
+              7.883,
+              8.596
+            ],
+            "accentColor": "#E5A952"
+          },
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "scale": 1,
+            "rotationDeg": 0,
+            "opacity": 1
+          }
+        },
+        {
+          "id": "sub_vo_6_drop_metrics",
+          "name": "SUB · Drop Performance",
+          "kind": "template",
+          "startSec": 50.15,
+          "durationSec": 9.15,
+          "labelColor": "cyan",
+          "templateId": "voice_dialog_subtitle",
+          "props": {
+            "speaker": "NOVA · DESIGN",
+            "text": "Zero lag, automatic sidechain audio ducking, and crisp export with mixed audio in a single click.",
+            "wordTimings": [
+              0,
+              0.572,
+              1.47,
+              2.272,
+              2.936,
+              3.351,
+              4.32,
+              4.664,
+              5.093,
+              6.07,
+              6.37,
+              6.87,
+              7.68,
+              7.888,
+              8.066,
+              8.542
+            ],
+            "accentColor": "#E5A952"
+          },
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "scale": 1,
+            "rotationDeg": 0,
+            "opacity": 1
+          }
+        },
+        {
+          "id": "sub_vo_7_finale",
+          "name": "SUB · Start Creating",
+          "kind": "template",
+          "startSec": 59.5,
+          "durationSec": 7.9,
+          "labelColor": "cyan",
+          "templateId": "voice_dialog_subtitle",
+          "props": {
+            "speaker": "ALEX · HOST",
+            "text": "Your studio is live. Press play, remix this timeline, and create something unforgettable.",
+            "wordTimings": [
+              0,
+              0.294,
+              0.816,
+              1.045,
+              2.27,
+              2.61,
+              3.4,
+              3.813,
+              4.061,
+              5.26,
+              5.467,
+              5.88,
+              6.69
+            ],
+            "accentColor": "#E5A952"
+          },
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "scale": 1,
+            "rotationDeg": 0,
+            "opacity": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "track_bgm",
+      "name": "Jade Horizon (Original Score)",
+      "kind": "audio",
+      "zIndex": 15,
+      "bus": "bgm",
+      "muted": false,
+      "solo": false,
+      "locked": false,
+      "gainDb": -1.5,
+      "clips": [
+        {
+          "id": "intro_bgm_clip",
+          "name": "Jade Horizon · Main Score (00:00 → 00:59)",
+          "kind": "audio",
+          "startSec": 0,
+          "durationSec": 59.5,
+          "assetId": "intro_bgm_jade_horizon",
+          "sourceOffsetSec": 0,
+          "gainDb": -1.5,
+          "fadeInSec": 0.8,
+          "fadeOutSec": 0.8
+        },
+        {
+          "id": "intro_bgm_outro_clip",
+          "name": "Jade Horizon · Ambient Outro",
+          "kind": "audio",
+          "startSec": 59.5,
+          "durationSec": 8,
+          "assetId": "intro_bgm_jade_horizon",
+          "sourceOffsetSec": 0,
+          "gainDb": -2,
+          "fadeInSec": 0.8,
+          "fadeOutSec": 2.2
+        }
+      ]
+    },
+    {
+      "id": "track_voice",
+      "name": "Vocal Dialogs (Studio MP3)",
+      "kind": "audio",
+      "zIndex": 18,
+      "bus": "dialogue",
+      "muted": false,
+      "solo": false,
+      "locked": false,
+      "gainDb": 1.5,
+      "clips": [
+        {
+          "id": "vo_1_intro",
+          "name": "VO 01 · Welcome to StarEdit",
+          "kind": "audio",
+          "startSec": 0.15,
+          "durationSec": 8.15,
+          "labelColor": "rose",
+          "assetId": "intro_vo_1_audio",
+          "sourceOffsetSec": 0.12,
+          "gainDb": 1,
+          "fadeInSec": 0.02,
+          "fadeOutSec": 0.06,
+          "voiceoverText": "Welcome to StarEdit Studio — your real-time WebGL video editor running right in the browser.",
+          "voiceSpeaker": "ALEX · HOST",
+          "voiceName": "Puck",
+          "voiceStyle": "Warm, confident creative director welcoming creators with upbeat energy",
+          "voiceRate": 1,
+          "voicePitch": 1
+        },
+        {
+          "id": "vo_2_workspace",
+          "name": "VO 02 · Studio Workspace",
+          "kind": "audio",
+          "startSec": 8.7,
+          "durationSec": 9.2,
+          "labelColor": "rose",
+          "assetId": "intro_vo_2_audio",
+          "sourceOffsetSec": 0.12,
+          "gainDb": 1,
+          "fadeInSec": 0.02,
+          "fadeOutSec": 0.06,
+          "voiceoverText": "Drop media or shaders on the left, preview at sixty frames per second, and fine-tune every layer live.",
+          "voiceSpeaker": "NOVA · DESIGN",
+          "voiceName": "Kore",
+          "voiceStyle": "Crisp, enthusiastic product designer guiding the viewer through the workspace",
+          "voiceRate": 1,
+          "voicePitch": 1
+        },
+        {
+          "id": "vo_3_timeline",
+          "name": "VO 03 · Pro Timeline Tools",
+          "kind": "audio",
+          "startSec": 18.2,
+          "durationSec": 10.25,
+          "labelColor": "rose",
+          "assetId": "intro_vo_3_audio",
+          "sourceOffsetSec": 0.14,
+          "gainDb": 1,
+          "fadeInSec": 0.02,
+          "fadeOutSec": 0.06,
+          "voiceoverText": "Slice with Razor C, ripple trim with B, and drag keyframe diamonds or audio gain straight on the timeline.",
+          "voiceSpeaker": "ALEX · HOST",
+          "voiceName": "Puck",
+          "voiceStyle": "Clear, rhythmic tutorial host explaining razor cut and keyframe tools",
+          "voiceRate": 1,
+          "voicePitch": 1
+        },
+        {
+          "id": "vo_4_themes_fx",
+          "name": "VO 04 · Themes, 3D & Shaders",
+          "kind": "audio",
+          "startSec": 28.8,
+          "durationSec": 11.25,
+          "labelColor": "rose",
+          "assetId": "intro_vo_4_audio",
+          "sourceOffsetSec": 0.14,
+          "gainDb": 1,
+          "fadeInSec": 0.02,
+          "fadeOutSec": 0.06,
+          "voiceoverText": "Switch from Pitch Black to Liquid Glass or custom RGB themes, and layer animated WebGL shaders with 3D stages.",
+          "voiceSpeaker": "NOVA · DESIGN",
+          "voiceName": "Kore",
+          "voiceStyle": "Articulate, inspiring creative voice highlighting Liquid Glass UI and 3D shaders",
+          "voiceRate": 1,
+          "voicePitch": 1
+        },
+        {
+          "id": "vo_5_architecture",
+          "name": "VO 05 · How It Works",
+          "kind": "audio",
+          "startSec": 40.4,
+          "durationSec": 9.5,
+          "labelColor": "rose",
+          "assetId": "intro_vo_5_audio",
+          "sourceOffsetSec": 0.13,
+          "gainDb": 1,
+          "fadeInSec": 0.02,
+          "fadeOutSec": 0.06,
+          "voiceoverText": "Under the hood, a deterministic five-pass GPU engine powers live compositing and AI agent tools.",
+          "voiceSpeaker": "ALEX · HOST",
+          "voiceName": "Puck",
+          "voiceStyle": "Focused, exciting narrator explaining the 5-pass GPU engine",
+          "voiceRate": 1,
+          "voicePitch": 1
+        },
+        {
+          "id": "vo_6_drop_metrics",
+          "name": "VO 06 · Drop Performance",
+          "kind": "audio",
+          "startSec": 50.15,
+          "durationSec": 9.15,
+          "labelColor": "rose",
+          "assetId": "intro_vo_6_audio",
+          "sourceOffsetSec": 0.12,
+          "gainDb": 1,
+          "fadeInSec": 0.02,
+          "fadeOutSec": 0.06,
+          "voiceoverText": "Zero lag, automatic sidechain audio ducking, and crisp export with mixed audio in a single click.",
+          "voiceSpeaker": "NOVA · DESIGN",
+          "voiceName": "Kore",
+          "voiceStyle": "High-energy beat drop showcase delivery, crisp and triumphant",
+          "voiceRate": 1,
+          "voicePitch": 1
+        },
+        {
+          "id": "vo_7_finale",
+          "name": "VO 07 · Start Creating",
+          "kind": "audio",
+          "startSec": 59.5,
+          "durationSec": 7.9,
+          "labelColor": "rose",
+          "assetId": "intro_vo_7_audio",
+          "sourceOffsetSec": 0.14,
+          "gainDb": 1,
+          "fadeInSec": 0.02,
+          "fadeOutSec": 0.06,
+          "voiceoverText": "Your studio is live. Press play, remix this timeline, and create something unforgettable.",
+          "voiceSpeaker": "ALEX · HOST",
+          "voiceName": "Puck",
+          "voiceStyle": "Warm, inspiring closing call to action",
+          "voiceRate": 1,
+          "voicePitch": 1
+        }
+      ]
+    },
+    {
+      "id": "track_sfx",
+      "name": "Cinema SFX",
+      "kind": "audio",
+      "zIndex": 20,
+      "bus": "sfx",
+      "muted": false,
+      "solo": false,
+      "locked": false,
+      "gainDb": -3,
+      "clips": [
+        {
+          "id": "intro_sfx_open_sub",
+          "name": "01 Opening Sub Impact",
+          "kind": "audio",
+          "startSec": 0,
+          "durationSec": 0.85,
+          "assetId": "intro_sfx_sub",
+          "gainDb": -2
+        },
+        {
+          "id": "intro_sfx_hit_1",
+          "name": "02 Title Slam Sub-Drop",
+          "kind": "audio",
+          "startSec": 2.45,
+          "durationSec": 1,
+          "assetId": "intro_sfx_sub",
+          "gainDb": -1.5
+        },
+        {
+          "id": "intro_sfx_riser_1",
+          "name": "03 Pre-Workspace Tension Lift",
+          "kind": "audio",
+          "startSec": 7.75,
+          "durationSec": 0.75,
+          "assetId": "intro_sfx_riser",
+          "gainDb": -3.5
+        },
+        {
+          "id": "intro_sfx_sweep_1",
+          "name": "04 Workspace Prism Whoosh",
+          "kind": "audio",
+          "startSec": 8.35,
+          "durationSec": 0.85,
+          "assetId": "intro_sfx_whoosh",
+          "gainDb": -2.5
+        },
+        {
+          "id": "intro_sfx_tick_step2",
+          "name": "05 Monitor Focus Click",
+          "kind": "audio",
+          "startSec": 11.7,
+          "durationSec": 0.35,
+          "assetId": "intro_sfx_tick",
+          "gainDb": -3
+        },
+        {
+          "id": "intro_sfx_tick_1",
+          "name": "06 Inspector FX Crystal Tick",
+          "kind": "audio",
+          "startSec": 14.8,
+          "durationSec": 0.35,
+          "assetId": "intro_sfx_tick",
+          "gainDb": -3
+        },
+        {
+          "id": "intro_sfx_sweep_2",
+          "name": "07 Timeline Whip Sweep",
+          "kind": "audio",
+          "startSec": 17.8,
+          "durationSec": 0.85,
+          "assetId": "intro_sfx_whoosh",
+          "gainDb": -2.5
+        },
+        {
+          "id": "intro_sfx_tick_2",
+          "name": "08 Razor C Blade Slice Tick",
+          "kind": "audio",
+          "startSec": 20.5,
+          "durationSec": 0.35,
+          "assetId": "intro_sfx_tick",
+          "gainDb": -2
+        },
+        {
+          "id": "intro_sfx_sweep_3",
+          "name": "09 Themes Tunnel Whoosh",
+          "kind": "audio",
+          "startSec": 28.4,
+          "durationSec": 0.85,
+          "assetId": "intro_sfx_whoosh",
+          "gainDb": -2.5
+        },
+        {
+          "id": "intro_sfx_tick_3",
+          "name": "10 Theme Switch Crystal Tick",
+          "kind": "audio",
+          "startSec": 32,
+          "durationSec": 0.35,
+          "assetId": "intro_sfx_tick",
+          "gainDb": -3
+        },
+        {
+          "id": "intro_sfx_jade_drop",
+          "name": "10b Jade Horizon Drop Sub-Pulse",
+          "kind": "audio",
+          "startSec": 34,
+          "durationSec": 0.9,
+          "assetId": "intro_sfx_sub",
+          "gainDb": -2
+        },
+        {
+          "id": "intro_sfx_sweep_4",
+          "name": "11 GPU Pipeline Sweep",
+          "kind": "audio",
+          "startSec": 40,
+          "durationSec": 0.85,
+          "assetId": "intro_sfx_whoosh",
+          "gainDb": -2.5
+        },
+        {
+          "id": "intro_sfx_riser_drop",
+          "name": "12 Beat Drop Tension Riser",
+          "kind": "audio",
+          "startSec": 48.6,
+          "durationSec": 1.4,
+          "assetId": "intro_sfx_riser",
+          "gainDb": -2
+        },
+        {
+          "id": "intro_sfx_hit_drop",
+          "name": "13 Beat Drop Impact",
+          "kind": "audio",
+          "startSec": 50,
+          "durationSec": 1,
+          "assetId": "intro_sfx_sub",
+          "gainDb": -0.5
+        },
+        {
+          "id": "intro_sfx_hit_drop_echo",
+          "name": "14 Bar-2 Drop Accent Sub",
+          "kind": "audio",
+          "startSec": 53.9,
+          "durationSec": 0.85,
+          "assetId": "intro_sfx_sub",
+          "gainDb": -2
+        },
+        {
+          "id": "intro_sfx_finale_sweep",
+          "name": "15 Finale Reveal Sweep",
+          "kind": "audio",
+          "startSec": 59.1,
+          "durationSec": 0.85,
+          "assetId": "intro_sfx_whoosh",
+          "gainDb": -2.5
+        },
+        {
+          "id": "intro_sfx_finale_hit",
+          "name": "16 Finale Closing Slam",
+          "kind": "audio",
+          "startSec": 61.75,
+          "durationSec": 0.9,
+          "assetId": "intro_sfx_sub",
+          "gainDb": -1.5
+        }
+      ]
+    }
+  ],
+  "masterGrade": {
+    "lutAssetId": null,
+    "exposure": 0.02,
+    "contrast": 1.07,
+    "saturation": 1.04,
+    "vignette": 0.22,
+    "lift": {
+      "r": -0.008,
+      "g": -0.006,
+      "b": -0.004
+    },
+    "gamma": {
+      "r": 0.006,
+      "g": 0.002,
+      "b": -0.004
+    },
+    "gain": {
+      "r": 0.018,
+      "g": 0.01,
+      "b": -0.006
+    }
+  },
+  "audioMaster": {
+    "targetLufs": -16,
+    "truePeakDb": -1,
+    "sidechainDuckBgmFromDialogue": {
+      "enabled": true,
+      "duckDb": -13,
+      "attackMs": 20,
+      "releaseMs": 220
+    }
+  }
+}

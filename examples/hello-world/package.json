@@ -1,0 +1,45 @@
+{
+  "name": "@rendiv/example-hello-world",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "render": "rendiv render src/index.tsx HelloWorld out/hello.mp4",
+    "render:series": "rendiv render src/index.tsx SeriesDemo out/series-demo.mp4",
+    "still": "rendiv still src/index.tsx HelloWorld out/still.png",
+    "still:series": "rendiv still src/index.tsx SeriesDemo out/series-demo.png --frame 90",
+    "compositions": "rendiv compositions src/index.tsx",
+    "preview": "vite dev --host 0.0.0.0 --port 3000",
+    "studio": "node ../../packages/cli/dist/cli.js studio src/index.tsx --host 0.0.0.0 --port 3000",
+    "dev": "node ../../packages/cli/dist/cli.js studio src/index.tsx --host 0.0.0.0 --port 3000"
+  },
+  "dependencies": {
+    "@rendiv/core": "*",
+    "@rendiv/motion-blur": "*",
+    "@rendiv/noise": "*",
+    "@rendiv/paths": "*",
+    "@rendiv/shapes": "*",
+    "@rendiv/fonts": "*",
+    "@rendiv/google-fonts": "*",
+    "@rendiv/transitions": "*",
+    "@rendiv/player": "*",
+    "@rendiv/lottie": "*",
+    "@rendiv/three": "*",
+    "@rendiv/gif": "*",
+    "@rendiv/captions": "*",
+    "@rendiv/text": "*",
+    "@rendiv/effects": "*",
+    "@rendiv/cli": "*",
+    "three": "^0.170.0",
+    "@react-three/fiber": "^9.0.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@rendiv/tsconfig": "*",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^4.3.0",
+    "vite": "^6.0.0",
+    "typescript": "^5.7.0"
+  }
+}

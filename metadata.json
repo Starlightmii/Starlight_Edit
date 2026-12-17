@@ -1,0 +1,8 @@
+{
+  "name": "StarEdit Studio v2.0",
+  "description": "Declarative GPU video editor with real-time WebGL2 shaders, safe-zone motion graphics, DaVinci color grading, and integrated Claude/OpenCode/Gemini MCP Agent Terminal.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

@@ -1,0 +1,34 @@
+# Maintainer: StarEdit Studio <staredit@localhost>
+pkgname=staredit-studio-portable
+pkgver=2.0.0
+pkgrel=1
+pkgdesc="Single-binary Rust GPU video editor with embedded single-file HTML studio & local MCP server"
+arch=('x86_64')
+url="https://github.com/staredit/staredit-studio"
+license=('MIT')
+depends=('gcc-libs' 'glibc')
+optdepends=('ffmpeg: native hardware NVENC/VAAPI/x264 MP4 export')
+makedepends=('rust' 'cargo' 'nodejs' 'npm')
+options=('!debug')
+
+build() {
+  cd "${startdir}/../.."
+  npm ci
+  npm run build:singlefile
+  cargo build --release --manifest-path rust-portable/Cargo.toml
+}
+
+package() {
+  cd "${startdir}/../.."
+  install -Dm755 "rust-portable/target/release/staredit-portable" "${pkgdir}/usr/bin/staredit"
+
+  install -Dm644 /dev/stdin "${pkgdir}/usr/share/applications/staredit-studio.desktop" <<'EOF'
+[Desktop Entry]
+Name=StarEdit Studio
+Comment=Portable Rust GPU Video Editor & AI Agent MCP Workstation
+Exec=/usr/bin/staredit
+Terminal=false
+Type=Application
+Categories=AudioVideo;Video;AudioVideoEditing;
+EOF
+}

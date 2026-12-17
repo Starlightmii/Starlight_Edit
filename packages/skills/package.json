@@ -1,0 +1,31 @@
+{
+  "name": "@rendiv/skills",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "rendiv studio src/index.tsx"
+  },
+  "devDependencies": {
+    "@rendiv/core": "*",
+    "@rendiv/player": "*",
+    "@rendiv/cli": "*",
+    "@rendiv/transitions": "*",
+    "@rendiv/shapes": "*",
+    "@rendiv/paths": "*",
+    "@rendiv/noise": "*",
+    "@rendiv/fonts": "*",
+    "@rendiv/google-fonts": "*",
+    "@rendiv/motion-blur": "*",
+    "@rendiv/gif": "*",
+    "@rendiv/captions": "*",
+    "@rendiv/text": "*",
+    "@rendiv/effects": "*",
+    "@rendiv/tsconfig": "*",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "typescript": "^5.7.0"
+  }
+}
