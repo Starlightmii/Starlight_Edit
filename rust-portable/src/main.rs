@@ -193,7 +193,7 @@ fn parse_launch_config() -> LaunchConfig {
                 i += 2;
             }
             "--port" if i + 1 < args.len() => {
-                cfg.port = args[i + 1].parse().unwrap_or(3000);
+                cfg.port = args[i + 1].parse::<u16>().unwrap_or(3000);
                 i += 2;
             }
             "--strict-port" => {
@@ -241,19 +241,19 @@ fn parse_launch_config() -> LaunchConfig {
                 i += 2;
             }
             "--width" if i + 1 < args.len() => {
-                cfg.render_width = args[i + 1].parse().unwrap_or(1920).clamp(320, 7680);
+                cfg.render_width = args[i + 1].parse::<u32>().unwrap_or(1920).clamp(320, 7680);
                 i += 2;
             }
             "--height" if i + 1 < args.len() => {
-                cfg.render_height = args[i + 1].parse().unwrap_or(1080).clamp(320, 4320);
+                cfg.render_height = args[i + 1].parse::<u32>().unwrap_or(1080).clamp(320, 4320);
                 i += 2;
             }
             "--fps" if i + 1 < args.len() => {
-                cfg.render_fps = args[i + 1].parse().unwrap_or(30).clamp(24, 120);
+                cfg.render_fps = args[i + 1].parse::<u32>().unwrap_or(30).clamp(24, 120);
                 i += 2;
             }
             "--duration" if i + 1 < args.len() => {
-                cfg.render_duration_sec = args[i + 1].parse().unwrap_or(10.0).clamp(1.0, 600.0);
+                cfg.render_duration_sec = args[i + 1].parse::<f64>().unwrap_or(10.0).clamp(1.0, 600.0);
                 i += 2;
             }
             "--output" if i + 1 < args.len() => {

@@ -125,8 +125,10 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force -Path "release" | Out-Null
           cargo build --release --target ${{ matrix.target }} --manifest-path rust-portable\Cargo.toml
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Copy-Item "rust-portable\target\${{ matrix.target }}\release\staredit-portable.exe" "release\${{ matrix.artifact }}" -Force
           & ".\release\${{ matrix.artifact }}" --mode check --json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Compile portable binary (macOS)
         if: matrix.kind == 'macos'
@@ -233,7 +235,7 @@ jobs:
           tag_name: ${{ steps.rel.outputs.tag }}
           name: StarEdit Studio ${{ steps.rel.outputs.tag }}
           target_commitish: ${{ github.sha }}
-          make_latest: true
+          make_latest: 'true'
           generate_release_notes: true
           files: release-assets/*
           body: |
