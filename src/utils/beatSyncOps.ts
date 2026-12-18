@@ -37,7 +37,7 @@ export const BPM_QUICK_PRESETS: Array<{ bpm: number; label: string }> = [
   { bpm: 90, label: '90 Lo-Fi' },
   { bpm: 120, label: '120 House' },
   { bpm: 124, label: '124 Studio' },
-  { bpm: 140, label: '140 Energetic' },
+  { bpm: 140, label: '140 Drive' },
 ];
 
 export function clampBpm(bpm: number): number {

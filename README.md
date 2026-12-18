@@ -1,115 +1,314 @@
 <div align="center">
 
-# ⭐ StarEdit
+<img src="docs/assets/hero-banner.svg" alt="StarEdit Studio v2.0 — Declarative GPU Video Editor for Creators and AI Agents" width="100%" />
 
-**A personalized video editor for AI** — a fully customized fork of the Rendiv code-first video framework.
+<br />
 
-[![TypeScript](https://img.shields.io/badge/TypeScript-5%2B-blue)](https://www.typescriptlang.org/)
-[![React](https://img.shields.io/badge/React-18%2B-61dafb)](https://react.dev/)
-[![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
+[![React 19](https://img.shields.io/badge/React-19.3-61dafb?style=flat-square&logo=react&logoColor=0b0e14)](https://react.dev/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178c6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![Vite 8](https://img.shields.io/badge/Vite-8.4-646cff?style=flat-square&logo=vite&logoColor=white)](https://vite.dev/)
+[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4.3-06b6d4?style=flat-square&logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
+[![WebGL2](https://img.shields.io/badge/GPU-WebGL2_%2F_WebGPU-8b5cf6?style=flat-square)](docs/assets/architecture.svg)
+[![MCP Server](https://img.shields.io/badge/MCP_Tools-44_Live-10b981?style=flat-square)](#mcp-server--agent-terminal)
+[![Tests](https://img.shields.io/badge/Tests-223_Passing-22c55e?style=flat-square)](#scripts--verification)
+[![License](https://img.shields.io/badge/License-Apache_2.0-3b82f6?style=flat-square)](LICENSE)
 
-Create videos programmatically with **React and TypeScript** — designed for AI agents and automated video production. Pure code. No drag-and-drop. Fully open source.
+<br />
+
+**[Features](#-key-features)** · **[Screenshots](#-screenshots)** · **[Themes](#-5-handcrafted-studio-themes)** · **[Architecture](#-architecture)** · **[Quick Start](#-quick-start)** · **[MCP & AI](#-mcp-server--agent-terminal)** · **[Export](#-export--delivery-pipelines)** · **[Shortcuts](#-keyboard-shortcuts)**
 
 </div>
 
----
+<br />
 
-## What is StarEdit?
+<img src="docs/assets/divider.svg" alt="" width="100%" />
 
-StarEdit is a **code-first video editor** where every video is a pure function of time — a React component that renders a frame given a frame number. This makes video creation fully deterministic, versionable, and trivially automatable.
+## Overview
 
-StarEdit is a customized build of the `rendiv` framework with **new custom features built in**:
+**StarEdit Studio v2.0** is a declarative, GPU-accelerated video editor built for both **human editors** and **autonomous AI agents**. Every timeline, shader pass, 3D stage, caption, color grade, and audio bus is backed by a strict JSON schema validated with Zod v4 — making projects deterministic, diff-friendly, and directly editable from the UI, the built-in Global Studio Shell, or any MCP-compatible agent.
 
-- 🎙️ **Voice / TTS generator panel** — synthesize speech clips directly in Studio (Moonlight qiqi, mi, Zero Two voices), transcode to browser-safe OGG, and drop into the timeline
-- 🎬 **Assets browser** — browse project media, copy `staticFile()` paths with one click
-- 📐 **Aspect presets + Safe Zones** — 16:9 / 9:16 / 1:1 / 4:5 canvas ratios
-- 🔊 **Web Audio engine** — playback via `AudioBufferSourceNode` (no HTML5 `<audio>`), eliminating Firefox `NS_ERROR_DOM_MEDIA_METADATA_ERR`
-- ⚡ **Range-request middleware** for reliable audio streaming
-- ✂️ **trim-silence** audio tool
-- 💻 **Integrated opencode terminal** — launch an agent from inside the Studio
+<p align="center">
+  <img src="docs/assets/screenshots/studio-pitch-black.png" alt="StarEdit Studio v2.0 workspace in Pitch Black OLED theme" width="100%" />
+  <br />
+  <sub><b>Pitch Black (OLED)</b> — Program Monitor, WebGL2 Shaders Library, Multi-Track NLE Timeline, Inspector, and Global Studio Shell</sub>
+</p>
 
----
+<img src="docs/assets/divider.svg" alt="" width="100%" />
 
-## StarEdit Demo Compositions
+## ✨ Key Features
 
-The example project ships with **27 compositions** across 8 folders:
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>🎬 Multi-Track NLE Timeline</h3>
+      <ul>
+        <li><b>4 pro editing tools</b>: Select (<code>V</code>), Ripple Trim (<code>B</code>), Rate Stretch (<code>R</code>), Razor (<code>C</code>)</li>
+        <li><b>Live clip finder</b> (<code>⌘/Ctrl+F</code>) filtering across names, assets, and spoken dialogue</li>
+        <li><b>Beat-Sync Rhythm Studio</b> with tap tempo, auto beat detection, bar markers & quantize</li>
+        <li><b>Dual-band broadcast ruler</b>, chapter markers, drag-to-zoom minimap & work-area loop</li>
+        <li><b>Inline track rename</b>, mute / solo / lock, track density presets (<code>S</code> / <code>M</code> / <code>L</code>) & rich context menu</li>
+      </ul>
+    </td>
+    <td width="50%" valign="top">
+      <h3>⚡ Real-Time GPU & 3D Engine</h3>
+      <ul>
+        <li><b>7 WebGL2 / WebGPU shaders</b> (Obsidian Void, Liquid Glass, Aurora Veil, Neural Synapse, Amber CRT, Prism Refract, Holo Grid)</li>
+        <li><b>5 optical 3D stages</b> with live camera FOV & orbital particle systems</li>
+        <li><b>7 GPU transitions</b> (Prism Sweep, Aurora Bloom, Supernova Iris, Warp Tunnel, Whip Pan & more)</li>
+        <li><b>11 kinetic motion & caption templates</b> including SRT karaoke subtitles and chapter rails</li>
+        <li><b>Custom GLSL / WGSL</b> shader editing directly inside clip properties</li>
+      </ul>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>🎨 DaVinci-Style Color & Scopes</h3>
+      <ul>
+        <li><b>Broadcast Scopes</b>: RGB Parade, Luma Waveform, Vectorscope, and Histogram</li>
+        <li><b>Exposure overlays</b>: Zebra (≥90 IRE) and False Color monitoring</li>
+        <li><b>A/B split-screen compare wipe</b> (<code>Before · Raw</code> vs <code>After · Grade</code>)</li>
+        <li><b>3D <code>.cube</code> LUT parser</b>, monochrome cubic tone curves, speed ramps & 2D motion keyframes</li>
+        <li><b>Pixel eyedropper</b> & one-click auto white balance</li>
+      </ul>
+    </td>
+    <td width="50%" valign="top">
+      <h3>🔊 Audio Mastering & AI Workflows</h3>
+      <ul>
+        <li><b>EBU R128 loudness meter</b> with presets (YouTube/Web <code>-14 LUFS</code>, Cinema <code>-23 LUFS</code>, Voice-First, Music Punch)</li>
+        <li><b>4-band master EQ</b>, true-peak ceiling, dynamic voiceover ducking & playable WAV synthesis for procedural SFX</li>
+        <li><b>44-tool MCP server</b> at <code>/mcp</code> for live timeline, shader, color & export automation</li>
+        <li><b>Global Studio Shell</b> for cross-project commands and launching <code>claude</code> / <code>opencode</code> / <code>gemini</code> / <code>codex</code></li>
+        <li><b>Multi-window docking</b>: eject panels as floating windows, manage snapshots & workspace presets</li>
+      </ul>
+    </td>
+  </tr>
+</table>
 
-| Folder | Compositions |
-|--------|--------------|
-| **Characters** | `PankajNegative`, `MeowNegative`, `AakashRun`, `RainbowMicro`, `ZeroTwoIntro` |
-| **Love** | `ILoveU`, `LoveProposal`, `PankajMoonlightLoveStory`, `Monography3DLoveStory` |
-| **Demos** | `SceneDemo`, `ShowcaseDemo`, `SeriesDemo`, `HelloWorld` |
-| **Effects** | `EffectsDemo`, `CaptionsDemo`, `FontsDemo`, `MotionBlurDemo`, `VideoSequencesDemo` |
-| **Shapes** | `ShapesDemo`, `NoiseDemo` |
-| **Transitions** | `TransitionsDemo` |
-| **Media** | `GifDemo`, `LottieDemo`, `ThreeDemo`, `OffthreadVideoDemo` |
+<img src="docs/assets/divider.svg" alt="" width="100%" />
 
-Highlights:
+## 🎨 5 Handcrafted Studio Themes
 
-- **ZeroTwoIntro** (900f / 30s) — anime-style Zero Two intro with glassmorphism, kinetic typography, FlashCut transitions, neon grid + star tunnel scenes, film grain, and a warm 2026 color grade.
-- **AakashRun** — procedural neon running figure chased by a glowing arrow.
-- **PankajNegative / MeowNegative** — negative-text comps with animated ASCII cat grids and aura particles.
-- **Love series** — PankajMoonlightLoveStory (matrix-green ASCII + cyberpunk captions) and Monography3DLoveStory (B&W + crimson kinetic monospace).
+Switch instantly between five bespoke themes — each with synchronized timeline tokens, surfaces, clip palettes, accents, and a custom visual **Theme Gallery** — or craft your own inside **Studio Settings → Appearance**.
 
-Custom visual primitives live in `@rendiv/core`: `AsciiDitherEffect`, `KineticCaptions`, `StyleProvider`, `Monography3DLove`.
+<p align="center">
+  <img src="docs/assets/themes-strip.svg" alt="StarEdit Studio five built-in themes: Pitch Black, Studio Dark, Daylight Light, Neo-Tokyo Anime, Liquid Glass" width="100%" />
+</p>
 
-## Quick Start
+| Theme | Aesthetic | Finish | Best For |
+| :--- | :--- | :--- | :--- |
+| **Pitch Black** | Pure OLED zero-glare void with cyan accents | Matte OLED | Late-night grading & scope work |
+| **Studio Dark** | Balanced anodized graphite with warm amber highlights | Console Graphite | Long multi-track editing sessions |
+| **Daylight Light** | Warm editorial porcelain with crisp cobalt contrast | Translucent Porcelain | Bright rooms & daytime editorial work |
+| **Neo-Tokyo Anime** | Shibuya sumi-ink slate with crimson & gold highlights | Cel-Shaded | Stylistic reels & kinetic motion design |
+| **Liquid Glass** | Deep ocean glassmorphism with refractive surfaces | Fluid Glass | Immersive creative showcases |
 
-Prereq: [Node.js](https://nodejs.org) 18+ and `pnpm`.
+<img src="docs/assets/divider.svg" alt="" width="100%" />
+
+## 📸 Screenshots
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/assets/screenshots/studio-daylight-light.png" alt="Daylight Light theme workspace" width="100%" />
+      <br />
+      <sub><b>Daylight Light</b> — Porcelain surfaces & synchronized light timeline</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/assets/screenshots/studio-neo-anime.png" alt="Neo-Tokyo Anime theme workspace" width="100%" />
+      <br />
+      <sub><b>Neo-Tokyo Anime</b> — Cel-shaded contrast & crimson studio highlights</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/assets/screenshots/studio-liquid-glass.png" alt="Liquid Glass theme workspace" width="100%" />
+      <br />
+      <sub><b>Liquid Glass</b> — Translucent glassmorphism across every panel</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/assets/screenshots/studio-theme-gallery.png" alt="Visual Studio Themes gallery popover" width="100%" />
+      <br />
+      <sub><b>Visual Theme Gallery</b> — Preview & switch all 5 themes live</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/assets/screenshots/studio-color-scopes.png" alt="Broadcast Scopes, Color Looks, and Beat-Sync Rhythm Studio" width="100%" />
+      <br />
+      <sub><b>Color & Beat-Sync Studio</b> — RGB parade scopes, looks & BPM grid tools</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/assets/screenshots/studio-dark-compare.png" alt="A/B Color Grade Wipe Compare and EBU R128 Audio Mastering" width="100%" />
+      <br />
+      <sub><b>A/B Grade Compare & Audio</b> — Split wipe + EBU R128 loudness meter</sub>
+    </td>
+  </tr>
+</table>
+
+<table>
+  <tr>
+    <td width="72%" align="center" valign="top">
+      <img src="docs/assets/screenshots/studio-export-modal.png" alt="Export and delivery pipeline modal" width="100%" />
+      <br />
+      <sub><b>Export & Pre-Flight Audit</b> — Delivery presets, FFmpeg NVENC/VAAPI pipeline, WebM, OTIO, SRT, CSV & chapters</sub>
+    </td>
+    <td width="28%" align="center" valign="top">
+      <img src="docs/assets/screenshots/studio-mobile.png" alt="Responsive mobile layout at 390x844" width="100%" />
+      <br />
+      <sub><b>Mobile Studio</b> — Responsive <code>390×844</code> layout</sub>
+    </td>
+  </tr>
+</table>
+
+<img src="docs/assets/divider.svg" alt="" width="100%" />
+
+## 🏗 Architecture
+
+<p align="center">
+  <img src="docs/assets/architecture.svg" alt="StarEdit Studio v2.0 four-layer system architecture" width="100%" />
+</p>
+
+### How Data Flows
+1. **Declarative State** — Projects live in strict Zod-validated `.staredit.json` files managed by Zustand (`src/store/`) with full undo/redo history and snapshots.
+2. **Real-Time Rendering** — `WebEngineAdapter` coordinates WebGL2/WebGPU shader passes, 3D scenes, transitions, kinetic typography, `.cube` LUT grading, and WebAudio DSP playback.
+3. **Full-Stack Server** — `server.ts` (Express 5) serves Vite in dev, exposes the **44-tool MCP server** at `/mcp`, manages the sandboxed Global Studio Shell, and proxies optional AI Director/TTS/STT requests.
+4. **Broadcast Delivery** — Export straight from the browser (`WebM`, `.WAV`, `.SRT`, `.CSV`, `.staredit.json`, React `.tsx`) or via native FFmpeg pipelines and portable Linux/Windows packages.
+
+<img src="docs/assets/divider.svg" alt="" width="100%" />
+
+## 🚀 Quick Start
+
+### Prerequisites
+- **Node.js** 18+ (20+ recommended)
+- **FFmpeg** (optional, required only for native server-side MP4 rendering)
+
+### Run Locally
 
 ```bash
-# Install + build the monorepo
-pnpm install
-pnpm build
+# 1. Install dependencies
+npm install
 
-# Open the StarEdit Studio — live preview at http://localhost:3000
-cd examples/hello-world
-node ../../packages/cli/dist/cli.js studio src/index.tsx
+# 2. (Optional) Configure environment variables
+cp .env.example .env
+
+# 3. Start StarEdit Studio v2.0 (Express 5 + Vite on http://localhost:3000)
+npm run dev
 ```
 
-### Render to MP4
+Open **`http://localhost:3000`** in a modern Chromium/Firefox browser with WebGL2 enabled.
+
+### Environment Variables
+
+| Variable | Default | Description |
+| :--- | :--- | :--- |
+| `PORT` | `3000` | Port for the Studio server and `/mcp` endpoint |
+| `GEMINI_API_KEY` | *(empty)* | Optional server-side Gemini API key for AI editing features |
+
+### Scripts & Verification
+
+| Command | Purpose |
+| :--- | :--- |
+| `npm run dev` | Start Express 5 + Vite dev server on port `3000` |
+| `npm run build` | Production frontend bundle (`dist/`) |
+| `npm run build:singlefile` | Single-file standalone build (`dist-singlefile/`) |
+| `npm run build:portable:arch` | Package portable Linux build |
+| `npm run build:portable:win` | Package portable Windows build |
+| `npm test` | Run all **223 unit tests** across `src/**/*.test.ts` and `server/*.test.ts` |
+| `npm run lint` | TypeScript strict check (`tsc --noEmit`) |
+
+<img src="docs/assets/divider.svg" alt="" width="100%" />
+
+## 🤖 MCP Server & Agent Terminal
+
+StarEdit Studio ships with a **44-tool Model Context Protocol (MCP)** endpoint mounted at **`POST /mcp`** so AI coding agents can inspect and edit timelines, shaders, color grades, audio buses, markers, and exports directly.
+
+### Health & Tool Discovery
 
 ```bash
-node ../../packages/cli/dist/cli.js render src/index.tsx ZeroTwoIntro out/zerotwo.mp4
+# Server status
+curl http://localhost:3000/api/health
+# -> {"ok":true,"service":"StarEdit Studio v2.0","mcpEndpoint":"/mcp","toolCount":44,"projectCount":3,...}
+
+# List all 44 MCP tools
+curl -X POST http://localhost:3000/mcp \
+  -H "Content-Type: application/json" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
 ```
 
-## The Studio
+### Bundled Projects
 
-StarEdit Studio is a local dev environment that launches in your browser:
+| Project ID | Description |
+| :--- | :--- |
+| `staredit-intro` | Flagship 16:9 showcase featuring WebGL2 shaders, 3D particle stages, kinetic titles, voiceover, and beat-synced cuts |
+| `neurostar-showcase` | Multi-scene product demo template |
+| `vertical-reel` | 9:16 vertical reel starter preset for Shorts / Reels / TikTok |
 
-- **Voice tab** — Moonlight TTS synthesis (qi / mi / Zero Two), Generate & Save to `/audio/`
-- **Assets tab** — browse media; click to copy a `staticFile()` path
-- **Compositions sidebar** — folder navigation across all registered comps
-- **Interactive timeline editor** — drag to reposition/resize sequences, multi-track z-ordering, persistent `timeline-overrides.json`
-- **Playback controls + frame scrubbing + speed multiples**
-- **Canvas aspect presets** + Safe Zones toggle
-- **Integrated opencode terminal** (right-panel Agent tab)
-- Server-side render queue, hot reload on every save
+> **Global Studio Shell**: Open the **Terminal** dock to navigate projects (`staredit projects`, `cd ..`, `ls`, `tree`), inspect files (`code <file>`), or run agents (`claude`, `opencode`, `gemini`, `codex`) with path-traversal protection enforced server-side.
 
-## CLI Reference
+<img src="docs/assets/divider.svg" alt="" width="100%" />
 
-| Command | Description |
-|---------|-------------|
-| `rendiv studio <entry>` | Start the Studio preview server |
-| `rendiv render <entry> <id> <output>` | Render a composition to video |
-| `rendiv still <entry> <id> <output>` | Export a single frame as PNG/JPEG |
-| `rendiv compositions <entry>` | List all registered compositions |
+## 📦 Export & Delivery Pipelines
 
----
+| Target | Format | Notes |
+| :--- | :--- | :--- |
+| **Native FFmpeg MP4** | `.mp4` (H.264) | NVENC / VAAPI / libx264 pipeline with EBU R128 loudnorm (`-14 LUFS`, `-1.5 dBTP`) |
+| **Browser GPU Capture** | `.webm` | Instant client-side canvas capture with zero server setup |
+| **Master Audio Mix** | `.wav` | Export full sequence audio stem directly |
+| **Interchange & Schema** | `.otio`, `.staredit.json` | DaVinci Resolve / Premiere Pro interchange & Git-friendly JSON |
+| **Creator Deliverables** | `.srt`, `.csv`, Chapters | Timecoded captions, cut sheets (EDL), and copy-ready YouTube chapters |
+| **Code & Portable Apps** | `.tsx`, Linux / Win | Export React composition code or standalone portable bundles |
 
-## Tech Stack
+<img src="docs/assets/divider.svg" alt="" width="100%" />
 
-| Layer | Technology |
-|-------|------------|
-| Core runtime | React 18, TypeScript 5 |
-| Bundler | Vite |
-| Headless browser | Playwright (Chromium) |
-| Frame stitching | FFmpeg |
-| Monorepo | pnpm workspaces + Turborepo |
-| Testing | Vitest + jsdom |
-| Audio | Web Audio API (`AudioBufferSourceNode`) |
-| TTS | Moonlight (GPT-SoVITS) via studio proxy |
+## ⌨️ Keyboard Shortcuts
 
-## License
+| Shortcut | Action |
+| :--- | :--- |
+| `Space` | Play / Pause |
+| `V` / `B` / `R` / `C` | Select / Ripple Trim / Rate Stretch / Razor tool |
+| `S` / `⇧S` | Split clip at playhead / Split all unlocked tracks |
+| `Q` / `W` | Ripple trim head / Ripple trim tail |
+| `⌘/Ctrl + F` | Open Timeline Clip Finder |
+| `⌘/Ctrl + K` | Open Command Palette |
+| `⌘/Ctrl + Z` / `⇧Z` | Undo / Redo |
+| `⌘/Ctrl + D` | Duplicate selected clip |
+| `D` | Disable / Bypass selected clip |
+| `⇧Z` | Zoom timeline to fit sequence |
+| `?` | Open full shortcuts modal |
 
-Apache 2.0
+<img src="docs/assets/divider.svg" alt="" width="100%" />
+
+## 📁 Project Structure
+
+```text
+.
+├── server.ts                  # Express 5 entry point, Vite middleware & /mcp router
+├── server/                    # Project registry, global terminal, AI proxy, native/portable backends
+│   ├── agentEngine.ts         # Agent execution engine
+│   ├── aiProviderProxy.ts     # Optional TTS / STT / AI Director proxy
+│   ├── globalTerminal.ts      # Sandboxed shell & file APIs
+│   ├── nativeBackend.ts       # FFmpeg capabilities & export handling
+│   └── projectRegistry.ts     # Multi-project workspace management
+├── src/
+│   ├── components/            # 52 modular React UI panels, timeline, scopes, modals & themes
+│   ├── engine/                # WebGL2/WebGPU shaders, 3D stages, transitions, templates, audio DSP
+│   ├── mcp/                   # 44 MCP tool definitions & tests
+│   ├── presets/               # Bundled intro & showcase project generators
+│   ├── schema/                # Strict Zod v4 project schema
+│   ├── store/                 # Zustand editor, settings, layout & theme runtime stores
+│   └── utils/                 # Pure NLE ops, beat-sync, curves, LUTs, color math & unit tests
+├── projects/                  # Saved workspace projects (staredit-intro, neurostar-showcase, vertical-reel)
+├── scripts/                   # Portable Linux / Windows packaging & workspace build scripts
+├── packages/ & examples/      # Legacy @rendiv monorepo packages & 27 example compositions
+└── docs/assets/               # Custom SVGs & live README screenshots
+```
+
+<img src="docs/assets/divider.svg" alt="" width="100%" />
+
+<div align="center">
+
+Built with **React 19**, **WebGL2 / WebGPU**, **Express 5**, and **Model Context Protocol**.
+
+Licensed under the **[Apache License 2.0](LICENSE)**.
+
+</div>

@@ -697,7 +697,7 @@ export const PreviewViewport: React.FC<{ isFloating?: boolean }> = ({ isFloating
                     className="h-5 w-[116px] max-w-[116px] px-1 rounded studio-ghost text-[10px] font-mono cursor-pointer focus:outline-none truncate"
                   >
                     {markers.map((m) => (
-                      <option key={m.id} value={m.id} className="bg-zinc-900 text-zinc-100">
+                      <option key={m.id} value={m.id} className="dark:bg-[#141417] bg-white dark:text-zinc-100 text-zinc-900">
                         {m.label}
                       </option>
                     ))}
@@ -742,7 +742,7 @@ export const PreviewViewport: React.FC<{ isFloating?: boolean }> = ({ isFloating
               className="h-5 px-1 rounded studio-ghost text-[10px] font-mono cursor-pointer focus:outline-none"
             >
               {ZOOM_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value} className="bg-zinc-900 text-zinc-100">
+                <option key={opt.value} value={opt.value} className="dark:bg-[#141417] bg-white dark:text-zinc-100 text-zinc-900">
                   {opt.label}
                 </option>
               ))}

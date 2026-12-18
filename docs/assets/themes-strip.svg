@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 118" width="1200" height="118" role="img" aria-label="Five handcrafted StarEdit Studio UI Themes">
+  <!-- Pitch Black -->
+  <g transform="translate(0, 8)">
+    <rect width="228" height="102" rx="12" fill="#050609" stroke="#22d3ee" stroke-opacity="0.55" stroke-width="1.2"/>
+    <circle cx="26" cy="30" r="9" fill="#0b0e14" stroke="#22d3ee" stroke-width="1.5"/>
+    <circle cx="26" cy="30" r="3" fill="#22d3ee"/>
+    <text x="44" y="34" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#f8fafc">Pitch Black</text>
+    <text x="18" y="57" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#94a3b8">Pure OLED Zero-Glare Void</text>
+    <circle cx="26" cy="80" r="7" fill="#000000" stroke="#334155"/>
+    <circle cx="46" cy="80" r="7" fill="#0b0e14" stroke="#334155"/>
+    <circle cx="66" cy="80" r="7" fill="#22d3ee"/>
+    <rect x="150" y="71" width="60" height="18" rx="5" fill="#22d3ee" fill-opacity="0.16" stroke="#22d3ee" stroke-opacity="0.4"/>
+    <text x="180" y="83" text-anchor="middle" font-family="ui-monospace, monospace" font-size="9" font-weight="700" fill="#67e8f9">OLED</text>
+  </g>
+
+  <!-- Studio Dark -->
+  <g transform="translate(243, 8)">
+    <rect width="228" height="102" rx="12" fill="#141821" stroke="#f97316" stroke-opacity="0.5" stroke-width="1.2"/>
+    <circle cx="26" cy="30" r="9" fill="#1e2433" stroke="#f97316" stroke-width="1.5"/>
+    <circle cx="26" cy="30" r="3" fill="#f97316"/>
+    <text x="44" y="34" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#f8fafc">Studio Dark</text>
+    <text x="18" y="57" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#94a3b8">Pro Graphite Cinema Suite</text>
+    <circle cx="26" cy="80" r="7" fill="#11141c" stroke="#475569"/>
+    <circle cx="46" cy="80" r="7" fill="#1f2533" stroke="#475569"/>
+    <circle cx="66" cy="80" r="7" fill="#f97316"/>
+    <rect x="150" y="71" width="60" height="18" rx="5" fill="#f97316" fill-opacity="0.16" stroke="#f97316" stroke-opacity="0.4"/>
+    <text x="180" y="83" text-anchor="middle" font-family="ui-monospace, monospace" font-size="9" font-weight="700" fill="#fdba74">DARK</text>
+  </g>
+
+  <!-- Daylight Light -->
+  <g transform="translate(486, 8)">
+    <rect width="228" height="102" rx="12" fill="#f7f5f0" stroke="#2563eb" stroke-opacity="0.5" stroke-width="1.2"/>
+    <circle cx="26" cy="30" r="9" fill="#ffffff" stroke="#2563eb" stroke-width="1.5"/>
+    <circle cx="26" cy="30" r="3" fill="#2563eb"/>
+    <text x="44" y="34" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#14171f">Daylight Light</text>
+    <text x="18" y="57" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#475569">Editorial Porcelain Studio</text>
+    <circle cx="26" cy="80" r="7" fill="#ffffff" stroke="#cbd5e1"/>
+    <circle cx="46" cy="80" r="7" fill="#ebe8e0" stroke="#cbd5e1"/>
+    <circle cx="66" cy="80" r="7" fill="#2563eb"/>
+    <rect x="150" y="71" width="60" height="18" rx="5" fill="#2563eb" fill-opacity="0.12" stroke="#2563eb" stroke-opacity="0.4"/>
+    <text x="180" y="83" text-anchor="middle" font-family="ui-monospace, monospace" font-size="9" font-weight="700" fill="#1d4ed8">LIGHT</text>
+  </g>
+
+  <!-- Neo-Tokyo Anime -->
+  <g transform="translate(729, 8)">
+    <rect width="228" height="102" rx="12" fill="#11131e" stroke="#ff2e54" stroke-opacity="0.6" stroke-width="1.2"/>
+    <circle cx="26" cy="30" r="9" fill="#1b1426" stroke="#ff2e54" stroke-width="1.5"/>
+    <circle cx="26" cy="30" r="3" fill="#ff2e54"/>
+    <text x="44" y="34" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#faf6ef">Neo-Tokyo</text>
+    <text x="18" y="57" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#cbd5e1">Shibuya Cel-Shaded Studio</text>
+    <circle cx="26" cy="80" r="7" fill="#0d1019" stroke="#334155"/>
+    <circle cx="46" cy="80" r="7" fill="#ffc857"/>
+    <circle cx="66" cy="80" r="7" fill="#ff2e54"/>
+    <rect x="150" y="71" width="60" height="18" rx="5" fill="#ff2e54" fill-opacity="0.18" stroke="#ff2e54" stroke-opacity="0.5"/>
+    <text x="180" y="83" text-anchor="middle" font-family="ui-monospace, monospace" font-size="9" font-weight="700" fill="#fda4af">ANIME</text>
+  </g>
+
+  <!-- Liquid Glass -->
+  <g transform="translate(972, 8)">
+    <defs>
+      <linearGradient id="glassCard" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#1e3a6e"/>
+        <stop offset="55%" stop-color="#24315e"/>
+        <stop offset="100%" stop-color="#0f1e3d"/>
+      </linearGradient>
+    </defs>
+    <rect width="228" height="102" rx="12" fill="url(#glassCard)" stroke="#bae6fd" stroke-opacity="0.5" stroke-width="1.2"/>
+    <circle cx="26" cy="30" r="9" fill="#38bdf8" fill-opacity="0.2" stroke="#bae6fd" stroke-width="1.5"/>
+    <circle cx="26" cy="30" r="3" fill="#e0f2fe"/>
+    <text x="44" y="34" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#f0f9ff">Liquid Glass</text>
+    <text x="18" y="57" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#bae6fd">Refractive Fluid Glass UI</text>
+    <circle cx="26" cy="80" r="7" fill="#0c1936" stroke="#7dd3fc"/>
+    <circle cx="46" cy="80" r="7" fill="#818cf8"/>
+    <circle cx="66" cy="80" r="7" fill="#38bdf8"/>
+    <rect x="150" y="71" width="60" height="18" rx="5" fill="#bae6fd" fill-opacity="0.18" stroke="#bae6fd" stroke-opacity="0.5"/>
+    <text x="180" y="83" text-anchor="middle" font-family="ui-monospace, monospace" font-size="9" font-weight="700" fill="#e0f2fe">FLUID</text>
+  </g>
+</svg>

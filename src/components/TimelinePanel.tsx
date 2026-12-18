@@ -793,7 +793,7 @@ export const TimelinePanel: React.FC<{ isFloating?: boolean }> = ({ isFloating =
       {/* Pro NLE Timeline Toolbar */}
       <div
         style={{ backgroundColor: timelineTokens.toolbarBg }}
-        className="h-9 px-2 border-b studio-border flex items-center justify-between gap-1.5 shrink-0 overflow-x-auto no-scrollbar transition-colors duration-200"
+        className="h-9 px-2 border-b studio-border flex items-center justify-between gap-1.5 shrink-0 overflow-x-auto no-scrollbar"
       >
         <div className="flex items-center gap-1 shrink-0">
           {/* Pro 4-Tool Palette: Select (V), Ripple Trim (B), Rate Stretch (R), Razor (C) */}
@@ -1245,7 +1245,7 @@ export const TimelinePanel: React.FC<{ isFloating?: boolean }> = ({ isFloating =
         {/* Left Track Headers Column (Channel Code + Inline-Renamable Title + Telemetry + M/S/Lock) */}
         <div
           style={{ backgroundColor: timelineTokens.headerBg }}
-          className="w-[152px] sm:w-[186px] lg:w-[214px] shrink-0 border-r studio-border flex flex-col transition-colors duration-200"
+          className="w-[152px] sm:w-[186px] lg:w-[214px] shrink-0 border-r studio-border flex flex-col"
         >
           <div className="h-9 px-1.5 sm:px-2.5 border-b studio-border flex items-center justify-between text-[10px] font-mono studio-text-muted gap-1">
             <span className="tabular-nums whitespace-nowrap">
@@ -1411,7 +1411,7 @@ export const TimelinePanel: React.FC<{ isFloating?: boolean }> = ({ isFloating =
             });
           }}
           style={{ backgroundColor: timelineTokens.lanesBg }}
-          className="flex-1 overflow-x-auto overflow-y-auto relative transition-colors duration-200"
+          className="flex-1 overflow-x-auto overflow-y-auto relative"
         >
           <div style={{ width: `${totalWidthPx}px` }} className="relative min-h-full">
             {/* Dual-Band Broadcast Ruler (Top: Major/Minor Timecodes, Bottom: Chapter Markers & Beats) */}
@@ -1424,7 +1424,7 @@ export const TimelinePanel: React.FC<{ isFloating?: boolean }> = ({ isFloating =
                 backgroundColor: timelineTokens.rulerBg,
                 backdropFilter: timelineTokens.finish === 'glass' ? 'blur(12px)' : undefined,
               }}
-              className="sticky top-0 z-30 h-9 border-b studio-border cursor-ew-resize relative transition-colors duration-200"
+              className="sticky top-0 z-30 h-9 border-b studio-border cursor-ew-resize relative"
             >
               {workArea && (
                 <div
@@ -1768,7 +1768,7 @@ export const TimelinePanel: React.FC<{ isFloating?: boolean }> = ({ isFloating =
                             backdropFilter: timelineTokens.clipBackdropFilter,
                             WebkitBackdropFilter: timelineTokens.clipBackdropFilter,
                           }}
-                          className={`group/clip absolute top-[2.5px] bottom-[2.5px] border flex items-stretch overflow-hidden transition-[filter,box-shadow,border-color,background,opacity] duration-150 ${
+                          className={`group/clip absolute top-[2.5px] bottom-[2.5px] border flex items-stretch overflow-hidden transition-[filter,box-shadow,opacity] duration-150 ${
                             isSelected ? 'z-20' : 'z-10 hover:brightness-[1.03]'
                           } ${clip.disabled ? 'opacity-45 saturate-50' : ''} ${
                             hasActiveSearch
@@ -2270,7 +2270,7 @@ export const TimelinePanel: React.FC<{ isFloating?: boolean }> = ({ isFloating =
       <div
         data-testid="timeline-detail-footer"
         style={{ backgroundColor: timelineTokens.footerBg }}
-        className="h-6 px-2.5 border-t studio-border flex items-center justify-between gap-3 shrink-0 text-[10px] font-mono tabular-nums overflow-hidden transition-colors duration-200"
+        className="h-6 px-2.5 border-t studio-border flex items-center justify-between gap-3 shrink-0 text-[10px] font-mono tabular-nums overflow-hidden"
       >
         <div className="flex items-center gap-2 min-w-0 flex-1 overflow-hidden">
           {liveHudStatus ? (

@@ -302,7 +302,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                 applyStylePreset(val as StudioThemeId);
               }
             }}
-            className="bg-transparent text-[11px] sm:text-[11.5px] font-medium studio-text focus:outline-none cursor-pointer pr-0.5 max-w-[54px] sm:max-w-[138px] truncate"
+            className="hidden sm:block bg-transparent text-[11.5px] font-medium studio-text focus:outline-none cursor-pointer pr-0.5 max-w-[138px] truncate"
           >
             <optgroup
               label="Studio Themes"

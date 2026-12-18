@@ -104,7 +104,7 @@ export const TimelineMinimap: React.FC<TimelineMinimapProps> = ({
     <div
       data-testid="timeline-minimap"
       style={{ backgroundColor: tokens.minimapBg }}
-      className="h-[22px] border-t studio-border flex items-center shrink-0 select-none transition-colors duration-200"
+      className="h-[22px] border-t studio-border flex items-center shrink-0 select-none"
     >
       {/* Left Label aligned with 214px Track Headers */}
       <div className="w-[214px] shrink-0 px-2.5 border-r studio-border h-full flex items-center justify-between text-[9px] font-mono studio-text-muted">

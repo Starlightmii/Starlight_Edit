@@ -1,0 +1,241 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" role="img" aria-label="StarEdit Studio v2.0 — Declarative GPU Video Editor for Creators and AI Agents">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#05070c"/>
+      <stop offset="52%" stop-color="#0a0e1a"/>
+      <stop offset="100%" stop-color="#070a14"/>
+    </linearGradient>
+    <radialGradient id="glowCyan" cx="18%" cy="48%" r="42%">
+      <stop offset="0%" stop-color="#22d3ee" stop-opacity="0.28"/>
+      <stop offset="55%" stop-color="#0ea5e9" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#05070c" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowViolet" cx="84%" cy="32%" r="45%">
+      <stop offset="0%" stop-color="#8b5cf6" stop-opacity="0.26"/>
+      <stop offset="60%" stop-color="#4f46e5" stop-opacity="0.07"/>
+      <stop offset="100%" stop-color="#05070c" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="starGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#67e8f9"/>
+      <stop offset="50%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#a78bfa"/>
+    </linearGradient>
+    <linearGradient id="titleGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="65%" stop-color="#e0f2fe"/>
+      <stop offset="100%" stop-color="#a5b4fc"/>
+    </linearGradient>
+    <linearGradient id="borderGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#22d3ee" stop-opacity="0.45"/>
+      <stop offset="50%" stop-color="#6366f1" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#f43f5e" stop-opacity="0.4"/>
+    </linearGradient>
+    <linearGradient id="clipCyan" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#0284c7" stop-opacity="0.78"/>
+      <stop offset="100%" stop-color="#22d3ee" stop-opacity="0.45"/>
+    </linearGradient>
+    <linearGradient id="clipIndigo" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#4f46e5" stop-opacity="0.75"/>
+      <stop offset="100%" stop-color="#818cf8" stop-opacity="0.42"/>
+    </linearGradient>
+    <linearGradient id="clipViolet" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#7c3aed" stop-opacity="0.78"/>
+      <stop offset="100%" stop-color="#c084fc" stop-opacity="0.45"/>
+    </linearGradient>
+    <linearGradient id="clipAmber" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#d97706" stop-opacity="0.78"/>
+      <stop offset="100%" stop-color="#fbbf24" stop-opacity="0.42"/>
+    </linearGradient>
+    <linearGradient id="clipEmerald" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#059669" stop-opacity="0.78"/>
+      <stop offset="100%" stop-color="#34d399" stop-opacity="0.42"/>
+    </linearGradient>
+    <clipPath id="cardClip">
+      <rect x="1" y="1" width="1198" height="318" rx="18"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#cardClip)">
+    <rect width="1200" height="320" fill="url(#bg)"/>
+    <rect width="1200" height="320" fill="url(#glowCyan)"/>
+    <rect width="1200" height="320" fill="url(#glowViolet)"/>
+
+    <!-- Subtle studio grid -->
+    <g stroke="#ffffff" stroke-opacity="0.035" stroke-width="1">
+      <line x1="0" y1="64" x2="1200" y2="64"/>
+      <line x1="0" y1="128" x2="1200" y2="128"/>
+      <line x1="0" y1="192" x2="1200" y2="192"/>
+      <line x1="0" y1="256" x2="1200" y2="256"/>
+      <line x1="120" y1="0" x2="120" y2="320"/>
+      <line x1="240" y1="0" x2="240" y2="320"/>
+      <line x1="360" y1="0" x2="360" y2="320"/>
+      <line x1="480" y1="0" x2="480" y2="320"/>
+      <line x1="600" y1="0" x2="600" y2="320"/>
+      <line x1="720" y1="0" x2="720" y2="320"/>
+      <line x1="840" y1="0" x2="840" y2="320"/>
+      <line x1="960" y1="0" x2="960" y2="320"/>
+      <line x1="1080" y1="0" x2="1080" y2="320"/>
+    </g>
+
+    <!-- Stylized orbital arcs -->
+    <circle cx="150" cy="145" r="105" fill="none" stroke="#22d3ee" stroke-opacity="0.10" stroke-width="1"/>
+    <circle cx="150" cy="145" r="142" fill="none" stroke="#818cf8" stroke-opacity="0.07" stroke-width="1" stroke-dasharray="4 8"/>
+
+    <!-- Left emblem -->
+    <g transform="translate(68, 72)">
+      <rect width="74" height="74" rx="18" fill="#0b1120" stroke="url(#starGrad)" stroke-opacity="0.55" stroke-width="1.5"/>
+      <rect x="6" y="6" width="62" height="62" rx="13" fill="#0f172a" fill-opacity="0.7"/>
+      <path d="M37 14 C39.5 29 45 34.5 60 37 C45 39.5 39.5 45 37 60 C34.5 45 29 39.5 14 37 C29 34.5 34.5 29 37 14 Z" fill="url(#starGrad)"/>
+      <circle cx="37" cy="37" r="4.5" fill="#05070c"/>
+      <circle cx="37" cy="37" r="2" fill="#e0f2fe"/>
+    </g>
+
+    <!-- Version badge -->
+    <g transform="translate(162, 74)">
+      <rect width="128" height="24" rx="12" fill="#0ea5e9" fill-opacity="0.14" stroke="#38bdf8" stroke-opacity="0.45" stroke-width="1"/>
+      <circle cx="14" cy="12" r="3.5" fill="#22d3ee"/>
+      <text x="26" y="16" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="600" fill="#7dd3fc" letter-spacing="0.8">STUDIO v2.0</text>
+    </g>
+
+    <!-- Title & Subtitle -->
+    <text x="162" y="138" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Inter, sans-serif" font-size="50" font-weight="800" fill="url(#titleGrad)" letter-spacing="-1.4">StarEdit Studio</text>
+    <text x="70" y="190" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Inter, sans-serif" font-size="19" font-weight="400" fill="#cbd5e1" letter-spacing="-0.2">Declarative GPU video editor with real-time WebGL2 shaders, DaVinci color</text>
+    <text x="70" y="216" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Inter, sans-serif" font-size="19" font-weight="400" fill="#94a3b8" letter-spacing="-0.2">grading, multi-track NLE timeline, and a built-in 44-tool AI MCP server.</text>
+
+    <!-- Spec telemetry pills -->
+    <g transform="translate(70, 246)" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="600">
+      <rect width="102" height="26" rx="6" fill="#111827" stroke="#22d3ee" stroke-opacity="0.35"/>
+      <text x="51" y="17" text-anchor="middle" fill="#67e8f9">WebGL2 / 3D</text>
+
+      <rect x="112" width="110" height="26" rx="6" fill="#111827" stroke="#818cf8" stroke-opacity="0.35"/>
+      <text x="167" y="17" text-anchor="middle" fill="#a5b4fc">44 MCP Tools</text>
+
+      <rect x="232" width="96" height="26" rx="6" fill="#111827" stroke="#34d399" stroke-opacity="0.35"/>
+      <text x="280" y="17" text-anchor="middle" fill="#6ee7b7">EBU R128</text>
+
+      <rect x="338" width="96" height="26" rx="6" fill="#111827" stroke="#fbbf24" stroke-opacity="0.35"/>
+      <text x="386" y="17" text-anchor="middle" fill="#fcd34d">5 Themes</text>
+
+      <rect x="444" width="102" height="26" rx="6" fill="#111827" stroke="#fb7185" stroke-opacity="0.35"/>
+      <text x="495" y="17" text-anchor="middle" fill="#fda4af">223 Tests</text>
+    </g>
+
+    <!-- Right stylized mini NLE timeline panel -->
+    <g transform="translate(734, 48)">
+      <rect width="412" height="224" rx="14" fill="#090d16" fill-opacity="0.88" stroke="#ffffff" stroke-opacity="0.12" stroke-width="1"/>
+      <!-- Panel top bar -->
+      <line x1="0" y1="30" x2="412" y2="30" stroke="#ffffff" stroke-opacity="0.08"/>
+      <circle cx="16" cy="15" r="4" fill="#fb7185" fill-opacity="0.85"/>
+      <circle cx="30" cy="15" r="4" fill="#fbbf24" fill-opacity="0.85"/>
+      <circle cx="44" cy="15" r="4" fill="#34d399" fill-opacity="0.85"/>
+      <text x="64" y="19" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" fill="#64748b">00:00:12:08  ·  1920×1080  ·  124 BPM</text>
+      <rect x="338" y="8" width="60" height="14" rx="4" fill="#0ea5e9" fill-opacity="0.22" stroke="#38bdf8" stroke-opacity="0.4"/>
+      <text x="368" y="18" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="8.5" font-weight="700" fill="#7dd3fc">EXPORT</text>
+
+      <!-- Ruler ticks -->
+      <g stroke="#475569" stroke-opacity="0.55" stroke-width="1">
+        <line x1="56" y1="42" x2="56" y2="52"/>
+        <line x1="126" y1="42" x2="126" y2="52"/>
+        <line x1="196" y1="42" x2="196" y2="52"/>
+        <line x1="266" y1="42" x2="266" y2="52"/>
+        <line x1="336" y1="42" x2="336" y2="52"/>
+      </g>
+      <g font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="8.5" fill="#64748b">
+        <text x="60" y="48">00:00</text>
+        <text x="130" y="48">00:08</text>
+        <text x="200" y="48">00:16</text>
+        <text x="270" y="48">00:24</text>
+        <text x="340" y="48">00:32</text>
+      </g>
+
+      <!-- Track headers + clips -->
+      <g font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9" font-weight="700">
+        <!-- V1 Shader -->
+        <rect x="12" y="62" width="32" height="24" rx="4" fill="#1e293b"/>
+        <text x="28" y="77" text-anchor="middle" fill="#818cf8">V1</text>
+        <rect x="52" y="62" width="160" height="24" rx="5" fill="url(#clipIndigo)" stroke="#818cf8" stroke-opacity="0.55"/>
+        <text x="60" y="77" fill="#e0e7ff" font-size="8.5">Obsidian Void GLSL</text>
+        <rect x="216" y="62" width="178" height="24" rx="5" fill="url(#clipIndigo)" stroke="#818cf8" stroke-opacity="0.45"/>
+        <text x="224" y="77" fill="#e0e7ff" font-size="8.5">Aurora Veil WebGL2</text>
+
+        <!-- V2 Footage -->
+        <rect x="12" y="92" width="32" height="24" rx="4" fill="#1e293b"/>
+        <text x="28" y="107" text-anchor="middle" fill="#38bdf8">V2</text>
+        <rect x="52" y="92" width="122" height="24" rx="5" fill="url(#clipCyan)" stroke="#38bdf8" stroke-opacity="0.55"/>
+        <text x="60" y="107" fill="#e0f2fe" font-size="8.5">Hero Optics 4K</text>
+        <rect x="178" y="92" width="216" height="24" rx="5" fill="url(#clipCyan)" stroke="#38bdf8" stroke-opacity="0.45"/>
+        <text x="186" y="107" fill="#e0f2fe" font-size="8.5">Color Suite Sequence</text>
+
+        <!-- 3D1 -->
+        <rect x="12" y="122" width="32" height="24" rx="4" fill="#1e293b"/>
+        <text x="28" y="137" text-anchor="middle" fill="#c084fc">3D</text>
+        <rect x="86" y="122" width="206" height="24" rx="5" fill="url(#clipViolet)" stroke="#c084fc" stroke-opacity="0.55"/>
+        <text x="94" y="137" fill="#f3e8ff" font-size="8.5">Particle Nebula Stage · 45° FOV</text>
+
+        <!-- V3 GFX -->
+        <rect x="12" y="152" width="32" height="24" rx="4" fill="#1e293b"/>
+        <text x="28" y="167" text-anchor="middle" fill="#fbbf24">V3</text>
+        <rect x="52" y="152" width="142" height="24" rx="5" fill="url(#clipAmber)" stroke="#fbbf24" stroke-opacity="0.55"/>
+        <text x="60" y="167" fill="#fef3c7" font-size="8.5">Kinetic Title Slam</text>
+        <rect x="200" y="152" width="136" height="24" rx="5" fill="url(#clipAmber)" stroke="#fbbf24" stroke-opacity="0.45"/>
+        <text x="208" y="167" fill="#fef3c7" font-size="8.5">Karaoke Captions</text>
+
+        <!-- A1 Audio waveform -->
+        <rect x="12" y="182" width="32" height="28" rx="4" fill="#1e293b"/>
+        <text x="28" y="199" text-anchor="middle" fill="#34d399">A1</text>
+        <rect x="52" y="182" width="342" height="28" rx="5" fill="url(#clipEmerald)" stroke="#34d399" stroke-opacity="0.5"/>
+        <g fill="#a7f3d0" fill-opacity="0.88">
+          <rect x="64" y="193" width="3" height="6" rx="1"/>
+          <rect x="72" y="190" width="3" height="12" rx="1"/>
+          <rect x="80" y="187" width="3" height="18" rx="1"/>
+          <rect x="88" y="191" width="3" height="10" rx="1"/>
+          <rect x="96" y="188" width="3" height="16" rx="1"/>
+          <rect x="104" y="192" width="3" height="8" rx="1"/>
+          <rect x="112" y="189" width="3" height="14" rx="1"/>
+          <rect x="120" y="186" width="3" height="20" rx="1"/>
+          <rect x="128" y="191" width="3" height="10" rx="1"/>
+          <rect x="136" y="193" width="3" height="6" rx="1"/>
+          <rect x="144" y="188" width="3" height="16" rx="1"/>
+          <rect x="152" y="190" width="3" height="12" rx="1"/>
+          <rect x="160" y="186" width="3" height="20" rx="1"/>
+          <rect x="168" y="189" width="3" height="14" rx="1"/>
+          <rect x="176" y="192" width="3" height="8" rx="1"/>
+          <rect x="184" y="188" width="3" height="16" rx="1"/>
+          <rect x="192" y="191" width="3" height="10" rx="1"/>
+          <rect x="200" y="187" width="3" height="18" rx="1"/>
+          <rect x="208" y="190" width="3" height="12" rx="1"/>
+          <rect x="216" y="192" width="3" height="8" rx="1"/>
+          <rect x="224" y="188" width="3" height="16" rx="1"/>
+          <rect x="232" y="186" width="3" height="20" rx="1"/>
+          <rect x="240" y="190" width="3" height="12" rx="1"/>
+          <rect x="248" y="192" width="3" height="8" rx="1"/>
+          <rect x="256" y="189" width="3" height="14" rx="1"/>
+          <rect x="264" y="187" width="3" height="18" rx="1"/>
+          <rect x="272" y="191" width="3" height="10" rx="1"/>
+          <rect x="280" y="193" width="3" height="6" rx="1"/>
+          <rect x="288" y="188" width="3" height="16" rx="1"/>
+          <rect x="296" y="190" width="3" height="12" rx="1"/>
+          <rect x="304" y="187" width="3" height="18" rx="1"/>
+          <rect x="312" y="192" width="3" height="8" rx="1"/>
+          <rect x="320" y="189" width="3" height="14" rx="1"/>
+          <rect x="328" y="186" width="3" height="20" rx="1"/>
+          <rect x="336" y="190" width="3" height="12" rx="1"/>
+          <rect x="344" y="193" width="3" height="6" rx="1"/>
+          <rect x="352" y="188" width="3" height="16" rx="1"/>
+          <rect x="360" y="191" width="3" height="10" rx="1"/>
+          <rect x="368" y="189" width="3" height="14" rx="1"/>
+          <rect x="376" y="192" width="3" height="8" rx="1"/>
+        </g>
+      </g>
+
+      <!-- Playhead -->
+      <line x1="176" y1="36" x2="176" y2="216" stroke="#22d3ee" stroke-width="2"/>
+      <polygon points="170,36 182,36 176,44" fill="#22d3ee"/>
+    </g>
+
+    <!-- Bottom accent line -->
+    <rect x="0" y="317" width="1200" height="3" fill="url(#borderGrad)"/>
+  </g>
+
+  <rect x="1" y="1" width="1198" height="318" rx="18" fill="none" stroke="url(#borderGrad)" stroke-width="1.2"/>
+</svg>

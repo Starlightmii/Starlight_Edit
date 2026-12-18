@@ -1,14 +1,17 @@
 node_modules/
 dist/
+dist-singlefile/
 .turbo/
 *.tsbuildinfo
 out/
 .env
 .env.*
+!.env.example
 .DS_Store
 *.log
 coverage/
 tmp/
+.playwright-cli/
 **/**/.studio/
 .claude/
 docs/.vitepress/dist/

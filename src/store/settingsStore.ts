@@ -784,6 +784,11 @@ const ALL_THEME_CLASSES = [
   'theme-custom',
 ];
 
+let themeSnapRaf1 = 0;
+let themeSnapRaf2 = 0;
+let themeSnapTimeout: ReturnType<typeof setTimeout> | null = null;
+const THEME_SNAP_STYLE_ID = 'staredit-theme-snap';
+
 export function applyPreferencesToDocument(prefs: StudioPreferences): void {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
@@ -796,11 +801,17 @@ export function applyPreferencesToDocument(prefs: StudioPreferences): void {
       root.dataset.studioMode !== nextMode ||
       root.dataset.studioAccent !== prefs.accent);
 
-  let snapStyleEl: HTMLStyleElement | null = null;
   if (themeSwitched && document.head) {
-    snapStyleEl = document.createElement('style');
-    snapStyleEl.textContent = '*,*::before,*::after{transition:none!important;}';
-    document.head.appendChild(snapStyleEl);
+    if (themeSnapRaf1 && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(themeSnapRaf1);
+    if (themeSnapRaf2 && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(themeSnapRaf2);
+    if (themeSnapTimeout) clearTimeout(themeSnapTimeout);
+    let snapStyleEl = document.getElementById(THEME_SNAP_STYLE_ID) as HTMLStyleElement | null;
+    if (!snapStyleEl) {
+      snapStyleEl = document.createElement('style');
+      snapStyleEl.id = THEME_SNAP_STYLE_ID;
+      snapStyleEl.textContent = '*,*::before,*::after{transition:none!important;}';
+      document.head.appendChild(snapStyleEl);
+    }
   }
 
   const vars = buildStudioCssVariables(prefs);
@@ -831,11 +842,25 @@ export function applyPreferencesToDocument(prefs: StudioPreferences): void {
     root.classList.toggle(cls, cls === activeClass || (runtime.isCustom && cls === 'theme-custom'));
   }
 
-  if (snapStyleEl) {
-    // Force full style recalculation across the document while transitions are suppressed
+  if (themeSwitched && document.head) {
+    // Force full style recalculation immediately, then release transitions after React commits inline styles
     void (document.body ? getComputedStyle(document.body).color : getComputedStyle(root).color);
     void root.offsetHeight;
-    snapStyleEl.remove();
+    const clearSnap = () => {
+      document.getElementById(THEME_SNAP_STYLE_ID)?.remove();
+      themeSnapRaf1 = 0;
+      themeSnapRaf2 = 0;
+      if (themeSnapTimeout) {
+        clearTimeout(themeSnapTimeout);
+        themeSnapTimeout = null;
+      }
+    };
+    if (typeof requestAnimationFrame === 'function') {
+      themeSnapRaf1 = requestAnimationFrame(() => {
+        themeSnapRaf2 = requestAnimationFrame(clearSnap);
+      });
+    }
+    themeSnapTimeout = setTimeout(clearSnap, 120);
   }
 }
 

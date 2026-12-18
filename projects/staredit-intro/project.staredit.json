@@ -2025,13 +2025,13 @@
     }
   },
   "audioMaster": {
-    "targetLufs": -16,
-    "truePeakDb": -1,
+    "targetLufs": -14,
+    "truePeakDb": -1.5,
     "sidechainDuckBgmFromDialogue": {
       "enabled": true,
-      "duckDb": -13,
-      "attackMs": 20,
-      "releaseMs": 220
+      "duckDb": -8,
+      "attackMs": 25,
+      "releaseMs": 260
     }
   }
 }

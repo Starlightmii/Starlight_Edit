@@ -1,0 +1,132 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 390" width="1200" height="390" role="img" aria-label="StarEdit Studio v2.0 Architecture Diagram">
+  <defs>
+    <linearGradient id="archBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#070a12"/>
+      <stop offset="100%" stop-color="#0b1120"/>
+    </linearGradient>
+    <marker id="arrowCyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8"/>
+    </marker>
+    <marker id="arrowViolet" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#a78bfa"/>
+    </marker>
+    <marker id="arrowEmerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399"/>
+    </marker>
+  </defs>
+
+  <rect x="1" y="1" width="1198" height="388" rx="16" fill="url(#archBg)" stroke="#1e293b" stroke-width="1.2"/>
+
+  <!-- Header -->
+  <text x="36" y="42" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Inter, sans-serif" font-size="16" font-weight="700" fill="#f8fafc">System Architecture</text>
+  <text x="36" y="62" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" fill="#64748b">Declarative JSON Schema  →  Real-Time GPU Preview  →  MCP Agent Control  →  Broadcast Delivery</text>
+
+  <!-- Layer 1: Studio UI -->
+  <g transform="translate(36, 92)">
+    <rect width="260" height="260" rx="12" fill="#0f172a" stroke="#38bdf8" stroke-opacity="0.45" stroke-width="1.2"/>
+    <rect width="260" height="34" rx="12" fill="#0284c7" fill-opacity="0.18"/>
+    <rect y="22" width="260" height="12" fill="#0284c7" fill-opacity="0.18"/>
+    <text x="16" y="22" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="700" fill="#7dd3fc">1 · STUDIO UI (REACT 19)</text>
+
+    <g transform="translate(14, 48)" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="12">
+      <rect width="232" height="34" rx="7" fill="#111827" stroke="#1e293b"/>
+      <text x="12" y="21" fill="#e2e8f0" font-weight="600">52 Modular Studio Panels</text>
+
+      <rect y="42" width="232" height="34" rx="7" fill="#111827" stroke="#1e293b"/>
+      <text x="12" y="63" fill="#e2e8f0" font-weight="600">Multi-Track NLE Timeline</text>
+
+      <rect y="84" width="232" height="34" rx="7" fill="#111827" stroke="#1e293b"/>
+      <text x="12" y="105" fill="#e2e8f0" font-weight="600">Inspector · Curves · Scopes</text>
+
+      <rect y="126" width="232" height="34" rx="7" fill="#111827" stroke="#1e293b"/>
+      <text x="12" y="147" fill="#e2e8f0" font-weight="600">5 Themes + Custom Studio</text>
+
+      <rect y="168" width="232" height="32" rx="7" fill="#0c4a6e" fill-opacity="0.35" stroke="#0284c7" stroke-opacity="0.4"/>
+      <text x="12" y="188" fill="#7dd3fc" font-family="ui-monospace, monospace" font-size="10.5">Zustand 5 · Zod v4 · Tailwind 4</text>
+    </g>
+  </g>
+
+  <!-- Connector 1 -> 2 -->
+  <line x1="296" y1="222" x2="328" y2="222" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrowCyan)" marker-start="url(#arrowCyan)"/>
+
+  <!-- Layer 2: GPU Engine -->
+  <g transform="translate(332, 92)">
+    <rect width="260" height="260" rx="12" fill="#0f172a" stroke="#a78bfa" stroke-opacity="0.45" stroke-width="1.2"/>
+    <rect width="260" height="34" rx="12" fill="#6d28d9" fill-opacity="0.22"/>
+    <rect y="22" width="260" height="12" fill="#6d28d9" fill-opacity="0.22"/>
+    <text x="16" y="22" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="700" fill="#c4b5fd">2 · GPU &amp; AUDIO ENGINE</text>
+
+    <g transform="translate(14, 48)" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="12">
+      <rect width="232" height="34" rx="7" fill="#111827" stroke="#1e293b"/>
+      <text x="12" y="21" fill="#e2e8f0" font-weight="600">7 WebGL2 / WebGPU Shaders</text>
+
+      <rect y="42" width="232" height="34" rx="7" fill="#111827" stroke="#1e293b"/>
+      <text x="12" y="63" fill="#e2e8f0" font-weight="600">5 Optical 3D Stages</text>
+
+      <rect y="84" width="232" height="34" rx="7" fill="#111827" stroke="#1e293b"/>
+      <text x="12" y="105" fill="#e2e8f0" font-weight="600">7 GPU Transitions · 11 Templates</text>
+
+      <rect y="126" width="232" height="34" rx="7" fill="#111827" stroke="#1e293b"/>
+      <text x="12" y="147" fill="#e2e8f0" font-weight="600">WebAudio DSP + EBU R128</text>
+
+      <rect y="168" width="232" height="32" rx="7" fill="#3b0764" fill-opacity="0.38" stroke="#7c3aed" stroke-opacity="0.4"/>
+      <text x="12" y="188" fill="#c4b5fd" font-family="ui-monospace, monospace" font-size="10.5">.cube LUTs · Keyframes · SRT</text>
+    </g>
+  </g>
+
+  <!-- Connector 2 -> 3 -->
+  <line x1="592" y1="222" x2="624" y2="222" stroke="#a78bfa" stroke-width="2" marker-end="url(#arrowViolet)" marker-start="url(#arrowViolet)"/>
+
+  <!-- Layer 3: Express 5 + MCP -->
+  <g transform="translate(628, 92)">
+    <rect width="260" height="260" rx="12" fill="#0f172a" stroke="#34d399" stroke-opacity="0.45" stroke-width="1.2"/>
+    <rect width="260" height="34" rx="12" fill="#059669" fill-opacity="0.18"/>
+    <rect y="22" width="260" height="12" fill="#059669" fill-opacity="0.18"/>
+    <text x="16" y="22" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="700" fill="#6ee7b7">3 · SERVER &amp; AI MCP</text>
+
+    <g transform="translate(14, 48)" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="12">
+      <rect width="232" height="34" rx="7" fill="#111827" stroke="#1e293b"/>
+      <text x="12" y="21" fill="#e2e8f0" font-weight="600">44-Tool MCP Server (/mcp)</text>
+
+      <rect y="42" width="232" height="34" rx="7" fill="#111827" stroke="#1e293b"/>
+      <text x="12" y="63" fill="#e2e8f0" font-weight="600">Global Studio Shell Terminal</text>
+
+      <rect y="84" width="232" height="34" rx="7" fill="#111827" stroke="#1e293b"/>
+      <text x="12" y="105" fill="#e2e8f0" font-weight="600">AI Director / TTS / STT Proxy</text>
+
+      <rect y="126" width="232" height="34" rx="7" fill="#111827" stroke="#1e293b"/>
+      <text x="12" y="147" fill="#e2e8f0" font-weight="600">Multi-Project Registry &amp; Git</text>
+
+      <rect y="168" width="232" height="32" rx="7" fill="#064e3b" fill-opacity="0.38" stroke="#10b981" stroke-opacity="0.4"/>
+      <text x="12" y="188" fill="#6ee7b7" font-family="ui-monospace, monospace" font-size="10.5">Express 5 · Safe Path Sandbox</text>
+    </g>
+  </g>
+
+  <!-- Connector 3 -> 4 -->
+  <line x1="888" y1="222" x2="920" y2="222" stroke="#34d399" stroke-width="2" marker-end="url(#arrowEmerald)"/>
+
+  <!-- Layer 4: Exports -->
+  <g transform="translate(924, 92)">
+    <rect width="240" height="260" rx="12" fill="#0f172a" stroke="#fbbf24" stroke-opacity="0.45" stroke-width="1.2"/>
+    <rect width="240" height="34" rx="12" fill="#d97706" fill-opacity="0.18"/>
+    <rect y="22" width="240" height="12" fill="#d97706" fill-opacity="0.18"/>
+    <text x="16" y="22" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="700" fill="#fcd34d">4 · DELIVERY &amp; EXPORT</text>
+
+    <g transform="translate(14, 48)" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="12">
+      <rect width="212" height="34" rx="7" fill="#111827" stroke="#1e293b"/>
+      <text x="12" y="21" fill="#e2e8f0" font-weight="600">FFmpeg MP4 (NVENC/VAAPI)</text>
+
+      <rect y="42" width="212" height="34" rx="7" fill="#111827" stroke="#1e293b"/>
+      <text x="12" y="63" fill="#e2e8f0" font-weight="600">Browser GPU WebM + WAV</text>
+
+      <rect y="84" width="212" height="34" rx="7" fill="#111827" stroke="#1e293b"/>
+      <text x="12" y="105" fill="#e2e8f0" font-weight="600">OpenTimelineIO · .SRT · .CSV</text>
+
+      <rect y="126" width="212" height="34" rx="7" fill="#111827" stroke="#1e293b"/>
+      <text x="12" y="147" fill="#e2e8f0" font-weight="600">.staredit.json · React .tsx</text>
+
+      <rect y="168" width="212" height="32" rx="7" fill="#78350f" fill-opacity="0.35" stroke="#f59e0b" stroke-opacity="0.4"/>
+      <text x="12" y="188" fill="#fcd34d" font-family="ui-monospace, monospace" font-size="10.5">Linux / Win Portable Builds</text>
+    </g>
+  </g>
+</svg>

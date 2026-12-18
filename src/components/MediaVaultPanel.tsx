@@ -154,7 +154,7 @@ export const MediaVaultPanel: React.FC = () => {
   return (
     <div
       data-testid="media-vault-panel"
-      className={`flex-1 flex flex-col min-h-0 transition-colors ${
+      className={`flex-1 flex flex-col min-h-0 overflow-y-auto md:overflow-hidden transition-colors ${
         mediaDropActive ? 'bg-[var(--studio-accent)]/10' : ''
       }`}
       onDragOver={(e) => {
@@ -378,7 +378,7 @@ export const MediaVaultPanel: React.FC = () => {
 
       <div
         data-testid="media-bin-list"
-        className="flex-1 overflow-y-auto p-2.5 space-y-2"
+        className="md:flex-1 md:overflow-y-auto p-2.5 space-y-2"
       >
         {visibleEntries.length === 0 ? (
           <div className="py-8 text-center text-[11px] studio-text-muted">
