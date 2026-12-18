@@ -2,7 +2,19 @@ name: Release App for All Platforms
 
 on:
   push:
+    branches: [main]
     tags: ['v*']
+    paths:
+      - 'src/**'
+      - 'server/**'
+      - 'server.ts'
+      - 'rust-portable/**'
+      - 'scripts/**'
+      - 'packaging/**'
+      - 'package.json'
+      - 'vite.config.ts'
+      - 'index.html'
+      - '.github/workflows/release-all-platforms.yml'
   release:
     types: [published]
   workflow_dispatch:
@@ -17,6 +29,10 @@ on:
         required: false
         default: true
         type: boolean
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -170,10 +186,16 @@ jobs:
 
   publish-release:
     name: Publish All OS Packages to GitHub Releases
-    if: github.event_name == 'release' || startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish_release)
+    if: github.event_name == 'release' || startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.publish_release)
     needs: [build-portable, build-web]
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout version metadata
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: rust-portable/Cargo.toml
+          sparse-checkout-cone-mode: false
+
       - name: Download all build artifacts
         uses: actions/download-artifact@v4
         with:
@@ -192,12 +214,18 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           INPUT_TAG: ${{ inputs.release_tag }}
           REF_NAME: ${{ github.ref_name }}
+          REF_FULL: ${{ github.ref }}
         run: |
           if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ -n "$INPUT_TAG" ]; then
-            echo "tag=$INPUT_TAG" >> "$GITHUB_OUTPUT"
+            TAG="$INPUT_TAG"
+          elif [[ "$REF_FULL" == refs/tags/v* ]]; then
+            TAG="$REF_NAME"
           else
-            echo "tag=$REF_NAME" >> "$GITHUB_OUTPUT"
+            PKG_VER="$(grep -m1 '^version' rust-portable/Cargo.toml | sed -E 's/.*"([^"]+)".*/\1/')"
+            TAG="v${PKG_VER:-2.0.0}"
           fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "Publishing release tag: $TAG"
 
       - name: Upload all OS packages to GitHub Release
         uses: softprops/action-gh-release@v2

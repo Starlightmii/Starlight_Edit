@@ -103,17 +103,14 @@ Pre-built portable packages are published on the **[GitHub Releases](https://git
   <a href="https://github.com/Starlightmii/Starlight_Edit/releases/latest">
     <img src="https://img.shields.io/badge/Linux-Static_%26_glibc-f59e0b?style=for-the-badge&logo=linux&logoColor=white" alt="Download for Linux" />
   </a>
-  &nbsp;
   <a href="https://github.com/Starlightmii/Starlight_Edit/releases/latest">
-    <img src="https://img.shields.io/badge/Windows-10_%2F_11_.exe-0ea5e9?style=for-the-badge&logo=windows&logoColor=white" alt="Download for Windows" />
+    <img src="https://img.shields.io/badge/Windows-.exe_%26_.cmd-0ea5e9?style=for-the-badge&logo=windows&logoColor=white" alt="Download for Windows" />
   </a>
-  &nbsp;
   <a href="https://github.com/Starlightmii/Starlight_Edit/releases/latest">
-    <img src="https://img.shields.io/badge/macOS-Apple_Silicon_%26_Intel-e2e8f0?style=for-the-badge&logo=apple&logoColor=0b0e14" alt="Download for macOS" />
+    <img src="https://img.shields.io/badge/macOS-ARM64_%26_Intel-e2e8f0?style=for-the-badge&logo=apple&logoColor=0b0e14" alt="Download for macOS" />
   </a>
-  &nbsp;
   <a href="https://github.com/Starlightmii/Starlight_Edit/releases/latest">
-    <img src="https://img.shields.io/badge/Web-Single_HTML_File-10b981?style=for-the-badge&logo=html5&logoColor=white" alt="Download Standalone Web Bundle" />
+    <img src="https://img.shields.io/badge/Web-Single_HTML-10b981?style=for-the-badge&logo=html5&logoColor=white" alt="Download Standalone Web Bundle" />
   </a>
 </p>
 
