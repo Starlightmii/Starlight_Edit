@@ -612,7 +612,8 @@ void main() {
           return { ok: false, cwd: this.displayCwd, stdout: '', stderr: 'usage: which <tool>' };
         }
         if (builtins.includes(target)) {
-          return { ok: true, cwd: this.displayCwd, stdout: `/usr/local/bin/${target} (workspace-linked)` };
+          const prefix = process.platform === 'win32' ? `${target}` : `/usr/local/bin/${target}`;
+          return { ok: true, cwd: this.displayCwd, stdout: `${prefix} (workspace-linked)` };
         }
         return { ok: false, cwd: this.displayCwd, stdout: '', stderr: `${target} not found` };
       }

@@ -31,6 +31,12 @@ test('generateLinuxSingleFileLauncher creates a valid bash script with embedded 
     const parsed = JSON.parse(checkOut);
     assert.equal(parsed.ok, true);
     assert.equal(parsed.embeddedHtmlBytes, Buffer.byteLength(SAMPLE_HTML, 'utf-8'));
+  } catch (err) {
+    if (process.platform === 'win32' && (err as NodeJS.ErrnoException)?.code === 'ENOENT') {
+      // Native Windows cmd/PowerShell without Git Bash installed — skip bash execution check
+      return;
+    }
+    throw err;
   } finally {
     fs.rmSync(tmpFile, { force: true });
   }

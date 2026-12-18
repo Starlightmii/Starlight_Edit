@@ -78,6 +78,7 @@ jobs:
           cargo build --release --target ${{ matrix.target }} --manifest-path rust-portable/Cargo.toml
           cp "rust-portable/target/${{ matrix.target }}/release/staredit-portable" "release/${{ matrix.artifact }}"
           chmod +x "release/${{ matrix.artifact }}"
+          ./release/${{ matrix.artifact }} --mode check --json
 
       - name: Compile portable binary (Windows)
         if: matrix.kind == 'windows'
@@ -86,6 +87,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path "release" | Out-Null
           cargo build --release --target ${{ matrix.target }} --manifest-path rust-portable\Cargo.toml
           Copy-Item "rust-portable\target\${{ matrix.target }}\release\staredit-portable.exe" "release\${{ matrix.artifact }}" -Force
+          & ".\release\${{ matrix.artifact }}" --mode check --json
 
       - name: Compile portable binary (macOS)
         if: matrix.kind == 'macos'
@@ -95,6 +97,9 @@ jobs:
           cargo build --release --target ${{ matrix.target }} --manifest-path rust-portable/Cargo.toml
           cp "rust-portable/target/${{ matrix.target }}/release/staredit-portable" "release/${{ matrix.artifact }}"
           chmod +x "release/${{ matrix.artifact }}"
+          if [ "${{ matrix.target }}" = "aarch64-apple-darwin" ]; then
+            ./release/${{ matrix.artifact }} --mode check --json
+          fi
 
       - name: Upload platform artifact
         uses: actions/upload-artifact@v4

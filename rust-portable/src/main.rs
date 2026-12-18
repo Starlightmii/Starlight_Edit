@@ -1041,10 +1041,17 @@ async fn exec_terminal_command(
         .output();
 
     #[cfg(not(target_os = "windows"))]
-    let output = Command::new("bash")
+    let output = match Command::new("bash")
         .args(["-lc", cmd_str])
         .current_dir(&cwd)
-        .output();
+        .output()
+    {
+        Err(err) if err.kind() == io::ErrorKind::NotFound => Command::new("sh")
+            .args(["-c", cmd_str])
+            .current_dir(&cwd)
+            .output(),
+        other => other,
+    };
 
     match output {
         Ok(out) => (

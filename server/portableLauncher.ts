@@ -367,7 +367,9 @@ def main():
             if parsed.path == "/api/terminal/exec":
                 if not cfg["allow_terminal"]:
                     return self.send_json({"ok": False, "stderr": "Terminal disabled via --no-terminal"}, 403)
-                proc = subprocess.run(["bash", "-lc", str(body.get("command", ""))], cwd=cfg["workspace"], capture_output=True, text=True)
+                shell_bin = shutil.which("bash") or shutil.which("sh") or "/bin/sh"
+                shell_flag = "-lc" if os.path.basename(shell_bin) == "bash" else "-c"
+                proc = subprocess.run([shell_bin, shell_flag, str(body.get("command", ""))], cwd=cfg["workspace"], capture_output=True, text=True)
                 return self.send_json({"ok": proc.returncode == 0, "stdout": proc.stdout, "stderr": proc.stderr, "cwd": cfg["workspace"]})
             self.send_json({"ok": False, "error": "Not found"}, 404)
 

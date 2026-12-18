@@ -8,7 +8,7 @@
   "type": "module",
   "scripts": {
     "build": "vite build",
-    "build:singlefile": "VITE_SINGLEFILE=1 vite build",
+    "build:singlefile": "node scripts/build-singlefile.mjs",
     "build:portable:arch": "bash scripts/build-portable-arch.sh",
     "build:portable:win": "powershell -ExecutionPolicy Bypass -File scripts/build-portable-windows.ps1",
     "dev": "tsx server.ts",
@@ -16,7 +16,7 @@
     "test": "tsx --test src/**/*.test.ts server/*.test.ts",
     "lint": "tsc --noEmit",
     "typecheck": "tsc --noEmit",
-    "clean": "rm -rf dist dist-singlefile",
+    "clean": "node -e \"import('node:fs').then(fs=>{fs.rmSync('dist',{recursive:true,force:true});fs.rmSync('dist-singlefile',{recursive:true,force:true});})\"",
     "legacy:build": "node scripts/build-workspaces.mjs build",
     "legacy:studio": "npm run dev --workspace=@rendiv/example-hello-world"
   },

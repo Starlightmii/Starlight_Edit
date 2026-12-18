@@ -79,21 +79,26 @@ export function resolveGlobalPath(
 ): { absPath: string; relPath: string } {
   const rootResolved = path.resolve(globalRoot);
   const raw = targetPath.trim();
+  const normalizedRaw = raw.replace(/\\/g, '/');
 
   let candidate: string;
   if (!raw || raw === '.') {
     candidate = path.resolve(rootResolved, currentRelCwd || '.');
-  } else if (raw === '~' || raw === '~/projects' || raw === '/' || raw === '\\') {
+  } else if (
+    raw === '~' ||
+    normalizedRaw === '~/projects' ||
+    normalizedRaw === '/'
+  ) {
     candidate = rootResolved;
-  } else if (raw.startsWith('~/projects/')) {
-    candidate = path.resolve(rootResolved, raw.slice('~/projects/'.length));
-  } else if (raw.startsWith('~/')) {
-    candidate = path.resolve(rootResolved, raw.slice(2));
-  } else if (path.isAbsolute(raw)) {
+  } else if (normalizedRaw.startsWith('~/projects/')) {
+    candidate = path.resolve(rootResolved, normalizedRaw.slice('~/projects/'.length));
+  } else if (normalizedRaw.startsWith('~/')) {
+    candidate = path.resolve(rootResolved, normalizedRaw.slice(2));
+  } else if (path.isAbsolute(raw) || /^[a-zA-Z]:[\\/]/.test(raw)) {
     throw new Error(`Access restricted to Studio home (~/projects). Cannot access "${raw}".`);
   } else {
     const baseDir = path.resolve(rootResolved, currentRelCwd || '.');
-    candidate = path.resolve(baseDir, raw);
+    candidate = path.resolve(baseDir, normalizedRaw);
   }
 
   if (candidate !== rootResolved && !candidate.startsWith(rootResolved + path.sep)) {
@@ -161,18 +166,45 @@ const SAFE_VERSION_BINARIES: Record<string, string[]> = {
   npm: ['-v'],
   git: ['--version'],
   python3: ['--version'],
+  python: ['--version'],
   ffmpeg: ['-version'],
 };
 
+export interface SafeBinaryInvocation {
+  command: string;
+  args: string[];
+}
+
+/**
+ * Resolves allowlisted version-check commands across Windows, Linux, and macOS.
+ * Uses cmd.exe /d /s /c for npm.cmd on Windows so shell: false never throws EINVAL.
+ */
+export function resolveSafeVersionExecution(
+  cmd: string,
+  platform: NodeJS.Platform = process.platform,
+): SafeBinaryInvocation | null {
+  const args = SAFE_VERSION_BINARIES[cmd];
+  if (!args) return null;
+  if (platform === 'win32') {
+    if (cmd === 'npm') {
+      return { command: 'cmd.exe', args: ['/d', '/s', '/c', 'npm', ...args] };
+    }
+    if (cmd === 'python3') {
+      return { command: 'python', args: [...args] };
+    }
+  }
+  return { command: cmd, args: [...args] };
+}
+
 const BUILTIN_TOOL_PATHS: Record<string, string> = {
-  opencode: '/usr/local/bin/opencode',
-  claude: '/usr/local/bin/claude',
-  gemini: '/usr/local/bin/gemini',
-  codex: '/usr/local/bin/codex',
-  code: '/usr/local/bin/code',
-  cursor: '/usr/local/bin/cursor',
-  staredit: '/usr/local/bin/staredit',
-  mcp: '/usr/local/bin/mcp',
+  opencode: 'opencode (studio built-in)',
+  claude: 'claude (studio built-in)',
+  gemini: 'gemini (studio built-in)',
+  codex: 'codex (studio built-in)',
+  code: 'code (studio built-in)',
+  cursor: 'cursor (studio built-in)',
+  staredit: 'staredit (studio built-in)',
+  mcp: 'mcp (studio built-in)',
 };
 
 export class GlobalTerminalEngine {
@@ -990,20 +1022,26 @@ export class GlobalTerminalEngine {
       const target = (args[0] ?? '').toLowerCase();
       if (!target) return base({ ok: false, stderr: `Usage: ${cmd} <command>` });
       if (target in BUILTIN_TOOL_PATHS) return base({ stdout: BUILTIN_TOOL_PATHS[target] });
-      if (target in SAFE_VERSION_BINARIES) return base({ stdout: `/usr/bin/${target}` });
+      if (target in SAFE_VERSION_BINARIES) {
+        return base({
+          stdout: process.platform === 'win32' ? `${target} (host PATH)` : `/usr/bin/${target}`,
+        });
+      }
       return base({ ok: false, stderr: `${target}: not found` });
     }
     if (cmd === 'env') {
       const session = this.resolveTargetSession(relCwd, fallbackProjectId);
+      const isWin = process.platform === 'win32';
       // Strictly non-secret environment summary — NEVER expose API keys or host secrets
       return base({
         stdout: [
           `USER=staredit-creator`,
-          `HOME=~/projects`,
+          `HOME=${isWin ? '%USERPROFILE%\\projects' : '~/projects'}`,
           `PWD=${formatDisplayCwd(relCwd)}`,
+          `OS=${os.platform()}`,
           `STAREDIT_PROJECT=${session.id}`,
           `STAREDIT_MCP_URL=http://localhost:${this.basePort}/mcp?project=${session.id}`,
-          `SHELL=/bin/staredit-sh`,
+          `SHELL=${isWin ? 'staredit-shell (win32)' : '/bin/staredit-sh'}`,
           `TERM=xterm-256color`,
         ].join('\n'),
       });
@@ -1011,15 +1049,18 @@ export class GlobalTerminalEngine {
 
     // 20. Safe allowlisted version checks (`node -v`, `npm -v`, `git --version`, etc.) with shell: false
     if (cmd in SAFE_VERSION_BINARIES && args.length <= 1 && (!args[0] || args[0] === '-v' || args[0] === '--version' || args[0] === '-version')) {
-      try {
-        const { stdout } = await execFileAsync(cmd, SAFE_VERSION_BINARIES[cmd], {
-          shell: false,
-          timeout: 3000,
-          cwd: this.globalRoot,
-        });
-        return base({ stdout: stdout.trim().split('\n')[0] || `${cmd} available` });
-      } catch {
-        return base({ ok: false, stderr: `${cmd} is not installed in this container.` });
+      const invocation = resolveSafeVersionExecution(cmd);
+      if (invocation) {
+        try {
+          const { stdout } = await execFileAsync(invocation.command, invocation.args, {
+            shell: false,
+            timeout: 3000,
+            cwd: this.globalRoot,
+          });
+          return base({ stdout: stdout.trim().split('\n')[0] || `${cmd} available` });
+        } catch {
+          return base({ ok: false, stderr: `${cmd} is not installed on this host.` });
+        }
       }
     }
 

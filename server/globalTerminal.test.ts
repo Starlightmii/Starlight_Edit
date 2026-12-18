@@ -7,6 +7,7 @@ import { MultiProjectRegistry } from './projectRegistry';
 import {
   GlobalTerminalEngine,
   resolveGlobalPath,
+  resolveSafeVersionExecution,
   splitChainedCommands,
 } from './globalTerminal';
 
@@ -15,11 +16,29 @@ describe('GlobalTerminalEngine multi-folder OS shell & security boundaries', () 
     const root = '/tmp/staredit-home-test';
     assert.throws(() => resolveGlobalPath(root, 'neurostar-showcase', '../../../etc/passwd'));
     assert.throws(() => resolveGlobalPath(root, '', '/etc/shadow'));
+    assert.throws(() => resolveGlobalPath(root, '', 'C:\\Windows\\System32'));
     assert.equal(resolveGlobalPath(root, 'neurostar-showcase', '..').relPath, '');
+    assert.equal(
+      resolveGlobalPath(root, '', '~/projects\\vertical-reel').relPath,
+      'vertical-reel',
+    );
     assert.equal(
       resolveGlobalPath(root, 'neurostar-showcase', '../vertical-reel').relPath,
       'vertical-reel',
     );
+  });
+
+  it('resolves safe version check binaries cleanly for Windows and Linux/macOS', () => {
+    const winNpm = resolveSafeVersionExecution('npm', 'win32');
+    assert.deepEqual(winNpm, { command: 'cmd.exe', args: ['/d', '/s', '/c', 'npm', '-v'] });
+
+    const winPy = resolveSafeVersionExecution('python3', 'win32');
+    assert.deepEqual(winPy, { command: 'python', args: ['--version'] });
+
+    const linuxNpm = resolveSafeVersionExecution('npm', 'linux');
+    assert.deepEqual(linuxNpm, { command: 'npm', args: ['-v'] });
+
+    assert.equal(resolveSafeVersionExecution('rm', 'linux'), null);
   });
 
   it('splits chained commands cleanly while preserving quoted strings', () => {
