@@ -4,8 +4,8 @@ pkgver=2.0.0
 pkgrel=1
 pkgdesc="Single-binary Rust GPU video editor with embedded single-file HTML studio & local MCP server"
 arch=('x86_64')
-url="https://github.com/staredit/staredit-studio"
-license=('MIT')
+url="https://github.com/Starlightmii/Starlight_Edit"
+license=('Apache-2.0')
 depends=('gcc-libs' 'glibc')
 optdepends=('ffmpeg: native hardware NVENC/VAAPI/x264 MP4 export')
 makedepends=('rust' 'cargo' 'nodejs' 'npm')
@@ -13,7 +13,7 @@ options=('!debug')
 
 build() {
   cd "${startdir}/../.."
-  npm ci
+  npm install --no-audit --no-fund
   npm run build:singlefile
   cargo build --release --manifest-path rust-portable/Cargo.toml
 }

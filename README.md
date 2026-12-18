@@ -10,12 +10,20 @@
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4.3-06b6d4?style=flat-square&logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
 [![WebGL2](https://img.shields.io/badge/GPU-WebGL2_%2F_WebGPU-8b5cf6?style=flat-square)](docs/assets/architecture.svg)
 [![MCP Server](https://img.shields.io/badge/MCP_Tools-44_Live-10b981?style=flat-square)](#mcp-server--agent-terminal)
-[![Tests](https://img.shields.io/badge/Tests-223_Passing-22c55e?style=flat-square)](#scripts--verification)
+[![Tests](https://img.shields.io/badge/Tests-224_Passing-22c55e?style=flat-square)](#scripts--verification)
+[![Releases](https://img.shields.io/github/v/release/Starlightmii/Starlight_Edit?style=flat-square&label=Releases&color=f97316)](https://github.com/Starlightmii/Starlight_Edit/releases)
 [![License](https://img.shields.io/badge/License-Apache_2.0-3b82f6?style=flat-square)](LICENSE)
 
 <br />
 
-**[Demo Film](#-demo-film-with-audio)** · **[Features](#-key-features)** · **[Screenshots](#-screenshots)** · **[Themes](#-5-handcrafted-studio-themes)** · **[Architecture](#-architecture)** · **[Quick Start](#-quick-start)** · **[MCP & AI](#-mcp-server--agent-terminal)** · **[Export](#-export--delivery-pipelines)** · **[Shortcuts](#-keyboard-shortcuts)**
+[![Release Builds](https://img.shields.io/github/actions/workflow/status/Starlightmii/Starlight_Edit/release-all-platforms.yml?branch=main&style=flat-square&label=Release%20Builds)](https://github.com/Starlightmii/Starlight_Edit/actions/workflows/release-all-platforms.yml)
+[![Docker Image](https://img.shields.io/github/actions/workflow/status/Starlightmii/Starlight_Edit/docker-studio.yml?branch=main&style=flat-square&label=Docker%20GHCR)](https://github.com/Starlightmii/Starlight_Edit/actions/workflows/docker-studio.yml)
+[![Docs Deploy](https://img.shields.io/github/actions/workflow/status/Starlightmii/Starlight_Edit/deploy-docs.yml?branch=main&style=flat-square&label=Docs%20Pages)](https://starlightmii.github.io/Starlight_Edit/)
+[![OS Support](https://img.shields.io/badge/OS-Linux_%7C_Windows_%7C_macOS_%7C_Web-64748b?style=flat-square)](#-download-for-your-os)
+
+<br />
+
+**[Demo Film](#-demo-film-with-audio)** · **[Downloads](#-download-for-your-os)** · **[Features](#-key-features)** · **[Screenshots](#-screenshots)** · **[Themes](#-5-handcrafted-studio-themes)** · **[Architecture](#-architecture)** · **[Quick Start](#-quick-start)** · **[MCP & AI](#-mcp-server--agent-terminal)** · **[Export](#-export--delivery-pipelines)** · **[Shortcuts](#-keyboard-shortcuts)**
 
 </div>
 
@@ -32,6 +40,19 @@
   <br />
   <sub><b>Pitch Black (OLED)</b> — Program Monitor, WebGL2 Shaders Library, Multi-Track NLE Timeline, Inspector, and Global Studio Shell</sub>
 </p>
+
+<br />
+
+<div align="center">
+<table>
+  <tr>
+    <td align="center" width="25%"><b>60 fps GPU</b><br /><sub>WebGL2 / WebGPU + 3D Stages</sub></td>
+    <td align="center" width="25%"><b>44 MCP Tools</b><br /><sub>Live AI Agent Automation</sub></td>
+    <td align="center" width="25%"><b>5 Themes</b><br /><sub>OLED, Graphite, Porcelain, Anime, Glass</sub></td>
+    <td align="center" width="25%"><b>224 Tests</b><br /><sub>Strict TypeScript & Zod v4</sub></td>
+  </tr>
+</table>
+</div>
 
 <img src="docs/assets/divider.svg" alt="" width="100%" />
 
@@ -71,6 +92,48 @@ Watch the rendered **StarEdit Studio Intro** (`1:07`, **1280×720 H.264 + 48kHz 
 <sub><b>GitHub inline tip:</b> GitHub displays the looping preview and download/play badge directly on the README front page. To embed GitHub's native inline audio/video player widget inside the README, edit <code>README.md</code> on GitHub and drag-and-drop <code>docs/assets/demo/staredit-demo.mp4</code> into the editor.</sub>
 
 </details>
+
+<img src="docs/assets/divider.svg" alt="" width="100%" />
+
+## ⬇️ Download for Your OS
+
+Pre-built portable packages are published on the **[GitHub Releases](https://github.com/Starlightmii/Starlight_Edit/releases)** page for every major desktop platform — no Node.js or complex setup required.
+
+<p align="center">
+  <a href="https://github.com/Starlightmii/Starlight_Edit/releases/latest">
+    <img src="https://img.shields.io/badge/Linux-Static_%26_glibc-f59e0b?style=for-the-badge&logo=linux&logoColor=white" alt="Download for Linux" />
+  </a>
+  &nbsp;
+  <a href="https://github.com/Starlightmii/Starlight_Edit/releases/latest">
+    <img src="https://img.shields.io/badge/Windows-10_%2F_11_.exe-0ea5e9?style=for-the-badge&logo=windows&logoColor=white" alt="Download for Windows" />
+  </a>
+  &nbsp;
+  <a href="https://github.com/Starlightmii/Starlight_Edit/releases/latest">
+    <img src="https://img.shields.io/badge/macOS-Apple_Silicon_%26_Intel-e2e8f0?style=for-the-badge&logo=apple&logoColor=0b0e14" alt="Download for macOS" />
+  </a>
+  &nbsp;
+  <a href="https://github.com/Starlightmii/Starlight_Edit/releases/latest">
+    <img src="https://img.shields.io/badge/Web-Single_HTML_File-10b981?style=for-the-badge&logo=html5&logoColor=white" alt="Download Standalone Web Bundle" />
+  </a>
+</p>
+
+| Platform | Package | Highlights |
+| :--- | :--- | :--- |
+| **Linux (Universal)** | `staredit-linux-static-x86_64` | Fully static musl Rust binary — runs on Arch, Ubuntu, Debian, Fedora, Alpine, NixOS & WSL |
+| **Linux x86_64** | `staredit-linux-x86_64` | Standard glibc native Rust binary |
+| **Linux Launcher** | `staredit-linux-portable.sh` | Single-file bash/python launcher with embedded WebUI + MCP |
+| **Windows 10 / 11** | `StarEdit-Portable.exe` | Standalone native executable with embedded studio frontend |
+| **Windows Launcher** | `StarEdit-Windows.cmd` | Single-file batch/PowerShell launcher |
+| **macOS Apple Silicon** | `staredit-macos-arm64` | Native ARM64 binary (M1 / M2 / M3 / M4) |
+| **macOS Intel** | `staredit-macos-x86_64` | Native x86_64 binary |
+| **Any OS (Browser)** | `staredit-studio-web.html` | Zero-install single HTML file — open directly in Chrome, Edge, or Firefox |
+| **Docker (GHCR)** | `ghcr.io/starlightmii/staredit-studio:latest` | Full Node 20 + FFmpeg + MCP container |
+| **Verify Integrity** | `checksums.txt` | SHA-256 checksums for every release asset |
+
+```bash
+# Quick Docker launch (Linux / macOS / Windows WSL)
+docker run -p 3000:3000 -v $(pwd)/projects:/app/projects ghcr.io/starlightmii/staredit-studio:latest
+```
 
 <img src="docs/assets/divider.svg" alt="" width="100%" />
 
@@ -252,7 +315,7 @@ Open **`http://localhost:3000`** in a modern Chromium/Firefox browser with WebGL
 | `npm run build:singlefile` | Single-file standalone build (`dist-singlefile/`) |
 | `npm run build:portable:arch` | Package portable Linux build |
 | `npm run build:portable:win` | Package portable Windows build |
-| `npm test` | Run all **223 unit tests** across `src/**/*.test.ts` and `server/*.test.ts` |
+| `npm test` | Run all **224 unit tests** across `src/**/*.test.ts` and `server/*.test.ts` |
 | `npm run lint` | TypeScript strict check (`tsc --noEmit`) |
 
 <img src="docs/assets/divider.svg" alt="" width="100%" />
@@ -337,16 +400,20 @@ curl -X POST http://localhost:3000/mcp \
 │   ├── store/                 # Zustand editor, settings, layout & theme runtime stores
 │   └── utils/                 # Pure NLE ops, beat-sync, curves, LUTs, color math & unit tests
 ├── projects/                  # Saved workspace projects (staredit-intro, neurostar-showcase, vertical-reel)
-├── scripts/                   # Portable Linux / Windows packaging & workspace build scripts
+├── rust-portable/             # Standalone single-binary Rust server + embedded HTML editor (Win/Linux/macOS)
+├── packaging/arch/            # Arch Linux PKGBUILD recipe
+├── scripts/                   # Cross-OS build, single-file bundler, launcher & packaging scripts
 ├── packages/ & examples/      # Legacy @rendiv monorepo packages & 27 example compositions
-└── docs/assets/               # Custom SVGs & live README screenshots
+└── docs/assets/               # Custom SVGs, demo film & live README screenshots
 ```
 
 <img src="docs/assets/divider.svg" alt="" width="100%" />
 
 <div align="center">
 
-Built with **React 19**, **WebGL2 / WebGPU**, **Express 5**, and **Model Context Protocol**.
+Built with **React 19**, **WebGL2 / WebGPU**, **Express 5**, **Rust**, and **Model Context Protocol**.
+
+**[Releases](https://github.com/Starlightmii/Starlight_Edit/releases)** · **[Documentation](https://starlightmii.github.io/Starlight_Edit/)** · **[Docker Image](https://github.com/Starlightmii/Starlight_Edit/pkgs/container/staredit-studio)** · **[Report an Issue](https://github.com/Starlightmii/Starlight_Edit/issues)** · **[Back to Top](#readme)**
 
 Licensed under the **[Apache License 2.0](LICENSE)**.
 

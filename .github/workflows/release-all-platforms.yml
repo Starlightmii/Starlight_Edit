@@ -6,6 +6,17 @@ on:
   release:
     types: [published]
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Release tag to publish (e.g. v2.0.0)'
+        required: false
+        default: 'v2.0.0'
+        type: string
+      publish_release:
+        description: 'Create / update the GitHub Release page with all OS packages'
+        required: false
+        default: true
+        type: boolean
 
 permissions:
   contents: write
@@ -18,11 +29,16 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - label: Linux x86_64
+          - label: Linux x86_64 (glibc)
             os: ubuntu-latest
             target: x86_64-unknown-linux-gnu
             artifact: staredit-linux-x86_64
             kind: linux
+          - label: Linux x86_64 (Static Universal / musl)
+            os: ubuntu-latest
+            target: x86_64-unknown-linux-musl
+            artifact: staredit-linux-static-x86_64
+            kind: linux-static
           - label: Windows x86_64
             os: windows-latest
             target: x86_64-pc-windows-msvc
@@ -48,6 +64,13 @@ jobs:
         with:
           node-version: 20
 
+      - name: Install musl-tools (static Linux build)
+        if: matrix.kind == 'linux-static'
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends musl-tools
+
       - name: Set up Rust toolchain
         uses: dtolnay/rust-toolchain@stable
         with:
@@ -71,7 +94,7 @@ jobs:
         run: npm run build:singlefile
 
       - name: Compile portable binary (Linux)
-        if: matrix.kind == 'linux'
+        if: matrix.kind == 'linux' || matrix.kind == 'linux-static'
         shell: bash
         run: |
           mkdir -p release
@@ -109,7 +132,7 @@ jobs:
           if-no-files-found: error
 
   build-web:
-    name: Build Standalone Web Bundle
+    name: Build Launchers & Standalone Web Bundle
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -128,22 +151,26 @@ jobs:
           npm run lint
           npm test
 
-      - name: Build single-file standalone HTML
+      - name: Build single-file HTML & cross-OS launchers
         run: |
           npm run build:singlefile
-          mkdir -p release
-          cp dist-singlefile/index.html release/staredit-studio-web.html
+          npx --no-install tsx scripts/build-launchers.mjs
+          bash -n release/staredit-linux-portable.sh
+          bash release/staredit-linux-portable.sh --mode check --json
 
-      - name: Upload standalone web bundle
+      - name: Upload launchers & standalone web bundle
         uses: actions/upload-artifact@v4
         with:
-          name: staredit-studio-web
-          path: release/staredit-studio-web.html
+          name: staredit-launchers-and-web
+          path: |
+            release/staredit-linux-portable.sh
+            release/StarEdit-Windows.cmd
+            release/staredit-studio-web.html
           if-no-files-found: error
 
   publish-release:
-    name: Publish GitHub Release Assets
-    if: github.event_name == 'release' || startsWith(github.ref, 'refs/tags/v')
+    name: Publish All OS Packages to GitHub Releases
+    if: github.event_name == 'release' || startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish_release)
     needs: [build-portable, build-web]
     runs-on: ubuntu-latest
     steps:
@@ -155,10 +182,43 @@ jobs:
 
       - name: Generate SHA-256 checksums
         working-directory: release-assets
-        run: sha256sum * > checksums.txt
+        run: |
+          sha256sum * > checksums.txt
+          ls -lh
 
-      - name: Upload assets to GitHub Release
+      - name: Determine release tag
+        id: rel
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_TAG: ${{ inputs.release_tag }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ -n "$INPUT_TAG" ]; then
+            echo "tag=$INPUT_TAG" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=$REF_NAME" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Upload all OS packages to GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          files: release-assets/*
+          tag_name: ${{ steps.rel.outputs.tag }}
+          name: StarEdit Studio ${{ steps.rel.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          make_latest: true
           generate_release_notes: true
+          files: release-assets/*
+          body: |
+            ## Cross-Platform Packages (StarEdit Studio ${{ steps.rel.outputs.tag }})
+
+            | Platform | Download | Notes |
+            | :--- | :--- | :--- |
+            | **Linux (Universal Static)** | `staredit-linux-static-x86_64` | Single binary (musl) — runs on Arch, Ubuntu, Debian, Fedora, Alpine, NixOS & WSL |
+            | **Linux x86_64 (glibc)** | `staredit-linux-x86_64` | Standard native Rust binary |
+            | **Linux Single-File Launcher** | `staredit-linux-portable.sh` | Self-contained bash/python launcher with embedded WebUI + MCP |
+            | **Windows x86_64** | `StarEdit-Portable.exe` | Native standalone executable for Windows 10/11 |
+            | **Windows Single-File Launcher** | `StarEdit-Windows.cmd` | Self-contained batch/PowerShell launcher |
+            | **macOS Apple Silicon** | `staredit-macos-arm64` | Native ARM64 binary (M1/M2/M3/M4) |
+            | **macOS Intel** | `staredit-macos-x86_64` | Native x86_64 binary |
+            | **All OS (Web Bundle)** | `staredit-studio-web.html` | Zero-install single HTML file — open in any modern browser |
+            | **Integrity** | `checksums.txt` | SHA-256 checksums for every package |

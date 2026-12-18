@@ -17,3 +17,5 @@ tmp/
 docs/.vitepress/dist/
 docs/.vitepress/cache/
 .agents/
+release/
+release-assets/
