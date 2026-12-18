@@ -1,102 +1,60 @@
 # =============================================================================
-# Rendiv Studio Docker Image
+# StarEdit Studio v2.0 Docker Image
 #
-# Provides a ready-to-run Rendiv Studio in workspace mode with:
-#   - Playwright Chromium + FFmpeg for server-side rendering
-#   - node-pty for the integrated agent terminal
-#   - Startup script that auto-installs Claude Code + Codex CLI on first run
+# Runs the Express 5 + Vite production build with:
+#   - 44-tool MCP server at /mcp
+#   - FFmpeg for server-side audio/video rendering
+#   - Bundled demo projects and real-time WebGL2 GPU frontend
 #
 # Usage:
-#   docker run -v /path/to/projects:/workspace -v agent-persist:/persist -p 3000:3000 ghcr.io/thecodacus/rendiv-studio
+#   docker run -p 3000:3000 -v $(pwd)/projects:/app/projects ghcr.io/starlightmii/staredit-studio
 # =============================================================================
 
 # ---------------------------------------------------------------------------
-# Stage 1: Build the monorepo
+# Stage 1: Build the frontend bundle
 # ---------------------------------------------------------------------------
-FROM node:20-bookworm AS builder
+FROM node:20-bookworm-slim AS builder
 
-# Install pnpm
-RUN corepack enable && corepack prepare pnpm@9.15.4 --activate
+WORKDIR /app
 
-WORKDIR /build
+COPY package.json tsconfig.json vite.config.ts index.html ./
+RUN npm install --no-audit --no-fund
 
-# Copy lockfile + workspace config first for better layer caching
-COPY pnpm-lock.yaml pnpm-workspace.yaml package.json turbo.json ./
-COPY packages/tsconfig/ packages/tsconfig/
-COPY packages/rendiv/package.json packages/rendiv/
-COPY packages/player/package.json packages/player/
-COPY packages/bundler/package.json packages/bundler/
-COPY packages/renderer/package.json packages/renderer/
-COPY packages/cli/package.json packages/cli/
-COPY packages/studio/package.json packages/studio/
-COPY packages/transitions/package.json packages/transitions/
-COPY packages/shapes/package.json packages/shapes/
-COPY packages/paths/package.json packages/paths/
-COPY packages/noise/package.json packages/noise/
-COPY packages/motion-blur/package.json packages/motion-blur/
-COPY packages/lottie/package.json packages/lottie/
-COPY packages/three/package.json packages/three/
-COPY packages/fonts/package.json packages/fonts/
-COPY packages/google-fonts/package.json packages/google-fonts/
-COPY packages/gif/package.json packages/gif/
-COPY packages/captions/package.json packages/captions/
-COPY packages/text/package.json packages/text/
-COPY packages/effects/package.json packages/effects/
-COPY packages/create-rendiv/package.json packages/create-rendiv/
-COPY packages/skills/package.json packages/skills/
-COPY examples/hello-world/package.json examples/hello-world/
-
-# Install dependencies (includes native builds like node-pty)
-RUN pnpm install --frozen-lockfile
-
-# Copy source code and build
-COPY packages/ packages/
-COPY examples/ examples/
-RUN pnpm build
+COPY src/ ./src/
+COPY public/ ./public/
+COPY server/ ./server/
+COPY server.ts metadata.json ./
+RUN npm run build
 
 # ---------------------------------------------------------------------------
-# Stage 2: Runtime image
+# Stage 2: Runtime image with FFmpeg
 # ---------------------------------------------------------------------------
 FROM node:20-bookworm-slim
 
-# System dependencies for Playwright Chromium, node-pty, and general tooling
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    # Playwright Chromium dependencies
-    libnss3 libnspr4 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 \
-    libxkbcommon0 libxcomposite1 libxdamage1 libxrandr2 libgbm1 \
-    libpango-1.0-0 libcairo2 libasound2 libxshmfence1 libx11-xcb1 \
-    libxfixes3 \
-    # node-pty build dependencies
-    make g++ python3 \
-    # General utilities
-    git curl \
+    ffmpeg \
+    git \
+    curl \
+    ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
-# Install pnpm
-RUN corepack enable && corepack prepare pnpm@9.15.4 --activate
-
-# Copy built monorepo from builder
 WORKDIR /app
-COPY --from=builder /build/ ./
 
-# Install Playwright browsers + system dependencies (Chromium only, for rendering)
-RUN cd /app/packages/renderer && npx playwright install --with-deps chromium
+ENV NODE_ENV=production
+ENV PORT=3000
 
-# Create the workspace mount point and persist directory for agent configs
-RUN mkdir -p /workspace /persist
+COPY --from=builder /app/package.json ./
+COPY --from=builder /app/node_modules ./node_modules
+COPY --from=builder /app/dist ./dist
+COPY --from=builder /app/public ./public
+COPY --from=builder /app/server ./server
+COPY --from=builder /app/server.ts ./server.ts
+COPY --from=builder /app/tsconfig.json ./tsconfig.json
+COPY --from=builder /app/vite.config.ts ./vite.config.ts
+COPY --from=builder /app/index.html ./index.html
+COPY --from=builder /app/metadata.json ./metadata.json
+COPY projects/ ./projects/
 
-# Make the CLI available globally via symlink
-RUN ln -s /app/packages/cli/dist/cli.js /usr/local/bin/rendiv && \
-    chmod +x /app/packages/cli/dist/cli.js
-
-# Copy startup script that installs Claude Code on first run
-COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
-RUN chmod +x /usr/local/bin/docker-entrypoint.sh
-
-# Expose the default Studio port
 EXPOSE 3000
 
-# Default: start Studio in workspace mode on the mounted /workspace directory
-WORKDIR /workspace
-ENTRYPOINT ["docker-entrypoint.sh"]
-CMD ["rendiv", "studio", "--workspace", "/workspace", "--port", "3000", "--host", "0.0.0.0"]
+CMD ["npm", "start"]

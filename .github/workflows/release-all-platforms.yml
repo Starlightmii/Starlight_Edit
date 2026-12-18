@@ -1,0 +1,159 @@
+name: Release App for All Platforms
+
+on:
+  push:
+    tags: ['v*']
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-portable:
+    name: Build (${{ matrix.label }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: Linux x86_64
+            os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            artifact: staredit-linux-x86_64
+            kind: linux
+          - label: Windows x86_64
+            os: windows-latest
+            target: x86_64-pc-windows-msvc
+            artifact: StarEdit-Portable.exe
+            kind: windows
+          - label: macOS Apple Silicon (ARM64)
+            os: macos-latest
+            target: aarch64-apple-darwin
+            artifact: staredit-macos-arm64
+            kind: macos
+          - label: macOS Intel (x86_64)
+            os: macos-latest
+            target: x86_64-apple-darwin
+            artifact: staredit-macos-x86_64
+            kind: macos
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Set up Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Cache Cargo registry & target
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            rust-portable/target
+          key: ${{ runner.os }}-cargo-${{ matrix.target }}-${{ hashFiles('rust-portable/Cargo.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-${{ matrix.target }}-
+
+      - name: Install npm dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Build single-file web frontend
+        run: npm run build:singlefile
+
+      - name: Compile portable binary (Linux)
+        if: matrix.kind == 'linux'
+        shell: bash
+        run: |
+          mkdir -p release
+          cargo build --release --target ${{ matrix.target }} --manifest-path rust-portable/Cargo.toml
+          cp "rust-portable/target/${{ matrix.target }}/release/staredit-portable" "release/${{ matrix.artifact }}"
+          chmod +x "release/${{ matrix.artifact }}"
+
+      - name: Compile portable binary (Windows)
+        if: matrix.kind == 'windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "release" | Out-Null
+          cargo build --release --target ${{ matrix.target }} --manifest-path rust-portable\Cargo.toml
+          Copy-Item "rust-portable\target\${{ matrix.target }}\release\staredit-portable.exe" "release\${{ matrix.artifact }}" -Force
+
+      - name: Compile portable binary (macOS)
+        if: matrix.kind == 'macos'
+        shell: bash
+        run: |
+          mkdir -p release
+          cargo build --release --target ${{ matrix.target }} --manifest-path rust-portable/Cargo.toml
+          cp "rust-portable/target/${{ matrix.target }}/release/staredit-portable" "release/${{ matrix.artifact }}"
+          chmod +x "release/${{ matrix.artifact }}"
+
+      - name: Upload platform artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: release/${{ matrix.artifact }}
+          if-no-files-found: error
+
+  build-web:
+    name: Build Standalone Web Bundle
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install npm dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Run typecheck & tests
+        run: |
+          npm run lint
+          npm test
+
+      - name: Build single-file standalone HTML
+        run: |
+          npm run build:singlefile
+          mkdir -p release
+          cp dist-singlefile/index.html release/staredit-studio-web.html
+
+      - name: Upload standalone web bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: staredit-studio-web
+          path: release/staredit-studio-web.html
+          if-no-files-found: error
+
+  publish-release:
+    name: Publish GitHub Release Assets
+    if: github.event_name == 'release' || startsWith(github.ref, 'refs/tags/v')
+    needs: [build-portable, build-web]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Generate SHA-256 checksums
+        working-directory: release-assets
+        run: sha256sum * > checksums.txt
+
+      - name: Upload assets to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release-assets/*
+          generate_release_notes: true

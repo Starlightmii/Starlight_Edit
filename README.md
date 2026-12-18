@@ -15,7 +15,7 @@
 
 <br />
 
-**[Features](#-key-features)** · **[Screenshots](#-screenshots)** · **[Themes](#-5-handcrafted-studio-themes)** · **[Architecture](#-architecture)** · **[Quick Start](#-quick-start)** · **[MCP & AI](#-mcp-server--agent-terminal)** · **[Export](#-export--delivery-pipelines)** · **[Shortcuts](#-keyboard-shortcuts)**
+**[Demo Film](#-demo-film-with-audio)** · **[Features](#-key-features)** · **[Screenshots](#-screenshots)** · **[Themes](#-5-handcrafted-studio-themes)** · **[Architecture](#-architecture)** · **[Quick Start](#-quick-start)** · **[MCP & AI](#-mcp-server--agent-terminal)** · **[Export](#-export--delivery-pipelines)** · **[Shortcuts](#-keyboard-shortcuts)**
 
 </div>
 
@@ -32,6 +32,45 @@
   <br />
   <sub><b>Pitch Black (OLED)</b> — Program Monitor, WebGL2 Shaders Library, Multi-Track NLE Timeline, Inspector, and Global Studio Shell</sub>
 </p>
+
+<img src="docs/assets/divider.svg" alt="" width="100%" />
+
+## 🎥 Demo Film (with Audio)
+
+Watch the rendered **StarEdit Studio Intro** (`1:07`, **1280×720 H.264 + 48kHz Stereo AAC**, normalized to **-14 LUFS EBU R128**) — featuring the original *Jade Horizon* score with automatic sidechain ducking, 7 studio voiceover chapters, 17 synthesized sound effects, WebGL2 shaders, 3D stages, and live karaoke captions.
+
+<p align="center">
+  <a href="docs/assets/demo/staredit-demo.mp4">
+    <img src="docs/assets/demo/staredit-demo-preview.gif" alt="StarEdit Studio Intro demo preview — click to open the full 1:07 HD video with narration, music, and SFX" width="100%" />
+  </a>
+  <br />
+  <a href="docs/assets/demo/staredit-demo.mp4">
+    <img src="https://img.shields.io/badge/▶_Play_Full_Demo_with_Audio-1%3A07_HD_MP4_(2.8_MB)-22d3ee?style=for-the-badge" alt="Play Full Demo with Audio (1:07 HD MP4)" />
+  </a>
+</p>
+
+<details>
+<summary><b>Inline MP4 Player &amp; Chapter Guide (7 Chapters)</b></summary>
+
+<br />
+
+<video src="docs/assets/demo/staredit-demo.mp4" poster="docs/assets/demo/staredit-demo-poster.jpg" controls preload="metadata" width="100%">
+  Your viewer does not support inline video — <a href="docs/assets/demo/staredit-demo.mp4">open <code>docs/assets/demo/staredit-demo.mp4</code> directly</a>.
+</video>
+
+| Timestamp | Chapter | Featured Highlights |
+| :--- | :--- | :--- |
+| `00:00` | **01 · Meet StarEdit** | Obsidian Void shader, Anamorphic T1.5 plate & kinetic title reveal |
+| `00:08` | **02 · Studio Workspace** | Aurora Veil shader, grading suite & 3-panel 60fps walkthrough |
+| `00:18` | **03 · Pro Timeline Tools** | Liquid Glass shader, Razor/Ripple tools & CNC deck plate |
+| `00:28` | **04 · Themes, 3D & Shaders** | Holo Grid shader, optical glass monolith & 5 surface finishes |
+| `00:40` | **05 · GPU Engine** | Neural Synapse shader, Quartz silicon plate & 5-pass GPU + AI pipeline |
+| `00:50` | **06 · Drop Finale** | Prism Refract beat drop, soundstage rig & live architecture KPIs |
+| `00:59` | **07 · Create Now** | Solar Eclipse finale & call to play/remix the timeline |
+
+<sub><b>GitHub inline tip:</b> GitHub displays the looping preview and download/play badge directly on the README front page. To embed GitHub's native inline audio/video player widget inside the README, edit <code>README.md</code> on GitHub and drag-and-drop <code>docs/assets/demo/staredit-demo.mp4</code> into the editor.</sub>
+
+</details>
 
 <img src="docs/assets/divider.svg" alt="" width="100%" />
 

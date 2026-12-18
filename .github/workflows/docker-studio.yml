@@ -2,10 +2,17 @@ name: Build & Publish Studio Docker Image
 
 on:
   push:
-    branches: [master]
+    branches: [main]
     tags: ['v*']
     paths:
-      - 'packages/**'
+      - 'src/**'
+      - 'server/**'
+      - 'server.ts'
+      - 'public/**'
+      - 'projects/**'
+      - 'package.json'
+      - 'vite.config.ts'
+      - 'index.html'
       - 'Dockerfile'
       - '.github/workflows/docker-studio.yml'
   release:
@@ -14,7 +21,6 @@ on:
 
 env:
   REGISTRY: ghcr.io
-  IMAGE_NAME: ${{ github.repository_owner }}/rendiv-studio
 
 jobs:
   build-and-push:
@@ -24,7 +30,13 @@ jobs:
       packages: write
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Normalize lowercase image name
+        run: |
+          OWNER_LOWER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
+          echo "IMAGE_NAME=${OWNER_LOWER}/staredit-studio" >> "$GITHUB_ENV"
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3

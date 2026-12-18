@@ -1,11 +1,13 @@
 import { defineConfig } from 'vitepress';
 
+const docsBase = process.env.DOCS_BASE || '/Starlight_Edit/';
+
 export default defineConfig({
-  title: 'Rendiv',
-  description: 'Programmatic video and motion graphics for the open web.',
-  base: '/rendiv/',
+  title: 'StarEdit Studio',
+  description: 'Declarative GPU video editor with WebGL2 shaders, color grading, and MCP AI automation.',
+  base: docsBase,
   head: [
-    ['link', { rel: 'icon', type: 'image/svg+xml', href: '/rendiv/favicon.svg' }],
+    ['link', { rel: 'icon', type: 'image/svg+xml', href: `${docsBase}favicon.svg` }],
     ['link', { rel: 'preconnect', href: 'https://fonts.googleapis.com' }],
     ['link', { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossorigin: '' }],
     ['link', { href: 'https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap', rel: 'stylesheet' }],
