@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { type StudioThemeId, useSettingsStore } from '../store/settingsStore';
 import { getThemeVisualAsset, THEME_VISUAL_ASSETS } from '../utils/themeAssets';
+import { resolveBrowserAssetUrl } from '../utils/runtimeEnv';
 
 export const THEME_APP_ICONS: Record<
   StudioThemeId,
@@ -53,8 +54,9 @@ export const StarEditEmblem: React.FC<{
   const activeTheme = useSettingsStore((s) => s.prefs.theme);
   const resolvedTheme = themeOverride ?? activeTheme;
   const spec = THEME_APP_ICONS[resolvedTheme] ?? THEME_APP_ICONS['pitch-black'];
+  const iconSrc = resolveBrowserAssetUrl(spec.src);
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
-  const imgFailed = failedSrc === spec.src;
+  const imgFailed = !iconSrc || failedSrc === iconSrc;
 
   const radius = size >= 64 ? 'rounded-2xl' : size >= 36 ? 'rounded-xl' : 'rounded-lg';
 
@@ -65,10 +67,10 @@ export const StarEditEmblem: React.FC<{
     >
       {!imgFailed ? (
         <img
-          src={spec.src}
+          src={iconSrc}
           alt="StarEdit Studio app icon"
           referrerPolicy="no-referrer"
-          onError={() => setFailedSrc(spec.src)}
+          onError={() => setFailedSrc(iconSrc)}
           className={`w-full h-full object-cover transition-transform duration-300 ${spec.scaleClass}`}
         />
       ) : (
@@ -96,8 +98,9 @@ export const ThemeArtworkBanner: React.FC<{
   showScrim?: boolean;
 }> = ({ themeId, className = 'w-full h-20', alt, showScrim = true }) => {
   const asset = getThemeVisualAsset(themeId);
+  const bannerSrc = resolveBrowserAssetUrl(asset.bannerSrc);
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
-  const isBroken = failedSrc === asset.bannerSrc;
+  const isBroken = !bannerSrc || failedSrc === bannerSrc;
 
   return (
     <div
@@ -106,10 +109,10 @@ export const ThemeArtworkBanner: React.FC<{
     >
       {!isBroken && (
         <img
-          src={asset.bannerSrc}
+          src={bannerSrc}
           alt={alt ?? `${asset.surfaceLabel} theme artwork`}
           referrerPolicy="no-referrer"
-          onError={() => setFailedSrc(asset.bannerSrc)}
+          onError={() => setFailedSrc(bannerSrc)}
           style={{ objectPosition: asset.bannerPosition }}
           className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
         />

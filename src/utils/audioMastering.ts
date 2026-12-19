@@ -17,7 +17,7 @@ export const AUDIO_MASTER_PRESETS: AudioMasterPreset[] = [
   {
     id: 'youtube_stream',
     name: 'YouTube / Web',
-    spec: '-14 LUFS · -8 dB duck',
+    spec: '-14 LUFS · -8 dB',
     patch: {
       targetLufs: -14.0,
       truePeakDb: -1.0,
@@ -32,7 +32,7 @@ export const AUDIO_MASTER_PRESETS: AudioMasterPreset[] = [
   {
     id: 'cinema_broadcast',
     name: 'Cinema EBU',
-    spec: '-23 LUFS · -6 dB duck',
+    spec: '-23 LUFS · -6 dB',
     patch: {
       targetLufs: -23.0,
       truePeakDb: -1.5,
@@ -47,7 +47,7 @@ export const AUDIO_MASTER_PRESETS: AudioMasterPreset[] = [
   {
     id: 'voice_podcast',
     name: 'Voice-First',
-    spec: '-16 LUFS · -13 dB duck',
+    spec: '-16 LUFS · -13 dB',
     patch: {
       targetLufs: -16.0,
       truePeakDb: -1.0,
@@ -62,7 +62,7 @@ export const AUDIO_MASTER_PRESETS: AudioMasterPreset[] = [
   {
     id: 'music_showcase',
     name: 'Music Punch',
-    spec: '-11.5 LUFS · -4 dB duck',
+    spec: '-11.5 LUFS · -4 dB',
     patch: {
       targetLufs: -11.5,
       truePeakDb: -1.0,

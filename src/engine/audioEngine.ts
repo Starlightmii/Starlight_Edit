@@ -1,6 +1,11 @@
 import type { Clip, MasterEq, StarEditProject } from '../schema/projectSchema';
 import type { BeatDetectionResult, SfxPreset } from './EngineAdapter';
 import { EQ_BANDS, normalizeMasterEq } from '../utils/parametricEq';
+import {
+  decodeDataUriToArrayBuffer,
+  getEmbeddedAssetDataUri,
+  resolveBrowserAssetUrl,
+} from '../utils/runtimeEnv';
 
 export interface AudioClipPlaybackParams {
   bufferOffsetSec: number;
@@ -83,6 +88,49 @@ export function computeDialogueDuckIntervals(
   return merged;
 }
 
+/**
+ * Pure check for whether the procedural synth BGM fallback may play for an active BGM clip.
+ * Never emits procedural beat notes while a real MP3/WAV/data audio file is loading, decoding, or failed.
+ */
+export function shouldUseProceduralBgmFallback(
+  hasActiveBufferBgm: boolean,
+  activeBgmAssetPath?: string | null,
+): boolean {
+  if (hasActiveBufferBgm) return false;
+  if (!activeBgmAssetPath) return true;
+  if (activeBgmAssetPath.startsWith('procedural://')) return true;
+  const isFileBacked =
+    activeBgmAssetPath.startsWith('data:audio/') ||
+    activeBgmAssetPath.startsWith('blob:') ||
+    activeBgmAssetPath.startsWith('/api/assets/file/') ||
+    activeBgmAssetPath.startsWith('/assets/') ||
+    activeBgmAssetPath.startsWith('/src/assets/');
+  return !isFileBacked;
+}
+
+const SFX_PRESET_TRIM_DB: Record<SfxPreset, number> = {
+  sub_drop: -2.5,
+  whoosh: -3.5,
+  ui_tick: -7.5,
+  glitch_riser: -4.5,
+};
+
+/**
+ * Computes broadcast-safe linear gain for procedural SFX clips with preset trim
+ * and automatic soft ducking when dialogue is speaking.
+ */
+export function computeSfxSafetyGain(
+  clipGainDb: number,
+  trackGainDb: number,
+  preset: SfxPreset,
+  dialogueActive: boolean,
+): number {
+  const presetTrim = SFX_PRESET_TRIM_DB[preset] ?? -3.5;
+  const duckDb = dialogueActive ? -4.0 : 0.0;
+  const effectiveDb = clipGainDb + trackGainDb + presetTrim + duckDb - 4.0;
+  return Math.max(0.01, Math.min(0.32, Math.pow(10, effectiveDb / 20)));
+}
+
 export type MusicThemePreset =
   | 'optical_synthwave'
   | 'neo_tokyo_cyber'
@@ -130,6 +178,7 @@ export class StudioAudioEngine {
   private fetchingRaw = new Set<string>();
   private bufferCache = new Map<string, AudioBuffer>();
   private loadingBuffers = new Set<string>();
+  private failedAudioUrls = new Set<string>();
   private activeNodes = new Map<string, ActiveAudioNodeEntry>();
   private lastSyncTimeSec = -1;
   private cachedVoices: SpeechSynthesisVoice[] = [];
@@ -138,6 +187,7 @@ export class StudioAudioEngine {
   private speechKeepAliveTimer: number | null = null;
   private masterEqFilters: BiquadFilterNode[] = [];
   private masterEqCtx: AudioContext | null = null;
+  private cachedPinkNoiseByCtx = new WeakMap<AudioContext, AudioBuffer>();
 
   constructor() {
     this.warmUpSpeechVoices();
@@ -229,8 +279,7 @@ export class StudioAudioEngine {
           playDecoded(cached);
           return;
         }
-        fetch(assetUrl)
-          .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('HTTP error'))))
+        this.loadAudioArrayBuffer(assetUrl)
           .then((arr) => ctx.decodeAudioData(arr))
           .then((decoded) => {
             this.bufferCache.set(assetUrl, decoded);
@@ -280,10 +329,51 @@ export class StudioAudioEngine {
     for (let i = 0; i < filters.length - 1; i++) {
       filters[i].connect(filters[i + 1]);
     }
-    filters[filters.length - 1].connect(ctx.destination);
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.setValueAtTime(-3.5, ctx.currentTime);
+    limiter.knee.setValueAtTime(10, ctx.currentTime);
+    limiter.ratio.setValueAtTime(6, ctx.currentTime);
+    limiter.attack.setValueAtTime(0.004, ctx.currentTime);
+    limiter.release.setValueAtTime(0.14, ctx.currentTime);
+    filters[filters.length - 1].connect(limiter);
+    limiter.connect(ctx.destination);
     this.masterEqFilters = filters;
     this.masterEqCtx = ctx;
     return filters[0];
+  }
+
+  private getPinkNoiseBuffer(ctx: AudioContext): AudioBuffer {
+    const cached = this.cachedPinkNoiseByCtx.get(ctx);
+    if (cached) return cached;
+    const len = ctx.sampleRate * 2;
+    const buf = ctx.createBuffer(2, len, ctx.sampleRate);
+    // Paul Kellet pink-noise approximation (decorrelated stereo L/R)
+    for (let ch = 0; ch < 2; ch++) {
+      const data = buf.getChannelData(ch);
+      let b0 = 0;
+      let b1 = 0;
+      let b2 = 0;
+      let b3 = 0;
+      let b4 = 0;
+      let b5 = 0;
+      let b6 = 0;
+      let seed = ch === 0 ? 133791 : 842173;
+      for (let i = 0; i < len; i++) {
+        seed = (Math.imul(seed, 1664525) + 1013904223) | 0;
+        const white = ((seed >>> 0) / 0xffffffff) * 2 - 1;
+        b0 = 0.99886 * b0 + white * 0.0555179;
+        b1 = 0.99332 * b1 + white * 0.0750759;
+        b2 = 0.96900 * b2 + white * 0.1538520;
+        b3 = 0.86650 * b3 + white * 0.3104856;
+        b4 = 0.55000 * b4 + white * 0.5329522;
+        b5 = -0.7616 * b5 - white * 0.0168980;
+        const pink = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.065;
+        b6 = white * 0.115926;
+        data[i] = Math.max(-0.95, Math.min(0.95, pink));
+      }
+    }
+    this.cachedPinkNoiseByCtx.set(ctx, buf);
+    return buf;
   }
 
   syncMasterEq(eq?: Partial<MasterEq> | null): void {
@@ -301,27 +391,33 @@ export class StudioAudioEngine {
   }
 
   /**
-   * Soft studio broadcast mic presence chime played when a vocal dialog line enters.
+   * Subtle velvet room-tone cue used only for browser SpeechSynthesis fallback (never over real MP3 dialogue).
    */
-  private playVocalPresenceCue(gainLinear = 0.06): void {
+  private playVocalPresenceCue(gainLinear = 0.025): void {
     const ctx = this.ensureContext();
-    if (!ctx) return;
+    if (!ctx || gainLinear <= 0.002) return;
     const now = ctx.currentTime;
     const osc = ctx.createOscillator();
+    const lp = ctx.createBiquadFilter();
     const g = ctx.createGain();
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(520, now);
-    osc.frequency.exponentialRampToValueAtTime(780, now + 0.08);
-    g.gain.setValueAtTime(0.0005, now);
-    g.gain.linearRampToValueAtTime(gainLinear, now + 0.018);
-    g.gain.exponentialRampToValueAtTime(0.0005, now + 0.11);
-    osc.connect(g);
-    g.connect(ctx.destination);
+    osc.frequency.setValueAtTime(392, now);
+    osc.frequency.exponentialRampToValueAtTime(523.25, now + 0.09);
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(920, now);
+    const safeGain = Math.min(0.03, gainLinear);
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(safeGain, now + 0.024);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
+    osc.connect(lp);
+    lp.connect(g);
+    g.connect(this.getMasterOutput(ctx));
     osc.start(now);
-    osc.stop(now + 0.12);
+    osc.stop(now + 0.15);
   }
 
   private isPlayableAudioUrl(path: string): boolean {
+    if (!resolveBrowserAssetUrl(path)) return false;
     return (
       path.startsWith('data:audio/') ||
       path.startsWith('blob:') ||
@@ -331,13 +427,35 @@ export class StudioAudioEngine {
     );
   }
 
+  private loadAudioArrayBuffer(url: string): Promise<ArrayBuffer> {
+    const embedded = getEmbeddedAssetDataUri(url) ?? (url.startsWith('data:') ? url : null);
+    if (embedded) {
+      const buf = decodeDataUriToArrayBuffer(embedded);
+      return buf ? Promise.resolve(buf) : Promise.reject(new Error('Invalid embedded audio URI'));
+    }
+    if (
+      typeof window !== 'undefined' &&
+      !window.location.protocol.startsWith('http') &&
+      url.startsWith('/')
+    ) {
+      return Promise.reject(new Error('Relative audio fetch skipped on non-HTTP origin'));
+    }
+    return fetch(url).then((res) =>
+      res.ok ? res.arrayBuffer() : Promise.reject(new Error('HTTP error')),
+    );
+  }
+
   private warmRawAudioFetch(url: string): void {
-    if (this.bufferCache.has(url) || this.rawBytesCache.has(url) || this.fetchingRaw.has(url)) {
+    if (
+      this.bufferCache.has(url) ||
+      this.rawBytesCache.has(url) ||
+      this.fetchingRaw.has(url) ||
+      this.failedAudioUrls.has(url)
+    ) {
       return;
     }
     this.fetchingRaw.add(url);
-    fetch(url)
-      .then((res) => (res.ok ? res.arrayBuffer() : Promise.reject(new Error('HTTP error'))))
+    this.loadAudioArrayBuffer(url)
       .then((arr) => {
         this.rawBytesCache.set(url, arr);
         if (this.ctx) {
@@ -345,7 +463,7 @@ export class StudioAudioEngine {
         }
       })
       .catch(() => {
-        // Non-fatal prefetch error
+        this.failedAudioUrls.add(url);
       })
       .finally(() => {
         this.fetchingRaw.delete(url);
@@ -360,18 +478,16 @@ export class StudioAudioEngine {
       this.warmRawAudioFetch(url);
       return null;
     }
-    if (this.loadingBuffers.has(url)) return null;
+    if (this.loadingBuffers.has(url) || this.failedAudioUrls.has(url)) return null;
 
     this.loadingBuffers.add(url);
     const rawCached = this.rawBytesCache.get(url);
     const bytesPromise = rawCached
       ? Promise.resolve(rawCached.slice(0))
-      : fetch(url)
-          .then((res) => (res.ok ? res.arrayBuffer() : Promise.reject(new Error('HTTP error'))))
-          .then((arr) => {
-            this.rawBytesCache.set(url, arr);
-            return arr.slice(0);
-          });
+      : this.loadAudioArrayBuffer(url).then((arr) => {
+          this.rawBytesCache.set(url, arr);
+          return arr.slice(0);
+        });
 
     bytesPromise
       .then((arr) => ctx.decodeAudioData(arr))
@@ -380,7 +496,7 @@ export class StudioAudioEngine {
         this.rawBytesCache.delete(url);
       })
       .catch(() => {
-        // Non-fatal decode error
+        this.failedAudioUrls.add(url);
       })
       .finally(() => {
         this.loadingBuffers.delete(url);
@@ -388,124 +504,183 @@ export class StudioAudioEngine {
     return null;
   }
 
-  playProceduralSfx(preset: SfxPreset, durationSec = 0.85, gainLinear = 0.28): void {
+  playProceduralSfx(preset: SfxPreset, durationSec = 0.85, gainLinear = 0.22): void {
     const ctx = this.ensureContext();
     if (!ctx) return;
 
     const now = ctx.currentTime;
-    const masterGain = ctx.createGain();
-    masterGain.gain.setValueAtTime(Math.max(0.001, gainLinear), now);
-    masterGain.connect(ctx.destination);
+    const safeDur = Math.max(0.12, Math.min(2.5, durationSec));
+    const safeGain = Math.max(0.005, Math.min(0.38, gainLinear));
+    const masterOut = this.getMasterOutput(ctx);
+    const busGain = ctx.createGain();
+    busGain.gain.setValueAtTime(safeGain, now);
+    busGain.connect(masterOut);
 
     if (preset === 'sub_drop') {
-      // Punchy layered cinema sub-drop + transient click
+      // Cinema trailer boom: warm lowpass sub-sine + gentle transient punch + zero buzz
       const subOsc = ctx.createOscillator();
       subOsc.type = 'sine';
-      subOsc.frequency.setValueAtTime(140, now);
-      subOsc.frequency.exponentialRampToValueAtTime(36, now + durationSec * 0.85);
-      subOsc.frequency.exponentialRampToValueAtTime(28, now + durationSec);
+      subOsc.frequency.setValueAtTime(98, now);
+      subOsc.frequency.exponentialRampToValueAtTime(42, now + safeDur * 0.38);
+      subOsc.frequency.exponentialRampToValueAtTime(30, now + safeDur);
 
-      const harmonicOsc = ctx.createOscillator();
-      harmonicOsc.type = 'triangle';
-      harmonicOsc.frequency.setValueAtTime(210, now);
-      harmonicOsc.frequency.exponentialRampToValueAtTime(55, now + durationSec * 0.5);
-      const harmGain = ctx.createGain();
-      harmGain.gain.setValueAtTime(gainLinear * 0.45, now);
-      harmGain.gain.exponentialRampToValueAtTime(0.001, now + durationSec * 0.48);
+      const subLp = ctx.createBiquadFilter();
+      subLp.type = 'lowpass';
+      subLp.frequency.setValueAtTime(160, now);
+      subLp.frequency.exponentialRampToValueAtTime(72, now + safeDur * 0.75);
 
-      masterGain.gain.setValueAtTime(gainLinear * 1.45, now);
-      masterGain.gain.exponentialRampToValueAtTime(0.0008, now + durationSec);
+      const subEnv = ctx.createGain();
+      subEnv.gain.setValueAtTime(0.0001, now);
+      subEnv.gain.linearRampToValueAtTime(1.15, now + 0.012);
+      subEnv.gain.exponentialRampToValueAtTime(0.0005, now + safeDur);
 
-      subOsc.connect(masterGain);
-      harmonicOsc.connect(harmGain);
-      harmGain.connect(masterGain);
+      // Soft warm body thump (filtered pink noise burst for tactile chest impact)
+      const thumpSrc = ctx.createBufferSource();
+      thumpSrc.buffer = this.getPinkNoiseBuffer(ctx);
+      const thumpLp = ctx.createBiquadFilter();
+      thumpLp.type = 'lowpass';
+      thumpLp.frequency.setValueAtTime(280, now);
+      thumpLp.frequency.exponentialRampToValueAtTime(65, now + 0.14);
+      const thumpEnv = ctx.createGain();
+      thumpEnv.gain.setValueAtTime(0.0001, now);
+      thumpEnv.gain.linearRampToValueAtTime(0.65, now + 0.008);
+      thumpEnv.gain.exponentialRampToValueAtTime(0.0005, now + 0.16);
+
+      subOsc.connect(subLp);
+      subLp.connect(subEnv);
+      subEnv.connect(busGain);
+      thumpSrc.connect(thumpLp);
+      thumpLp.connect(thumpEnv);
+      thumpEnv.connect(busGain);
+
       subOsc.start(now);
-      harmonicOsc.start(now);
-      subOsc.stop(now + durationSec + 0.03);
-      harmonicOsc.stop(now + durationSec * 0.55);
+      thumpSrc.start(now, Math.random() * 0.6, 0.19);
+      subOsc.stop(now + safeDur + 0.04);
     } else if (preset === 'whoosh') {
-      // Filtered stereo air sweep + resonant glass shimmer
-      const bufferSize = Math.max(256, Math.floor(ctx.sampleRate * durationSec));
-      const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
-      const data = buffer.getChannelData(0);
-      for (let i = 0; i < bufferSize; i++) {
-        const env = Math.pow(Math.sin((i / bufferSize) * Math.PI), 1.3);
-        data[i] = (Math.random() * 2 - 1) * env;
+      // Wide silky stereo pink-noise air sweep (no piercing sine whistle)
+      const src = ctx.createBufferSource();
+      src.buffer = this.getPinkNoiseBuffer(ctx);
+
+      const lowFilter = ctx.createBiquadFilter();
+      lowFilter.type = 'bandpass';
+      lowFilter.Q.setValueAtTime(1.25, now);
+      lowFilter.frequency.setValueAtTime(140, now);
+      lowFilter.frequency.exponentialRampToValueAtTime(1650, now + safeDur * 0.46);
+      lowFilter.frequency.exponentialRampToValueAtTime(190, now + safeDur);
+
+      const airFilter = ctx.createBiquadFilter();
+      airFilter.type = 'highpass';
+      airFilter.frequency.setValueAtTime(2600, now);
+      const airEnv = ctx.createGain();
+      airEnv.gain.setValueAtTime(0.0001, now);
+      airEnv.gain.linearRampToValueAtTime(0.32, now + safeDur * 0.44);
+      airEnv.gain.exponentialRampToValueAtTime(0.0005, now + safeDur);
+
+      const env = ctx.createGain();
+      env.gain.setValueAtTime(0.0001, now);
+      env.gain.linearRampToValueAtTime(1.35, now + safeDur * 0.42);
+      env.gain.exponentialRampToValueAtTime(0.0005, now + safeDur);
+
+      const panner = typeof ctx.createStereoPanner === 'function' ? ctx.createStereoPanner() : null;
+      if (panner) {
+        panner.pan.setValueAtTime(-0.5, now);
+        panner.pan.linearRampToValueAtTime(0.5, now + safeDur);
+        env.connect(panner);
+        panner.connect(busGain);
+      } else {
+        env.connect(busGain);
       }
-      const noise = ctx.createBufferSource();
-      noise.buffer = buffer;
 
-      const filter = ctx.createBiquadFilter();
-      filter.type = 'bandpass';
-      filter.Q.value = 2.8;
-      filter.frequency.setValueAtTime(180, now);
-      filter.frequency.exponentialRampToValueAtTime(3200, now + durationSec * 0.48);
-      filter.frequency.exponentialRampToValueAtTime(240, now + durationSec);
+      src.connect(lowFilter);
+      lowFilter.connect(env);
+      src.connect(airFilter);
+      airFilter.connect(airEnv);
+      airEnv.connect(env);
 
-      const shimmer = ctx.createOscillator();
-      shimmer.type = 'sine';
-      shimmer.frequency.setValueAtTime(520, now);
-      shimmer.frequency.exponentialRampToValueAtTime(1380, now + durationSec * 0.55);
-      const shimGain = ctx.createGain();
-      shimGain.gain.setValueAtTime(0.001, now);
-      shimGain.gain.linearRampToValueAtTime(gainLinear * 0.22, now + durationSec * 0.45);
-      shimGain.gain.exponentialRampToValueAtTime(0.0008, now + durationSec);
-
-      noise.connect(filter);
-      filter.connect(masterGain);
-      shimmer.connect(shimGain);
-      shimGain.connect(ctx.destination);
-      noise.start(now);
-      shimmer.start(now);
-      shimmer.stop(now + durationSec + 0.02);
+      src.start(now, Math.random() * 0.5, safeDur + 0.04);
     } else if (preset === 'ui_tick') {
-      // Crisp crystalline optical click
-      const osc = ctx.createOscillator();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(1920, now);
-      osc.frequency.exponentialRampToValueAtTime(640, now + 0.055);
-      const osc2 = ctx.createOscillator();
-      osc2.type = 'sine';
-      osc2.frequency.setValueAtTime(3200, now);
-      osc2.frequency.exponentialRampToValueAtTime(1280, now + 0.04);
+      // Subtle tactile glass/camera-shutter detent (warm impulse, zero harsh digital beep)
+      const clickDur = Math.min(0.075, safeDur);
+      const src = ctx.createBufferSource();
+      src.buffer = this.getPinkNoiseBuffer(ctx);
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.Q.setValueAtTime(2.6, now);
+      bp.frequency.setValueAtTime(1650, now);
+      bp.frequency.exponentialRampToValueAtTime(880, now + clickDur);
 
-      masterGain.gain.setValueAtTime(gainLinear * 0.95, now);
-      masterGain.gain.exponentialRampToValueAtTime(0.0008, now + 0.075);
+      const noiseEnv = ctx.createGain();
+      noiseEnv.gain.setValueAtTime(0.0001, now);
+      noiseEnv.gain.linearRampToValueAtTime(1.25, now + 0.003);
+      noiseEnv.gain.exponentialRampToValueAtTime(0.0005, now + clickDur * 0.72);
 
-      osc.connect(masterGain);
-      osc2.connect(masterGain);
-      osc.start(now);
-      osc2.start(now);
-      osc.stop(now + 0.08);
-      osc2.stop(now + 0.06);
+      const body = ctx.createOscillator();
+      body.type = 'sine';
+      body.frequency.setValueAtTime(760, now);
+      body.frequency.exponentialRampToValueAtTime(420, now + 0.032);
+      const bodyEnv = ctx.createGain();
+      bodyEnv.gain.setValueAtTime(0.0001, now);
+      bodyEnv.gain.linearRampToValueAtTime(0.32, now + 0.003);
+      bodyEnv.gain.exponentialRampToValueAtTime(0.0005, now + 0.042);
+
+      src.connect(bp);
+      bp.connect(noiseEnv);
+      noiseEnv.connect(busGain);
+      body.connect(bodyEnv);
+      bodyEnv.connect(busGain);
+
+      src.start(now, Math.random() * 0.8, clickDur + 0.02);
+      body.start(now);
+      body.stop(now + 0.05);
     } else {
-      // glitch_riser — lush cinematic tension riser with resonant filter sweep
+      // glitch_riser — warm cinematic harmonic fifth swell + filtered rising air bed
       const osc1 = ctx.createOscillator();
       const osc2 = ctx.createOscillator();
-      osc1.type = 'sawtooth';
-      osc2.type = 'triangle';
-      osc1.frequency.setValueAtTime(146.83, now);
-      osc1.frequency.exponentialRampToValueAtTime(1174.66, now + durationSec);
-      osc2.frequency.setValueAtTime(220.0, now);
-      osc2.frequency.exponentialRampToValueAtTime(1760.0, now + durationSec);
+      osc1.type = 'triangle';
+      osc2.type = 'sawtooth';
+      osc1.frequency.setValueAtTime(146.83, now); // D3
+      osc1.frequency.exponentialRampToValueAtTime(293.66, now + safeDur); // D4
+      osc2.frequency.setValueAtTime(220.0, now); // A3
+      osc2.frequency.exponentialRampToValueAtTime(440.0, now + safeDur); // A4
+      osc2.detune.setValueAtTime(5, now);
 
-      const filter = ctx.createBiquadFilter();
-      filter.type = 'lowpass';
-      filter.Q.value = 4.2;
-      filter.frequency.setValueAtTime(360, now);
-      filter.frequency.exponentialRampToValueAtTime(5200, now + durationSec);
+      const toneFilter = ctx.createBiquadFilter();
+      toneFilter.type = 'lowpass';
+      toneFilter.Q.setValueAtTime(2.0, now);
+      toneFilter.frequency.setValueAtTime(280, now);
+      toneFilter.frequency.exponentialRampToValueAtTime(2100, now + safeDur * 0.92);
 
-      masterGain.gain.setValueAtTime(0.005, now);
-      masterGain.gain.linearRampToValueAtTime(gainLinear * 0.72, now + durationSec * 0.88);
-      masterGain.gain.exponentialRampToValueAtTime(0.0008, now + durationSec);
+      const toneEnv = ctx.createGain();
+      toneEnv.gain.setValueAtTime(0.0001, now);
+      toneEnv.gain.exponentialRampToValueAtTime(0.55, now + safeDur * 0.88);
+      toneEnv.gain.linearRampToValueAtTime(0.0001, now + safeDur);
 
-      osc1.connect(filter);
-      osc2.connect(filter);
-      filter.connect(masterGain);
+      // Rising air breath layered smoothly beneath harmonic swell
+      const noise = ctx.createBufferSource();
+      noise.buffer = this.getPinkNoiseBuffer(ctx);
+      const nBp = ctx.createBiquadFilter();
+      nBp.type = 'bandpass';
+      nBp.Q.setValueAtTime(1.6, now);
+      nBp.frequency.setValueAtTime(260, now);
+      nBp.frequency.exponentialRampToValueAtTime(3400, now + safeDur * 0.95);
+      const nEnv = ctx.createGain();
+      nEnv.gain.setValueAtTime(0.0001, now);
+      nEnv.gain.exponentialRampToValueAtTime(1.05, now + safeDur * 0.9);
+      nEnv.gain.linearRampToValueAtTime(0.0001, now + safeDur);
+
+      osc1.connect(toneFilter);
+      osc2.connect(toneFilter);
+      toneFilter.connect(toneEnv);
+      toneEnv.connect(busGain);
+      noise.connect(nBp);
+      nBp.connect(nEnv);
+      nEnv.connect(busGain);
+
       osc1.start(now);
       osc2.start(now);
-      osc1.stop(now + durationSec + 0.02);
-      osc2.stop(now + durationSec + 0.02);
+      noise.start(now, Math.random() * 0.4, safeDur + 0.03);
+      osc1.stop(now + safeDur + 0.03);
+      osc2.stop(now + safeDur + 0.03);
     }
   }
 
@@ -698,7 +873,7 @@ export class StudioAudioEngine {
             0.25,
             Math.min(1.0, Math.pow(10, ((clip.gainDb ?? 0) + track.gainDb) / 20)),
           );
-          this.playVocalPresenceCue(0.045);
+          this.playVocalPresenceCue(0.02);
           this.speakVoiceoverLine(
             clip.voiceoverText,
             clip.voiceSpeaker ?? 'ALEX · HOST',
@@ -712,27 +887,34 @@ export class StudioAudioEngine {
       }
     }
 
-    // 2. Lush Multi-Instrument Procedural BGM Engine (fallback only when no real audio buffer BGM is active)
+    // 2. Lush Procedural Ambient BGM (ONLY when clip is explicitly procedural — never replaces/overlaps real MP3s)
     const bgmTrack = activeTracks.find((t) => t.bus === 'bgm');
     const activeBgmClip = bgmTrack?.clips.find(
       (c) => !c.disabled && timeSec >= c.startSec && timeSec < c.startSec + c.durationSec,
     );
+    const activeBgmAsset = activeBgmClip?.assetId
+      ? project.assets.find((a) => a.id === activeBgmClip.assetId)
+      : undefined;
 
-    if (bgmTrack && activeBgmClip && !hasActiveBufferBgm) {
+    if (
+      bgmTrack &&
+      activeBgmClip &&
+      shouldUseProceduralBgmFallback(hasActiveBufferBgm, activeBgmAsset?.path)
+    ) {
       const bpm = Math.max(60, Math.min(200, project.project.bpm || 120));
-      const stepSec = 60 / bpm / 2; // 8th-note steps (clean musical groove)
+      const stepSec = 60 / bpm / 2; // 8th-note grid
       const stepIdx = Math.floor(timeSec / stepSec);
       if (stepIdx !== this.lastStepIndex) {
         this.lastStepIndex = stepIdx;
         const baseGain = Math.min(
-          0.32,
-          Math.pow(10, ((activeBgmClip.gainDb ?? 0) + bgmTrack.gainDb - 10) / 20) * duckFactor,
+          0.22,
+          Math.pow(10, ((activeBgmClip.gainDb ?? 0) + bgmTrack.gainDb - 14) / 20) * duckFactor,
         );
         this.playCinemaGrooveStep(stepIdx, stepSec, baseGain);
       }
     }
 
-    // 3. Trigger procedural SFX clips when playhead crosses startSec
+    // 3. Trigger studio procedural SFX clips when playhead crosses startSec
     for (const track of activeTracks) {
       if (track.bus !== 'sfx') continue;
       for (const clip of track.clips) {
@@ -740,12 +922,12 @@ export class StudioAudioEngine {
         const asset = clip.assetId ? project.assets.find((a) => a.id === clip.assetId) : undefined;
         if (asset && this.isPlayableAudioUrl(asset.path)) continue; // Already handled by AudioBuffer player
         const delta = timeSec - clip.startSec;
-        if (delta >= 0 && delta < 0.09 && !this.lastTriggeredClips.has(clip.id)) {
+        if (delta >= 0 && delta < 0.08 && !this.lastTriggeredClips.has(clip.id)) {
           this.lastTriggeredClips.add(clip.id);
           const preset: SfxPreset = asset?.sfxPreset ?? 'whoosh';
-          const gain = Math.pow(10, ((clip.gainDb ?? 0) + track.gainDb - 7) / 20);
-          this.playProceduralSfx(preset, Math.min(1.5, clip.durationSec), Math.min(0.35, gain));
-        } else if (delta < 0 || delta > clip.durationSec) {
+          const gain = computeSfxSafetyGain(clip.gainDb ?? 0, track.gainDb, preset, dialogueActive);
+          this.playProceduralSfx(preset, Math.min(1.6, clip.durationSec), gain);
+        } else if (delta < -0.05 || delta > clip.durationSec + 0.1) {
           this.lastTriggeredClips.delete(clip.id);
         }
       }
@@ -880,101 +1062,70 @@ export class StudioAudioEngine {
     const barIdx = Math.floor(stepIdx / 8) % PROGRESSION_CHORDS.length;
     const chord = PROGRESSION_CHORDS[barIdx];
     const bassFreq = PROGRESSION_BASS[barIdx];
+    const out = this.getMasterOutput(ctx);
 
-    // 1. Kick drum on beats 1 and 3 (steps 0, 4) + subtle syncopation on step 6
-    if (stepInBar === 0 || stepInBar === 4) {
-      const kick = ctx.createOscillator();
-      const kGain = ctx.createGain();
-      kick.type = 'sine';
-      kick.frequency.setValueAtTime(124, now);
-      kick.frequency.exponentialRampToValueAtTime(42, now + 0.14);
-      kGain.gain.setValueAtTime(masterGain * 1.15, now);
-      kGain.gain.exponentialRampToValueAtTime(0.0008, now + 0.18);
-      kick.connect(kGain);
-      kGain.connect(this.getMasterOutput(ctx));
-      kick.start(now);
-      kick.stop(now + 0.19);
-    }
-
-    // 2. Warm analog sub-bass pulse on steps 0, 3, 4, 6
-    if (stepInBar === 0 || stepInBar === 3 || stepInBar === 4 || stepInBar === 6) {
-      const bass = ctx.createOscillator();
-      const filter = ctx.createBiquadFilter();
-      const bGain = ctx.createGain();
-      bass.type = 'sawtooth';
-      bass.frequency.setValueAtTime(stepInBar === 6 ? bassFreq * 1.5 : bassFreq, now);
-      filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(340, now);
-      filter.frequency.exponentialRampToValueAtTime(135, now + stepSec * 1.1);
-      bGain.gain.setValueAtTime(masterGain * 0.42, now);
-      bGain.gain.exponentialRampToValueAtTime(0.0008, now + stepSec * 1.15);
-      bass.connect(filter);
-      filter.connect(bGain);
-      bGain.connect(this.getMasterOutput(ctx));
-      bass.start(now);
-      bass.stop(now + stepSec * 1.2);
-    }
-
-    // 3. Evolving Lush Stereo Cinema Synth Pad Chord at start of each bar
+    // 1. Warm evolving ambient cinema pad chord at bar start (no harsh metronome beat)
     if (stepInBar === 0) {
-      const padDuration = stepSec * 7.8;
+      const padDuration = stepSec * 8.1;
       const padFilter = ctx.createBiquadFilter();
       padFilter.type = 'lowpass';
-      padFilter.frequency.setValueAtTime(620, now);
-      padFilter.frequency.linearRampToValueAtTime(1550, now + padDuration * 0.55);
-      padFilter.frequency.exponentialRampToValueAtTime(520, now + padDuration);
+      padFilter.frequency.setValueAtTime(420, now);
+      padFilter.frequency.linearRampToValueAtTime(980, now + padDuration * 0.55);
+      padFilter.frequency.exponentialRampToValueAtTime(380, now + padDuration);
 
       const padGain = ctx.createGain();
-      padGain.gain.setValueAtTime(0.001, now);
-      padGain.gain.linearRampToValueAtTime(masterGain * 0.24, now + padDuration * 0.28);
-      padGain.gain.exponentialRampToValueAtTime(0.001, now + padDuration);
+      padGain.gain.setValueAtTime(0.0001, now);
+      padGain.gain.linearRampToValueAtTime(masterGain * 0.28, now + padDuration * 0.3);
+      padGain.gain.exponentialRampToValueAtTime(0.0005, now + padDuration);
       padFilter.connect(padGain);
-      padGain.connect(this.getMasterOutput(ctx));
+      padGain.connect(out);
 
       for (let i = 0; i < 4; i++) {
         const osc = ctx.createOscillator();
-        osc.type = i % 2 === 0 ? 'triangle' : 'sawtooth';
+        osc.type = 'triangle';
         osc.frequency.setValueAtTime(chord[i], now);
-        osc.detune.setValueAtTime((i - 1.5) * 6, now);
+        osc.detune.setValueAtTime((i - 1.5) * 7, now);
         osc.connect(padFilter);
         osc.start(now);
-        osc.stop(now + padDuration + 0.04);
+        osc.stop(now + padDuration + 0.05);
       }
+
+      // 2. Gentle warm sub-bass swell anchored to the bar root
+      const bass = ctx.createOscillator();
+      const bLp = ctx.createBiquadFilter();
+      const bGain = ctx.createGain();
+      bass.type = 'sine';
+      bass.frequency.setValueAtTime(bassFreq, now);
+      bLp.type = 'lowpass';
+      bLp.frequency.setValueAtTime(140, now);
+      bGain.gain.setValueAtTime(0.0001, now);
+      bGain.gain.linearRampToValueAtTime(masterGain * 0.38, now + stepSec * 0.45);
+      bGain.gain.exponentialRampToValueAtTime(0.0005, now + padDuration);
+      bass.connect(bLp);
+      bLp.connect(bGain);
+      bGain.connect(out);
+      bass.start(now);
+      bass.stop(now + padDuration + 0.05);
     }
 
-    // 4. Shimmering Crystalline Arpeggio Pluck
-    const arpPattern = [0, 2, 4, 3, 5, 4, 2, 6];
-    const arpFreq = ARP_SCALE[(arpPattern[stepInBar] + barIdx) % ARP_SCALE.length];
-    const pluck = ctx.createOscillator();
-    const pGain = ctx.createGain();
-    pluck.type = 'triangle';
-    pluck.frequency.setValueAtTime(arpFreq, now);
-    pGain.gain.setValueAtTime(masterGain * (stepInBar % 2 === 0 ? 0.26 : 0.16), now);
-    pGain.gain.exponentialRampToValueAtTime(0.0008, now + stepSec * 0.85);
-    pluck.connect(pGain);
-    pGain.connect(this.getMasterOutput(ctx));
-    pluck.start(now);
-    pluck.stop(now + stepSec * 0.9);
-
-    // 5. Crisp studio hi-hat on odd 8th notes & soft snare brush on step 4
-    if (stepInBar % 2 === 1 || stepInBar === 4) {
-      const len = Math.floor(ctx.sampleRate * (stepInBar === 4 ? 0.09 : 0.038));
-      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-      const data = buf.getChannelData(0);
-      for (let i = 0; i < len; i++) {
-        data[i] = (Math.random() * 2 - 1) * Math.exp((-i / len) * 5.2);
-      }
-      const noise = ctx.createBufferSource();
-      noise.buffer = buf;
-      const hp = ctx.createBiquadFilter();
-      hp.type = stepInBar === 4 ? 'bandpass' : 'highpass';
-      hp.frequency.setValueAtTime(stepInBar === 4 ? 1950 : 6800, now);
-      const hGain = ctx.createGain();
-      hGain.gain.setValueAtTime(masterGain * (stepInBar === 4 ? 0.34 : 0.14), now);
-      noise.connect(hp);
-      hp.connect(hGain);
-      hGain.connect(this.getMasterOutput(ctx));
-      noise.start(now);
+    // 3. Soft felt harmonic texture note on beat 1 & 5 only (avoids repetitive "tu tu" pulsing)
+    if (stepInBar === 0 || stepInBar === 4) {
+      const arpFreq = ARP_SCALE[(stepInBar === 0 ? barIdx : barIdx + 2) % ARP_SCALE.length];
+      const bell = ctx.createOscillator();
+      const bFilter = ctx.createBiquadFilter();
+      const bellGain = ctx.createGain();
+      bell.type = 'sine';
+      bell.frequency.setValueAtTime(arpFreq, now);
+      bFilter.type = 'lowpass';
+      bFilter.frequency.setValueAtTime(1400, now);
+      bellGain.gain.setValueAtTime(0.0001, now);
+      bellGain.gain.linearRampToValueAtTime(masterGain * 0.14, now + 0.04);
+      bellGain.gain.exponentialRampToValueAtTime(0.0004, now + stepSec * 3.4);
+      bell.connect(bFilter);
+      bFilter.connect(bellGain);
+      bellGain.connect(out);
+      bell.start(now);
+      bell.stop(now + stepSec * 3.5);
     }
   }
 
@@ -1068,9 +1219,7 @@ export class StudioAudioEngine {
           return;
         }
         try {
-          const resp = await fetch(url);
-          if (!resp.ok) return;
-          const arr = await resp.arrayBuffer();
+          const arr = await this.loadAudioArrayBuffer(url);
           const buf = await offline.decodeAudioData(arr);
           decodedMap.set(url, buf);
         } catch {
@@ -1168,8 +1317,14 @@ export class StudioAudioEngine {
           const sfxBuf = await offline.decodeAudioData(sfxWav.bytes.buffer.slice(0) as ArrayBuffer);
           const src = offline.createBufferSource();
           src.buffer = sfxBuf;
+          const dialogueDuringClip = duckIntervals.some(
+            (iv) => iv.endSec >= clipStart && iv.startSec <= clipEnd,
+          );
           const gainNode = offline.createGain();
-          gainNode.gain.setValueAtTime(Math.min(0.6, baseGain * 0.5), clipStart);
+          gainNode.gain.setValueAtTime(
+            computeSfxSafetyGain(clip.gainDb ?? 0, track.gainDb, preset, dialogueDuringClip),
+            clipStart,
+          );
           src.connect(gainNode);
           gainNode.connect(masterComp);
           src.start(clipStart, 0, Math.min(playDur, sfxBuf.duration));
@@ -1375,7 +1530,7 @@ export function synthesizeSfxWav(
   durationSec = 1.0,
   sampleRate = 22050,
 ): { bytes: Uint8Array; dataUrl: string; durationSec: number } {
-  const safeDur = Math.max(0.2, Math.min(4.0, durationSec));
+  const safeDur = Math.max(0.12, Math.min(4.0, durationSec));
   const totalSamples = Math.floor(safeDur * sampleRate);
   const out = new Float32Array(totalSamples);
   let seed = 4242;
@@ -1384,35 +1539,61 @@ export function synthesizeSfxWav(
     return ((seed >>> 0) / 0xffffffff) * 2 - 1;
   };
 
+  // Paul Kellet pink-noise state + one-pole lowpass state for silky studio textures
+  let b0 = 0;
+  let b1 = 0;
+  let b2 = 0;
+  let lp = 0;
+  let lp2 = 0;
   let phase = 0;
+  let phase2 = 0;
+
   for (let i = 0; i < totalSamples; i++) {
     const t = i / sampleRate;
     const u = i / Math.max(1, totalSamples - 1);
+    const white = rand();
+    b0 = 0.99765 * b0 + white * 0.099046;
+    b1 = 0.96300 * b1 + white * 0.2965164;
+    b2 = 0.57000 * b2 + white * 1.0526913;
+    const pink = (b0 + b1 + b2 + white * 0.1848) * 0.22;
     let s = 0;
 
     if (preset === 'sub_drop') {
-      const freq = 135 * Math.pow(0.24, u);
+      const freq = 30 + 68 * Math.pow(0.06, u);
       phase += (2 * Math.PI * freq) / sampleRate;
-      s = Math.sin(phase) * Math.pow(1 - u, 1.4) * 0.92;
+      const attack = Math.min(1, t / 0.012);
+      const decay = Math.pow(1 - u, 1.85);
+      const thumpEnv = Math.exp(-t * 22);
+      lp = lp * 0.93 + pink * 0.07;
+      s = (Math.sin(phase) * 0.88 + lp * 0.55 * thumpEnv) * attack * decay;
     } else if (preset === 'whoosh') {
-      const env = Math.pow(Math.sin(u * Math.PI), 1.4);
-      const toneFreq = 260 + 1100 * Math.sin(u * Math.PI);
-      phase += (2 * Math.PI * toneFreq) / sampleRate;
-      s = (rand() * 0.55 + Math.sin(phase) * 0.35) * env * 0.85;
+      const env = Math.pow(Math.sin(u * Math.PI), 1.65);
+      const cutoff = 0.05 + 0.48 * Math.sin(u * Math.PI);
+      lp += (pink - lp) * cutoff;
+      lp2 += (lp - lp2) * (cutoff * 0.85);
+      s = lp2 * env * 1.85;
     } else if (preset === 'ui_tick') {
-      const env = Math.exp(-t * 36);
-      const freq = 1900 * Math.exp(-t * 18) + 420;
-      phase += (2 * Math.PI * freq) / sampleRate;
-      s = Math.sin(phase) * env * 0.85;
+      const attack = Math.min(1, t / 0.0025);
+      const env = Math.exp(-t * 62);
+      const bodyFreq = 760 * Math.exp(-t * 28) + 380;
+      phase += (2 * Math.PI * bodyFreq) / sampleRate;
+      lp = lp * 0.72 + (pink - lp2) * 0.28;
+      lp2 = lp2 * 0.88 + lp * 0.12;
+      s = ((lp - lp2) * 1.4 + Math.sin(phase) * 0.22) * attack * env;
     } else {
-      // glitch_riser
-      const freq = 150 * Math.pow(8.5, u);
-      phase += (2 * Math.PI * freq) / sampleRate;
-      const env = Math.min(1, u * 1.4) * Math.min(1, (1 - u) * 14);
-      const saw = ((phase / Math.PI) % 2) - 1;
-      s = (saw * 0.5 + Math.sin(phase * 1.5) * 0.4) * env * 0.78;
+      // glitch_riser: warm harmonic fifth swell + rising filtered air bed
+      const f1 = 146.83 * Math.pow(2.0, u);
+      const f2 = 220.0 * Math.pow(2.0, u);
+      phase += (2 * Math.PI * f1) / sampleRate;
+      phase2 += (2 * Math.PI * f2) / sampleRate;
+      const swell = Math.pow(u, 1.75) * Math.min(1, (1 - u) * 18);
+      const airCutoff = 0.08 + 0.55 * u;
+      lp += (pink - lp) * airCutoff;
+      const harm = Math.sin(phase) * 0.34 + Math.sin(phase2) * 0.26;
+      s = (harm + lp * 0.85) * swell;
     }
-    out[i] = Math.max(-1, Math.min(1, s));
+    const fadeEdge = Math.min(1, t / 0.004) * Math.min(1, (safeDur - t) / 0.012);
+    out[i] = Math.max(-0.98, Math.min(0.98, Math.tanh(s * 1.1) * 0.88 * fadeEdge));
   }
 
   const bytes = encodePcmToWavBytes(out, sampleRate);

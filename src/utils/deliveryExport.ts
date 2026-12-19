@@ -335,6 +335,22 @@ export function encodeChannelsToWavBytes(
 }
 
 /**
+ * Resolves the effective hardware or software encoder when "auto" is chosen,
+ * falling back safely to ubiquitous CPU libx264 when host GPU detection is unavailable.
+ */
+export function resolveEncoderSelection(
+  selectedEncoder: string,
+  recommendedEncoder?: string | null,
+): string {
+  const cleanSelected = (selectedEncoder || '').trim();
+  if (cleanSelected && cleanSelected !== 'auto') {
+    return cleanSelected;
+  }
+  const cleanRec = (recommendedEncoder || '').trim();
+  return cleanRec || 'libx264';
+}
+
+/**
  * Builds the FFmpeg CLI command honoring optional Work Area trim bounds (-ss / -t)
  * alongside EBU R128 loudness normalization and hardware encoder selection.
  */
@@ -354,5 +370,11 @@ export function buildRangeAwareFfmpegCommand(opts: {
     opts.range && opts.range.outSec > opts.range.inSec
       ? `-ss ${opts.range.inSec.toFixed(2)} -t ${(opts.range.outSec - opts.range.inSec).toFixed(2)} `
       : '';
-  return `ffmpeg -y ${rangeArgs}-f rawvideo -pix_fmt rgba -s ${opts.width}x${opts.height} -r ${opts.fps} -i pipe:0 -af "loudnorm=I=${opts.targetLufs}:TP=${opts.truePeakDb}:LRA=11" -c:v ${opts.encoder} -b:v ${opts.videoBitrateMbps}M -preset p5 -pix_fmt yuv420p -movflags +faststart "${outFile}"`;
+  const presetFlag =
+    opts.encoder === 'h264_nvenc'
+      ? ' -preset p5'
+      : opts.encoder === 'libx264'
+        ? ' -preset medium'
+        : '';
+  return `ffmpeg -y ${rangeArgs}-f rawvideo -pix_fmt rgba -s ${opts.width}x${opts.height} -r ${opts.fps} -i pipe:0 -af "loudnorm=I=${opts.targetLufs}:TP=${opts.truePeakDb}:LRA=11" -c:v ${opts.encoder} -b:v ${opts.videoBitrateMbps}M${presetFlag} -pix_fmt yuv420p -movflags +faststart "${outFile}"`;
 }

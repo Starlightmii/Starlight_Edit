@@ -66,6 +66,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   const undo = useEditorStore((s) => s.undo);
   const redo = useEditorStore((s) => s.redo);
   const fixTimelineGaps = useEditorStore((s) => s.fixTimelineGaps);
+  const exportModalOpen = useEditorStore((s) => s.exportModalOpen);
   const setExportModalOpen = useEditorStore((s) => s.setExportModalOpen);
 
   const prefs = useSettingsStore((s) => s.prefs);
@@ -95,6 +96,13 @@ export const TopBar: React.FC<TopBarProps> = ({
   const mobileMenuPopoverRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
+    if (exportModalOpen) {
+      setThemeGalleryOpen(false);
+      setMobileMenuOpen(false);
+    }
+  }, [exportModalOpen]);
+
+  useEffect(() => {
     if (!themeGalleryOpen) return;
     const syncPosition = () => {
       const rect = themeMenuRef.current?.getBoundingClientRect();
@@ -122,12 +130,18 @@ export const TopBar: React.FC<TopBarProps> = ({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setThemeGalleryOpen(false);
     };
+    let disposed = false;
+    let rafId: number | null = null;
     window.addEventListener('resize', syncPosition);
-    window.addEventListener('mousedown', onPointerDown);
     window.addEventListener('keydown', onKeyDown);
+    rafId = window.requestAnimationFrame(() => {
+      if (!disposed) window.addEventListener('pointerdown', onPointerDown, true);
+    });
     return () => {
+      disposed = true;
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
       window.removeEventListener('resize', syncPosition);
-      window.removeEventListener('mousedown', onPointerDown);
+      window.removeEventListener('pointerdown', onPointerDown, true);
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [themeGalleryOpen]);
@@ -160,12 +174,18 @@ export const TopBar: React.FC<TopBarProps> = ({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setMobileMenuOpen(false);
     };
+    let disposed = false;
+    let rafId: number | null = null;
     window.addEventListener('resize', syncPosition);
-    window.addEventListener('mousedown', onPointerDown);
     window.addEventListener('keydown', onKeyDown);
+    rafId = window.requestAnimationFrame(() => {
+      if (!disposed) window.addEventListener('pointerdown', onPointerDown, true);
+    });
     return () => {
+      disposed = true;
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
       window.removeEventListener('resize', syncPosition);
-      window.removeEventListener('mousedown', onPointerDown);
+      window.removeEventListener('pointerdown', onPointerDown, true);
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [mobileMenuOpen]);
@@ -218,7 +238,7 @@ export const TopBar: React.FC<TopBarProps> = ({
               setEditingTitle(true);
             }}
             data-testid="project-title-button"
-            className="hidden sm:inline-block text-[12.5px] font-medium studio-text-secondary hover:studio-text truncate max-w-[175px] text-left transition-colors"
+            className="hidden sm:inline-block text-[12.5px] font-medium studio-text-secondary hover:studio-text truncate max-w-[175px] xl:max-w-[235px] text-left transition-colors"
             title="Click to rename project"
           >
             {project.project.title}
@@ -345,7 +365,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                 aria-label="Studio Visual Theme Gallery"
                 data-testid="theme-gallery-popover"
                 style={{ top: `${popoverCoords.top}px`, left: `${popoverCoords.left}px` }}
-                className="fixed z-[120] w-[356px] max-w-[calc(100vw-24px)] max-h-[calc(100vh-70px)] overflow-y-auto glass-capsule studio-modal-enter rounded-xl p-2.5 shadow-2xl space-y-2 border studio-border"
+                className="fixed z-40 w-[356px] max-w-[calc(100vw-24px)] max-h-[calc(100vh-70px)] overflow-y-auto glass-capsule studio-modal-enter rounded-xl p-2.5 shadow-2xl space-y-2 border studio-border"
               >
                 <div className="flex items-center justify-between px-1">
                   <span className="font-display text-xs font-semibold studio-text">
@@ -410,7 +430,11 @@ export const TopBar: React.FC<TopBarProps> = ({
 
         <button
           type="button"
-          onClick={onOpenCommandPalette}
+          onClick={() => {
+            setThemeGalleryOpen(false);
+            setMobileMenuOpen(false);
+            onOpenCommandPalette();
+          }}
           aria-label="Command Palette (⌘K)"
           className="hidden sm:flex h-7 px-2 sm:px-2.5 rounded-md studio-btn text-[11.5px] font-medium items-center gap-1.5 whitespace-nowrap"
         >
@@ -460,7 +484,11 @@ export const TopBar: React.FC<TopBarProps> = ({
       <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
         <button
           type="button"
-          onClick={onOpenWindows}
+          onClick={() => {
+            setThemeGalleryOpen(false);
+            setMobileMenuOpen(false);
+            onOpenWindows();
+          }}
           aria-label="Windows and Multi-Project Manager"
           title="Eject floating panels or open multiple browser windows & projects"
           className={`hidden sm:flex h-7 px-2 xl:px-2.5 rounded-md border text-[11.5px] font-medium items-center gap-1.5 whitespace-nowrap transition-all ${
@@ -495,7 +523,11 @@ export const TopBar: React.FC<TopBarProps> = ({
         {onOpenSnapshots && (
           <button
             type="button"
-            onClick={onOpenSnapshots}
+            onClick={() => {
+              setThemeGalleryOpen(false);
+              setMobileMenuOpen(false);
+              onOpenSnapshots();
+            }}
             data-testid="open-snapshots-btn"
             aria-label="Project Version Snapshots"
             title="Save & Restore Timeline Checkpoints"
@@ -508,7 +540,11 @@ export const TopBar: React.FC<TopBarProps> = ({
         {onLoadIntroDemo && (
           <button
             type="button"
-            onClick={onLoadIntroDemo}
+            onClick={() => {
+              setThemeGalleryOpen(false);
+              setMobileMenuOpen(false);
+              onLoadIntroDemo();
+            }}
             data-testid="load-intro-demo-btn"
             aria-label="Load and Play StarEdit Intro Demo"
             title="Reset & Play StarEdit Intro Demo Project"
@@ -542,7 +578,11 @@ export const TopBar: React.FC<TopBarProps> = ({
 
         <button
           type="button"
-          onClick={onOpenSettings}
+          onClick={() => {
+            setThemeGalleryOpen(false);
+            setMobileMenuOpen(false);
+            onOpenSettings();
+          }}
           aria-label="Studio Settings"
           title="Studio Settings & Styles (⌘,)"
           className="h-7 w-7 rounded-md studio-btn flex items-center justify-center"
@@ -581,7 +621,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                 left: `${mobileMenuCoords.left}px`,
                 backgroundColor: 'var(--studio-panel-elevated)',
               }}
-              className="fixed z-[120] w-[310px] max-w-[calc(100vw-24px)] max-h-[calc(100vh-70px)] overflow-y-auto glass-capsule backdrop-blur-2xl studio-modal-enter rounded-xl p-2.5 shadow-2xl space-y-2.5 border studio-border"
+              className="fixed z-40 w-[310px] max-w-[calc(100vw-24px)] max-h-[calc(100vh-70px)] overflow-y-auto glass-capsule backdrop-blur-2xl studio-modal-enter rounded-xl p-2.5 shadow-2xl space-y-2.5 border studio-border"
             >
               <div className="space-y-1.5 pb-2 border-b studio-border">
                 <div className="text-[10px] font-mono uppercase tracking-wider studio-text-muted px-0.5">
@@ -751,7 +791,11 @@ export const TopBar: React.FC<TopBarProps> = ({
 
         <button
           type="button"
-          onClick={() => setExportModalOpen(true)}
+          onClick={() => {
+            setThemeGalleryOpen(false);
+            setMobileMenuOpen(false);
+            setExportModalOpen(true);
+          }}
           className="h-7 px-2 sm:px-3.5 rounded-md btn-luminous text-[11.5px] font-semibold flex items-center gap-1 sm:gap-1.5 whitespace-nowrap ml-0.5"
         >
           <Download className="w-3.5 h-3.5" />

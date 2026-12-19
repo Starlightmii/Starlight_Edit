@@ -15,6 +15,7 @@ import {
   Volume2,
   X,
 } from 'lucide-react';
+import { isLocalServerOrigin } from '../utils/runtimeEnv';
 import {
   ACCENT_PRESETS,
   type AccentPresetId,
@@ -163,7 +164,7 @@ export const SettingsModal: React.FC = () => {
   }, [settingsOpen, setSettingsOpen]);
 
   useEffect(() => {
-    if (!settingsOpen || section !== 'gpu') return;
+    if (!settingsOpen || section !== 'gpu' || !isLocalServerOrigin()) return;
     let active = true;
     fetch('/api/native/capabilities')
       .then((r) => r.json())

@@ -1,9 +1,9 @@
 use axum::{
-    extract::{Query, State},
-    http::{header, HeaderValue, Method, StatusCode},
+    extract::{Path as AxumPath, Query, State},
+    http::{header, HeaderMap, HeaderValue, Method, StatusCode},
     response::{
         sse::{Event, KeepAlive, Sse},
-        Html, IntoResponse, Json,
+        Html, IntoResponse, Json, Response,
     },
     routing::{get, post},
     Router,
@@ -28,7 +28,11 @@ use tokio_stream::{wrappers::BroadcastStream, StreamExt};
 /// Entire React + TypeScript + WebGL2/WebGPU Video Editor compiled into ONE HTML file
 /// and embedded right inside this single portable Rust binary at compile time.
 const EMBEDDED_EDITOR_HTML: &str = include_str!(concat!(env!("OUT_DIR"), "/embedded_editor.html"));
+const EMBEDDED_DEMO_PROJECT_JSON: &str =
+    include_str!(concat!(env!("OUT_DIR"), "/embedded_demo_project.json"));
 const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
+
+include!(concat!(env!("OUT_DIR"), "/embedded_media.rs"));
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum StartMode {
@@ -300,6 +304,7 @@ struct SsePayload {
 struct ProjectQuery {
     project: Option<String>,
     path: Option<String>,
+    cwd: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -442,6 +447,72 @@ fn default_project_doc(id: &str, title: &str, width: u32, height: u32) -> Value 
     })
 }
 
+fn is_windows_reserved_name(name: &str) -> bool {
+    let upper = name.to_ascii_uppercase();
+    matches!(
+        upper.as_str(),
+        "CON"
+            | "PRN"
+            | "AUX"
+            | "NUL"
+            | "COM1"
+            | "COM2"
+            | "COM3"
+            | "COM4"
+            | "COM5"
+            | "COM6"
+            | "COM7"
+            | "COM8"
+            | "COM9"
+            | "LPT1"
+            | "LPT2"
+            | "LPT3"
+            | "LPT4"
+            | "LPT5"
+            | "LPT6"
+            | "LPT7"
+            | "LPT8"
+            | "LPT9"
+    )
+}
+
+fn configure_hidden_window(cmd: &mut Command) {
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x08000000); // CREATE_NO_WINDOW
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = cmd;
+    }
+}
+
+fn percent_encode_query_value(input: &str) -> String {
+    let mut out = String::with_capacity(input.len());
+    for b in input.bytes() {
+        if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~') {
+            out.push(b as char);
+        } else {
+            out.push_str(&format!("%{:02X}", b));
+        }
+    }
+    out
+}
+
+fn can_open_gui_browser() -> bool {
+    #[cfg(target_os = "linux")]
+    {
+        env::var_os("DISPLAY").is_some()
+            || env::var_os("WAYLAND_DISPLAY").is_some()
+            || env::var_os("WSL_DISTRO_NAME").is_some()
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        true
+    }
+}
+
 fn slugify(input: &str) -> String {
     let mut out = String::new();
     for ch in input.chars() {
@@ -451,9 +522,11 @@ fn slugify(input: &str) -> String {
             out.push('-');
         }
     }
-    let trimmed = out.trim_matches('-').to_string();
+    let trimmed = out.trim_matches(&['-', '_', '.'][..]).to_string();
     if trimmed.is_empty() {
         "staredit-project".to_string()
+    } else if is_windows_reserved_name(&trimmed) {
+        format!("proj-{}", trimmed)
     } else {
         trimmed
     }
@@ -475,6 +548,13 @@ fn safe_join_confined(root: &Path, rel: &str) -> Result<PathBuf, String> {
     Ok(root.join(clean))
 }
 
+fn embedded_demo_project_doc() -> Option<Value> {
+    if EMBEDDED_DEMO_PROJECT_JSON.trim().is_empty() {
+        return None;
+    }
+    serde_json::from_str::<Value>(EMBEDDED_DEMO_PROJECT_JSON).ok()
+}
+
 fn bootstrap_workspace(workspace_root: &Path) -> HashMap<String, ProjectRecord> {
     let _ = fs::create_dir_all(workspace_root);
     let mut map = HashMap::new();
@@ -487,7 +567,7 @@ fn bootstrap_workspace(workspace_root: &Path) -> HashMap<String, ProjectRecord> 
                 if json_file.exists() {
                     let mtime = fs::metadata(&json_file).and_then(|m| m.modified()).ok();
                     if let Ok(text) = fs::read_to_string(&json_file) {
-                        if let Ok(doc) = serde_json::from_str::<Value>(&text) {
+                        if let Ok(doc) = serde_json::from_str::<Value>(text.trim_start_matches('\u{feff}')) {
                             let id = entry.file_name().to_string_lossy().to_string();
                             map.insert(
                                 id.clone(),
@@ -507,11 +587,14 @@ fn bootstrap_workspace(workspace_root: &Path) -> HashMap<String, ProjectRecord> 
         }
     }
 
-    if map.is_empty() {
-        let default_id = "portable-showcase".to_string();
+    // Always ensure the full 7-scene StarEdit Showcase demo project (`staredit-intro`) exists
+    if !map.contains_key("staredit-intro") {
+        let default_id = "staredit-intro".to_string();
         let dir = workspace_root.join(&default_id);
         let _ = fs::create_dir_all(&dir);
-        let doc = default_project_doc(&default_id, "StarEdit Portable Showcase", 1920, 1080);
+        let doc = embedded_demo_project_doc().unwrap_or_else(|| {
+            default_project_doc(&default_id, "StarEdit Studio — App Showcase", 1920, 1080)
+        });
         let json_path = dir.join("project.staredit.json");
         let _ = fs::write(
             &json_path,
@@ -538,15 +621,24 @@ fn save_project_to_disk(rec: &mut ProjectRecord) {
     let _ = fs::create_dir_all(&rec.dir);
     let path = rec.dir.join("project.staredit.json");
     if let Ok(pretty) = serde_json::to_string_pretty(&rec.document) {
-        let _ = fs::write(&path, pretty);
+        let tmp_path = rec.dir.join(format!(".project.staredit.{}.tmp", process::id()));
+        if fs::write(&tmp_path, &pretty).is_ok() {
+            if fs::rename(&tmp_path, &path).is_err() {
+                let _ = fs::write(&path, &pretty);
+                let _ = fs::remove_file(&tmp_path);
+            }
+        } else {
+            let _ = fs::write(&path, &pretty);
+        }
         rec.last_mtime = fs::metadata(&path).and_then(|m| m.modified()).ok();
     }
 }
 
 fn probe_ffmpeg_encoders() -> (bool, Vec<String>, String) {
-    let output = Command::new("ffmpeg")
-        .args(["-hide_banner", "-encoders"])
-        .output();
+    let mut cmd = Command::new("ffmpeg");
+    cmd.args(["-hide_banner", "-encoders"]);
+    configure_hidden_window(&mut cmd);
+    let output = cmd.output();
     let Ok(out) = output else {
         return (false, vec![], "libx264".into());
     };
@@ -590,11 +682,14 @@ fn resolve_project_id(
             return id.to_string();
         }
     }
+    if projects.contains_key("staredit-intro") {
+        return "staredit-intro".to_string();
+    }
     projects
         .keys()
         .next()
         .cloned()
-        .unwrap_or_else(|| "portable-showcase".to_string())
+        .unwrap_or_else(|| "staredit-intro".to_string())
 }
 
 // ---------------------------------------------------------------------------
@@ -606,7 +701,7 @@ fn spawn_workspace_watcher(state: AppState) {
         let mut interval = tokio::time::interval(Duration::from_millis(850));
         loop {
             interval.tick().await;
-            let mut guard = state.projects.lock().unwrap();
+            let mut guard = state.projects.lock().unwrap_or_else(|e| e.into_inner());
             for rec in guard.values_mut() {
                 let file = rec.dir.join("project.staredit.json");
                 let Ok(meta) = fs::metadata(&file) else {
@@ -617,7 +712,7 @@ fn spawn_workspace_watcher(state: AppState) {
                 };
                 if rec.last_mtime.map(|prev| mtime > prev).unwrap_or(true) {
                     if let Ok(text) = fs::read_to_string(&file) {
-                        if let Ok(doc) = serde_json::from_str::<Value>(&text) {
+                        if let Ok(doc) = serde_json::from_str::<Value>(text.trim_start_matches('\u{feff}')) {
                             rec.document = doc.clone();
                             rec.last_mtime = Some(mtime);
                             let _ = state.sse_tx.send(SsePayload {
@@ -661,6 +756,19 @@ async fn serve_embedded_editor(State(state): State<AppState>) -> impl IntoRespon
     Html(EMBEDDED_EDITOR_HTML).into_response()
 }
 
+async fn get_health(State(state): State<AppState>) -> Json<Value> {
+    let project_count = state.projects.lock().unwrap_or_else(|e| e.into_inner()).len();
+    Json(json!({
+        "ok": true,
+        "service": "StarEdit Studio v2.0",
+        "runtime": "rust-portable-singlebin",
+        "version": APP_VERSION,
+        "mcpEndpoint": "/mcp",
+        "projectCount": project_count,
+        "demoProjectReady": embedded_demo_project_doc().is_some()
+    }))
+}
+
 async fn get_portable_status(State(state): State<AppState>) -> Json<Value> {
     let (ffmpeg_ok, encoders, recommended) = probe_ffmpeg_encoders();
     Json(json!({
@@ -695,6 +803,185 @@ async fn download_singlefile_html() -> impl IntoResponse {
             ),
         ],
         EMBEDDED_EDITOR_HTML,
+    )
+}
+
+fn build_byte_response(mime: &'static str, bytes: &'static [u8], headers: &HeaderMap) -> Response {
+    let total = bytes.len();
+    if let Some(range_val) = headers.get(header::RANGE).and_then(|v| v.to_str().ok()) {
+        if let Some(spec) = range_val.strip_prefix("bytes=") {
+            let mut parts = spec.split('-');
+            let start_opt = parts.next().and_then(|s| s.trim().parse::<usize>().ok());
+            let end_opt = parts.next().and_then(|s| s.trim().parse::<usize>().ok());
+            if let Some(raw_start) = start_opt {
+                if total == 0 || raw_start >= total {
+                    let cr = format!("bytes */{}", total);
+                    return (
+                        StatusCode::RANGE_NOT_SATISFIABLE,
+                        [(
+                            header::CONTENT_RANGE,
+                            HeaderValue::from_str(&cr)
+                                .unwrap_or_else(|_| HeaderValue::from_static("bytes */0")),
+                        )],
+                    )
+                        .into_response();
+                }
+            }
+            let start = start_opt.unwrap_or(0).min(total.saturating_sub(1));
+            let end = end_opt.unwrap_or(total.saturating_sub(1)).min(total.saturating_sub(1));
+            if start <= end && total > 0 {
+                let slice = &bytes[start..=end];
+                let content_range = format!("bytes {}-{}/{}", start, end, total);
+                return (
+                    StatusCode::PARTIAL_CONTENT,
+                    [
+                        (header::CONTENT_TYPE, HeaderValue::from_static(mime)),
+                        (header::ACCEPT_RANGES, HeaderValue::from_static("bytes")),
+                        (header::CACHE_CONTROL, HeaderValue::from_static("public, max-age=86400")),
+                        (
+                            header::CONTENT_RANGE,
+                            HeaderValue::from_str(&content_range)
+                                .unwrap_or_else(|_| HeaderValue::from_static("bytes 0-0/0")),
+                        ),
+                    ],
+                    slice,
+                )
+                    .into_response();
+            }
+        }
+    }
+    (
+        StatusCode::OK,
+        [
+            (header::CONTENT_TYPE, HeaderValue::from_static(mime)),
+            (header::ACCEPT_RANGES, HeaderValue::from_static("bytes")),
+            (header::CACHE_CONTROL, HeaderValue::from_static("public, max-age=86400")),
+        ],
+        bytes,
+    )
+        .into_response()
+}
+
+async fn serve_embedded_image(
+    AxumPath(file): AxumPath<String>,
+    headers: HeaderMap,
+) -> Response {
+    let base = Path::new(&file)
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("");
+    if let Some((mime, bytes)) = lookup_embedded_image(base) {
+        return build_byte_response(mime, bytes, &headers);
+    }
+    StatusCode::NOT_FOUND.into_response()
+}
+
+async fn serve_embedded_audio(
+    AxumPath(file): AxumPath<String>,
+    headers: HeaderMap,
+) -> Response {
+    let base = Path::new(&file)
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("");
+    if let Some((mime, bytes)) = lookup_embedded_audio(base) {
+        return build_byte_response(mime, bytes, &headers);
+    }
+    StatusCode::NOT_FOUND.into_response()
+}
+
+async fn terminal_ls(
+    State(state): State<AppState>,
+    Query(q): Query<ProjectQuery>,
+) -> (StatusCode, Json<Value>) {
+    let rel_cwd = q.cwd.unwrap_or_default();
+    let target_dir = if rel_cwd.trim().is_empty() || rel_cwd == "." {
+        state.config.workspace_root.clone()
+    } else {
+        match safe_join_confined(&state.config.workspace_root, &rel_cwd) {
+            Ok(p) => p,
+            Err(e) => return (StatusCode::BAD_REQUEST, Json(json!({ "ok": false, "error": e }))),
+        }
+    };
+    let mut files = Vec::new();
+    if let Ok(entries) = fs::read_dir(&target_dir) {
+        for e in entries.flatten() {
+            if let Ok(meta) = e.metadata() {
+                let name = e.file_name().to_string_lossy().to_string();
+                let rel_path = if rel_cwd.trim().is_empty() || rel_cwd == "." {
+                    name.clone()
+                } else {
+                    format!(
+                        "{}/{}",
+                        rel_cwd.replace('\\', "/").trim_end_matches('/'),
+                        name
+                    )
+                };
+                files.push(json!({
+                    "name": name,
+                    "path": rel_path,
+                    "size": meta.len(),
+                    "isDir": meta.is_dir()
+                }));
+            }
+        }
+    }
+    (
+        StatusCode::OK,
+        Json(json!({
+            "ok": true,
+            "relCwd": rel_cwd,
+            "files": files
+        })),
+    )
+}
+
+async fn terminal_read_file(
+    State(state): State<AppState>,
+    Query(q): Query<ProjectQuery>,
+) -> (StatusCode, Json<Value>) {
+    let Some(rel) = q.path else {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "ok": false, "error": "Missing path parameter" })),
+        );
+    };
+    let target = match safe_join_confined(&state.config.workspace_root, &rel) {
+        Ok(p) => p,
+        Err(e) => return (StatusCode::BAD_REQUEST, Json(json!({ "ok": false, "error": e }))),
+    };
+    match fs::read_to_string(&target) {
+        Ok(content) => (
+            StatusCode::OK,
+            Json(json!({ "ok": true, "relativePath": rel, "content": content })),
+        ),
+        Err(err) => (
+            StatusCode::NOT_FOUND,
+            Json(json!({ "ok": false, "error": err.to_string() })),
+        ),
+    }
+}
+
+async fn terminal_write_file(
+    State(state): State<AppState>,
+    Json(body): Json<WriteFileBody>,
+) -> (StatusCode, Json<Value>) {
+    let target = match safe_join_confined(&state.config.workspace_root, &body.path) {
+        Ok(p) => p,
+        Err(e) => return (StatusCode::BAD_REQUEST, Json(json!({ "ok": false, "error": e }))),
+    };
+    if let Some(parent) = target.parent() {
+        let _ = fs::create_dir_all(parent);
+    }
+    if let Err(err) = fs::write(&target, &body.content) {
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "ok": false, "error": err.to_string() })),
+        );
+    }
+    (
+        StatusCode::OK,
+        Json(json!({ "ok": true, "relativePath": body.path, "bytes": body.content.len() })),
     )
 }
 
@@ -772,8 +1059,20 @@ async fn create_project(
     )
 }
 
-async fn get_state(State(state): State<AppState>, Query(q): Query<ProjectQuery>) -> Json<Value> {
+async fn get_state(
+    State(state): State<AppState>,
+    Query(q): Query<ProjectQuery>,
+) -> axum::response::Response {
     let guard = state.projects.lock().unwrap();
+    if let Some(requested) = q.project.as_deref() {
+        if !requested.is_empty() && !guard.contains_key(requested) {
+            return (
+                StatusCode::NOT_FOUND,
+                Json(json!({ "ok": false, "error": format!("Project not found: {}", requested) })),
+            )
+                .into_response();
+        }
+    }
     let pid = resolve_project_id(
         &guard,
         q.project.as_deref(),
@@ -783,7 +1082,11 @@ async fn get_state(State(state): State<AppState>, Query(q): Query<ProjectQuery>)
         .get(&pid)
         .map(|r| r.document.clone())
         .unwrap_or_else(|| default_project_doc(&pid, "StarEdit Project", 1920, 1080));
-    Json(json!({ "ok": true, "projectId": pid, "project": doc }))
+    (
+        StatusCode::OK,
+        Json(json!({ "ok": true, "projectId": pid, "project": doc })),
+    )
+        .into_response()
 }
 
 async fn put_state(
@@ -833,9 +1136,18 @@ async fn put_state(
 async fn sse_events(
     State(state): State<AppState>,
     Query(q): Query<ProjectQuery>,
-) -> Sse<impl tokio_stream::Stream<Item = Result<Event, Infallible>>> {
+) -> axum::response::Response {
     let target_pid = {
         let guard = state.projects.lock().unwrap();
+        if let Some(requested) = q.project.as_deref() {
+            if !requested.is_empty() && !guard.contains_key(requested) {
+                return (
+                    StatusCode::NOT_FOUND,
+                    Json(json!({ "ok": false, "error": format!("Project not found: {}", requested) })),
+                )
+                    .into_response();
+            }
+        }
         resolve_project_id(
             &guard,
             q.project.as_deref(),
@@ -843,7 +1155,7 @@ async fn sse_events(
         )
     };
     let rx = state.sse_tx.subscribe();
-    let initial = tokio_stream::once(Ok(Event::default()
+    let initial = tokio_stream::once(Ok::<Event, Infallible>(Event::default()
         .event("connected")
         .data(json!({
             "ok": true,
@@ -854,17 +1166,19 @@ async fn sse_events(
         }).to_string())));
 
     let live = BroadcastStream::new(rx).filter_map(move |msg| match msg {
-        Ok(payload) if payload.project_id == target_pid => Some(Ok(Event::default()
+        Ok(payload) if payload.project_id == target_pid => Some(Ok::<Event, Infallible>(Event::default()
             .event(payload.event_name)
             .data(payload.data.to_string()))),
         _ => None,
     });
 
-    Sse::new(initial.chain(live)).keep_alive(
-        KeepAlive::new()
-            .interval(Duration::from_secs(15))
-            .text("ping"),
-    )
+    Sse::new(initial.chain(live))
+        .keep_alive(
+            KeepAlive::new()
+                .interval(Duration::from_secs(15))
+                .text("ping"),
+        )
+        .into_response()
 }
 
 async fn workspace_info(
@@ -978,7 +1292,7 @@ async fn write_workspace_file(
     }
 
     if body.path == "project.staredit.json" {
-        if let Ok(doc) = serde_json::from_str::<Value>(&body.content) {
+        if let Ok(doc) = serde_json::from_str::<Value>(body.content.trim_start_matches('\u{feff}')) {
             rec.document = doc.clone();
             rec.last_mtime = fs::metadata(&target).and_then(|m| m.modified()).ok();
             let _ = state.sse_tx.send(SsePayload {
@@ -1034,11 +1348,35 @@ async fn exec_terminal_command(
             .unwrap_or_else(|| state.config.workspace_root.clone())
     };
 
+    let cwd = if !cwd.is_dir() {
+        state.config.workspace_root.clone()
+    } else {
+        cwd
+    };
+
     #[cfg(target_os = "windows")]
-    let output = Command::new("powershell.exe")
-        .args(["-NoProfile", "-Command", cmd_str])
-        .current_dir(&cwd)
-        .output();
+    let output = {
+        let mut ps = Command::new("powershell.exe");
+        ps.args(["-NoProfile", "-Command", cmd_str]).current_dir(&cwd);
+        configure_hidden_window(&mut ps);
+        match ps.output() {
+            Err(err) if err.kind() == io::ErrorKind::NotFound => {
+                let mut pwsh = Command::new("pwsh");
+                pwsh.args(["-NoProfile", "-Command", cmd_str]).current_dir(&cwd);
+                configure_hidden_window(&mut pwsh);
+                match pwsh.output() {
+                    Err(e2) if e2.kind() == io::ErrorKind::NotFound => {
+                        let mut cmd_exe = Command::new("cmd.exe");
+                        cmd_exe.args(["/d", "/s", "/c", cmd_str]).current_dir(&cwd);
+                        configure_hidden_window(&mut cmd_exe);
+                        cmd_exe.output()
+                    }
+                    other => other,
+                }
+            }
+            other => other,
+        }
+    };
 
     #[cfg(not(target_os = "windows"))]
     let output = match Command::new("bash")
@@ -1100,26 +1438,26 @@ fn execute_ffmpeg_render(
     if let Some(parent) = out_path.parent() {
         let _ = fs::create_dir_all(parent);
     }
-    let output = Command::new("ffmpeg")
-        .args([
-            "-y",
-            "-f",
-            "lavfi",
-            "-i",
-            &format!(
-                "color=c=#0f121a:s={}x{}:r={}:d={:.2}",
-                width, height, fps, duration_sec
-            ),
-            "-c:v",
-            encoder,
-            "-pix_fmt",
-            "yuv420p",
-            "-movflags",
-            "+faststart",
-            out_path.to_str().unwrap_or("export.mp4"),
-        ])
-        .output()
-        .map_err(|e| e.to_string())?;
+    let mut cmd = Command::new("ffmpeg");
+    cmd.args([
+        "-y",
+        "-f",
+        "lavfi",
+        "-i",
+        &format!(
+            "color=c=#0f121a:s={}x{}:r={}:d={:.2}",
+            width, height, fps, duration_sec
+        ),
+        "-c:v",
+        encoder,
+        "-pix_fmt",
+        "yuv420p",
+        "-movflags",
+        "+faststart",
+    ])
+    .arg(out_path);
+    configure_hidden_window(&mut cmd);
+    let output = cmd.output().map_err(|e| e.to_string())?;
 
     if output.status.success() {
         Ok(())
@@ -1132,7 +1470,7 @@ async fn run_native_export(
     State(state): State<AppState>,
     Json(body): Json<NativeExportBody>,
 ) -> Json<Value> {
-    let (ffmpeg_ok, _, recommended) = probe_ffmpeg_encoders();
+    let (ffmpeg_ok, available_encoders, recommended) = probe_ffmpeg_encoders();
     if !ffmpeg_ok {
         return Json(json!({
             "ok": false,
@@ -1142,7 +1480,7 @@ async fn run_native_export(
     }
 
     let pid = {
-        let guard = state.projects.lock().unwrap();
+        let guard = state.projects.lock().unwrap_or_else(|e| e.into_inner());
         resolve_project_id(
             &guard,
             body.project_id.as_deref(),
@@ -1174,15 +1512,30 @@ async fn run_native_export(
         Ok(()) => Json(json!({
             "ok": true,
             "rendered": true,
+            "encoderUsed": enc,
             "outputPath": out_path.display().to_string(),
             "outputFilename": filename,
             "message": format!("Rendered native MP4 via {} → {}", enc, out_path.display())
         })),
-        Err(err) => Json(json!({
-            "ok": false,
-            "rendered": false,
-            "message": format!("FFmpeg failed: {}", err)
-        })),
+        Err(err) => {
+            if enc != "libx264" && available_encoders.iter().any(|e| e == "libx264") {
+                if execute_ffmpeg_render(&out_path, width, height, fps, dur, "libx264").is_ok() {
+                    return Json(json!({
+                        "ok": true,
+                        "rendered": true,
+                        "encoderUsed": "libx264",
+                        "outputPath": out_path.display().to_string(),
+                        "outputFilename": filename,
+                        "message": format!("Hardware {} unavailable; rendered native MP4 via libx264 → {}", enc, out_path.display())
+                    }));
+                }
+            }
+            Json(json!({
+                "ok": false,
+                "rendered": false,
+                "message": format!("FFmpeg failed: {}", err)
+            }))
+        }
     }
 }
 
@@ -1391,7 +1744,7 @@ fn run_stdio_mcp(state: AppState) {
         if trimmed.is_empty() {
             continue;
         }
-        let resp = match serde_json::from_str::<Value>(trimmed) {
+        let resp = match serde_json::from_str::<Value>(trimmed.trim_start_matches('\u{feff}')) {
             Ok(req) => dispatch_mcp_jsonrpc(&state, None, &req),
             Err(err) => json!({
                 "jsonrpc": "2.0",
@@ -1419,6 +1772,9 @@ async fn main() {
             "arch": env::consts::ARCH,
             "workspace": config.workspace_root.display().to_string(),
             "embeddedHtmlBytes": EMBEDDED_EDITOR_HTML.len(),
+            "embeddedImages": EMBEDDED_IMAGE_COUNT,
+            "embeddedAudio": EMBEDDED_AUDIO_COUNT,
+            "demoProjectReady": embedded_demo_project_doc().is_some(),
             "ffmpegAvailable": ffmpeg_ok,
             "availableEncoders": encoders,
             "recommendedEncoder": recommended
@@ -1428,6 +1784,8 @@ async fn main() {
         } else {
             println!("StarEdit Studio Portable v{} ({}/{})", APP_VERSION, env::consts::OS, env::consts::ARCH);
             println!("  Embedded HTML : {} KB", EMBEDDED_EDITOR_HTML.len() / 1024);
+            println!("  Embedded Media: {} images, {} audio", EMBEDDED_IMAGE_COUNT, EMBEDDED_AUDIO_COUNT);
+            println!("  Demo Project  : {}", if embedded_demo_project_doc().is_some() { "7-scene StarEdit Showcase" } else { "fallback" });
             println!("  Workspace     : {}", config.workspace_root.display());
             println!("  FFmpeg        : {} (recommended: {})", if ffmpeg_ok { "ready" } else { "not found" }, recommended);
         }
@@ -1491,15 +1849,21 @@ async fn main() {
     }
 
     // Bind host + port (auto-pick next free port unless --strict-port)
-    let ip: IpAddr = config
-        .host
-        .parse()
-        .unwrap_or_else(|_| IpAddr::from([127, 0, 0, 1]));
+    let raw_host = config.host.trim().trim_matches(|c| c == '[' || c == ']');
+    let ip: IpAddr = if raw_host.eq_ignore_ascii_case("localhost") {
+        IpAddr::from([127, 0, 0, 1])
+    } else {
+        raw_host
+            .parse()
+            .unwrap_or_else(|_| IpAddr::from([127, 0, 0, 1]))
+    };
 
     let mut bound = None;
     let max_tries = if config.strict_port { 1 } else { 25 };
     for offset in 0..max_tries {
-        let port = config.port.saturating_add(offset);
+        let Some(port) = config.port.checked_add(offset) else {
+            break;
+        };
         let addr = SocketAddr::new(ip, port);
         if let Ok(listener) = TcpListener::bind(addr).await {
             bound = Some((listener, port));
@@ -1527,6 +1891,9 @@ async fn main() {
 
     let mut app = Router::new()
         .route("/", get(serve_embedded_editor))
+        .route("/src/assets/images/{*file}", get(serve_embedded_image))
+        .route("/assets/aistudio/{*file}", get(serve_embedded_audio))
+        .route("/api/health", get(get_health))
         .route("/api/portable/status", get(get_portable_status))
         .route("/api/portable/download-html", get(download_singlefile_html))
         .route("/api/projects", get(list_projects).post(create_project))
@@ -1537,6 +1904,11 @@ async fn main() {
             "/api/workspace/file",
             get(read_workspace_file).put(write_workspace_file),
         )
+        .route("/api/terminal/ls", get(terminal_ls))
+        .route(
+            "/api/terminal/file",
+            get(terminal_read_file).put(terminal_write_file),
+        )
         .route("/api/terminal/exec", post(exec_terminal_command))
         .route("/api/native/capabilities", get(get_native_capabilities))
         .route("/api/native/export", post(run_native_export))
@@ -1545,8 +1917,13 @@ async fn main() {
         .with_state(state);
 
     if config.allow_cors {
-        app = app.layer(axum::middleware::map_response(
-            |mut resp: axum::response::Response| async move {
+        app = app.layer(axum::middleware::from_fn(
+            |req: axum::extract::Request, next: axum::middleware::Next| async move {
+                let mut resp = if req.method() == Method::OPTIONS {
+                    StatusCode::NO_CONTENT.into_response()
+                } else {
+                    next.run(req).await
+                };
                 resp.headers_mut()
                     .insert(header::ACCESS_CONTROL_ALLOW_ORIGIN, HeaderValue::from_static("*"));
                 resp.headers_mut().insert(
@@ -1562,14 +1939,15 @@ async fn main() {
         ));
     }
 
-    let browse_host = if config.host == "0.0.0.0" {
-        "127.0.0.1"
-    } else {
-        &config.host
+    let browse_host = match ip {
+        IpAddr::V4(v4) if v4.is_unspecified() => "127.0.0.1".to_string(),
+        IpAddr::V6(v6) if v6.is_unspecified() => "[::1]".to_string(),
+        IpAddr::V6(v6) => format!("[{}]", v6),
+        IpAddr::V4(v4) => v4.to_string(),
     };
     let mut url = format!("http://{}:{}", browse_host, actual_port);
     if let Some(proj) = &config.default_project {
-        url.push_str(&format!("/?project={}", proj));
+        url.push_str(&format!("/?project={}", percent_encode_query_value(proj)));
     }
 
     if !config.quiet {
@@ -1594,11 +1972,10 @@ async fn main() {
         println!("============================================================");
     }
 
-    if config.mode == StartMode::WebUi && config.open_browser {
+    if config.mode == StartMode::WebUi && config.open_browser && can_open_gui_browser() {
         let _ = open::that_detached(&url);
     }
 
-    let _ = Method::GET;
     axum::serve(listener, app)
         .await
         .expect("StarEdit Portable server exited unexpectedly");

@@ -76,4 +76,43 @@ describe('MultiProjectRegistry & project isolation', () => {
       await fs.rm(tmpDir, { recursive: true, force: true });
     }
   });
+
+  it('discovers custom disk projects on startup and preserves existing project.staredit.json edits', async () => {
+    const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'staredit-disk-discovery-'));
+    try {
+      const customDir = path.join(tmpDir, 'custom-film');
+      await fs.mkdir(customDir, { recursive: true });
+      const customDoc = createStarterProject('custom-film', 'Custom Disk Cut', 'minimal');
+      await fs.writeFile(
+        path.join(customDir, 'project.staredit.json'),
+        `\uFEFF${JSON.stringify(customDoc, null, 2)}`,
+        'utf8',
+      );
+
+      const introDir = path.join(tmpDir, 'staredit-intro');
+      await fs.mkdir(introDir, { recursive: true });
+      const editedIntro = createStarterProject('staredit-intro', 'Edited Intro Title', 'intro');
+      await fs.writeFile(
+        path.join(introDir, 'project.staredit.json'),
+        JSON.stringify(editedIntro, null, 2),
+        'utf8',
+      );
+
+      const registry = new MultiProjectRegistry(tmpDir, 3000);
+      await registry.bootstrapDefaults();
+
+      const list = registry.listProjects();
+      assert.ok(list.some((p) => p.id === 'custom-film' && p.title === 'Custom Disk Cut'));
+      assert.equal(
+        registry.getSession('staredit-intro').store.project.project.title,
+        'Edited Intro Title',
+      );
+
+      for (const summary of list) {
+        registry.getSession(summary.id).workspace.stopWatching();
+      }
+    } finally {
+      await fs.rm(tmpDir, { recursive: true, force: true });
+    }
+  });
 });

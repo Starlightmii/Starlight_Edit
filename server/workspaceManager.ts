@@ -56,12 +56,17 @@ export function resolveWorkspacePath(workspaceRoot: string, userRelativePath = '
     return normalizedRoot;
   }
 
-  if (path.isAbsolute(cleaned)) {
+  if (path.isAbsolute(cleaned) || /^[a-zA-Z]:/.test(cleaned)) {
     throw new Error('Path must be relative to the project folder.');
   }
 
-  const resolved = path.resolve(normalizedRoot, cleaned);
-  if (resolved !== normalizedRoot && !resolved.startsWith(normalizedRoot + path.sep)) {
+  const posixCleaned = cleaned.replace(/\\/g, '/');
+  const resolved = path.resolve(normalizedRoot, posixCleaned);
+  const isWin = process.platform === 'win32';
+  const rootCmp = isWin ? normalizedRoot.toLowerCase() : normalizedRoot;
+  const resCmp = isWin ? resolved.toLowerCase() : resolved;
+  const prefix = rootCmp.endsWith(path.sep) ? rootCmp : `${rootCmp}${path.sep}`;
+  if (resCmp !== rootCmp && !resCmp.startsWith(prefix)) {
     throw new Error(`Access denied: "${userRelativePath}" escapes the project workspace.`);
   }
 
@@ -238,12 +243,23 @@ export class ProjectWorkspaceManager {
     return path.join(this.workspaceRoot, this.projectJsonFilename);
   }
 
-  public async initialize(project: StarEditProject): Promise<void> {
+  public async initialize(
+    project: StarEditProject,
+    options?: { preserveExisting?: boolean },
+  ): Promise<void> {
     await fs.mkdir(this.workspaceRoot, { recursive: true });
     await fs.mkdir(path.join(this.workspaceRoot, 'shaders'), { recursive: true });
     await fs.mkdir(path.join(this.workspaceRoot, 'notes'), { recursive: true });
 
-    await this.syncProjectToDisk(project);
+    if (options?.preserveExisting) {
+      try {
+        await fs.access(this.getProjectJsonPath());
+      } catch {
+        await this.syncProjectToDisk(project);
+      }
+    } else {
+      await this.syncProjectToDisk(project);
+    }
 
     const openCodeConfig = JSON.stringify(
       {
@@ -380,7 +396,20 @@ void main() {
     this.lastWrittenHash = nextHash;
     const targetPath = this.getProjectJsonPath();
     await fs.mkdir(this.workspaceRoot, { recursive: true });
-    await fs.writeFile(targetPath, serialized, 'utf8');
+    const tmpPath = `${targetPath}.${process.pid}.${Date.now()}.tmp`;
+    await fs.writeFile(tmpPath, serialized, 'utf8');
+    try {
+      await fs.rename(tmpPath, targetPath);
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException)?.code;
+      if (code === 'EPERM' || code === 'EBUSY' || code === 'EEXIST') {
+        await fs.writeFile(targetPath, serialized, 'utf8');
+        await fs.rm(tmpPath, { force: true }).catch(() => undefined);
+      } else {
+        await fs.rm(tmpPath, { force: true }).catch(() => undefined);
+        throw err;
+      }
+    }
   }
 
   public startWatching(onExternalProjectChange: (project: StarEditProject, filename: string) => void): void {
@@ -391,7 +420,7 @@ void main() {
         if (this.debounceTimer) clearTimeout(this.debounceTimer);
         this.debounceTimer = setTimeout(async () => {
           try {
-            const raw = await fs.readFile(this.getProjectJsonPath(), 'utf8');
+            const raw = (await fs.readFile(this.getProjectJsonPath(), 'utf8')).replace(/^\uFEFF/, '');
             const currentHash = hashText(raw);
             if (currentHash === this.lastWrittenHash) return;
             const parsedJson = JSON.parse(raw) as unknown;
@@ -428,7 +457,13 @@ void main() {
 
     for (const entry of entries) {
       const fullPath = path.join(targetDir, entry.name);
-      const stat = await fs.stat(fullPath);
+      let stat;
+      try {
+        stat = await fs.stat(fullPath);
+      } catch {
+        // Skip broken symlinks or concurrently deleted files across OSes
+        continue;
+      }
       const rel = path.relative(this.workspaceRoot, fullPath).split(path.sep).join('/');
       results.push({
         name: entry.name,
@@ -490,7 +525,7 @@ void main() {
     if (normalizedRel === this.projectJsonFilename) {
       let parsedJson: unknown;
       try {
-        parsedJson = JSON.parse(content);
+        parsedJson = JSON.parse(content.replace(/^\uFEFF/, ''));
       } catch (err) {
         throw new Error(`Invalid JSON in ${this.projectJsonFilename}: ${err instanceof Error ? err.message : 'parse error'}`);
       }

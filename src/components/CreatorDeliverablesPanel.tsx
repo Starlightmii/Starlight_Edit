@@ -250,7 +250,7 @@ export const CreatorDeliverablesPanel: React.FC<CreatorDeliverablesPanelProps> =
             chaptersExport.chapterCount > 0 ? (
               <pre
                 data-testid="youtube-chapters-preview"
-                className="text-[10px] font-mono tabular-nums studio-text-secondary bg-black/5 dark:bg-black/30 rounded-md px-2.5 py-2 max-h-24 overflow-y-auto leading-relaxed select-text"
+                className="text-[10px] font-mono tabular-nums studio-text-secondary bg-black/5 dark:bg-black/30 rounded-md px-2.5 py-2 max-h-36 overflow-y-auto leading-relaxed select-text"
               >
                 {chaptersExport.text}
               </pre>

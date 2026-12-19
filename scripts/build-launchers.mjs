@@ -8,6 +8,7 @@ import {
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const htmlPath = path.join(rootDir, 'dist-singlefile', 'index.html');
+const demoJsonPath = path.join(rootDir, 'dist-portable', 'staredit-intro.json');
 const releaseDir = path.join(rootDir, 'release');
 
 if (!fs.existsSync(htmlPath)) {
@@ -16,14 +17,18 @@ if (!fs.existsSync(htmlPath)) {
 }
 
 const embeddedHtml = fs.readFileSync(htmlPath, 'utf-8');
+const demoProjectJson = fs.existsSync(demoJsonPath)
+  ? fs.readFileSync(demoJsonPath, 'utf-8')
+  : undefined;
+
 fs.mkdirSync(releaseDir, { recursive: true });
 
 const linuxPath = path.join(releaseDir, 'staredit-linux-portable.sh');
-const linuxScript = generateLinuxSingleFileLauncher(embeddedHtml);
+const linuxScript = generateLinuxSingleFileLauncher(embeddedHtml, demoProjectJson);
 fs.writeFileSync(linuxPath, linuxScript, { mode: 0o755 });
 
 const winPath = path.join(releaseDir, 'StarEdit-Windows.cmd');
-const winScript = generateWindowsSingleFileLauncher(embeddedHtml);
+const winScript = generateWindowsSingleFileLauncher(embeddedHtml, demoProjectJson);
 fs.writeFileSync(winPath, winScript, 'utf-8');
 
 const webPath = path.join(releaseDir, 'staredit-studio-web.html');

@@ -13,15 +13,18 @@ import {
 import { createNeurostarDemoProject } from '../src/presets/neurostarDemo';
 import type { ProjectHistoryStore } from '../src/mcp/mcpTools';
 
-test('resolveWorkspacePath strictly blocks traversal, absolute paths, and prefix bypasses', () => {
+test('resolveWorkspacePath strictly blocks traversal, absolute/Windows drive paths, and prefix bypasses', () => {
   const root = path.resolve('/tmp/staredit-root/proj');
   assert.equal(resolveWorkspacePath(root, ''), root);
   assert.equal(resolveWorkspacePath(root, 'project.staredit.json'), path.join(root, 'project.staredit.json'));
   assert.equal(resolveWorkspacePath(root, 'shaders/wave.glsl'), path.join(root, 'shaders', 'wave.glsl'));
 
   assert.throws(() => resolveWorkspacePath(root, '../secret.txt'), /escapes/);
+  assert.throws(() => resolveWorkspacePath(root, '..\\secret.txt'), /escapes/);
   assert.throws(() => resolveWorkspacePath(root, '../proj-evil/file.txt'), /escapes/);
   assert.throws(() => resolveWorkspacePath(root, '/etc/passwd'), /relative/);
+  assert.throws(() => resolveWorkspacePath(root, 'C:\\Windows\\win.ini'), /relative/);
+  assert.throws(() => resolveWorkspacePath(root, 'D:drive-rel.txt'), /relative/);
   assert.throws(() => resolveWorkspacePath(root, 'foo\0bar.txt'), /null/);
 });
 
@@ -79,6 +82,14 @@ test('ProjectWorkspaceManager materializes local project files and syncs live ed
     // Protected project.staredit.json cannot be deleted
     const rmRes = await ws.executeCommand('rm project.staredit.json', store);
     assert.equal(rmRes.ok, false);
+
+    // UTF-8 BOM written by Windows PowerShell / Notepad is stripped gracefully
+    const bomJson = '\uFEFF' + JSON.stringify({ ...store.project, project: { ...store.project.project, title: 'BOM Clean Title' } });
+    let bomTitle = '';
+    await ws.writeFile('project.staredit.json', bomJson, store, (nextProj) => {
+      bomTitle = nextProj.project.title;
+    });
+    assert.equal(bomTitle, 'BOM Clean Title');
   } finally {
     await fs.rm(tmpBase, { recursive: true, force: true });
   }

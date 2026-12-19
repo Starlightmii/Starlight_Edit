@@ -8,6 +8,7 @@ import {
   encodeChannelsToWavBytes,
   formatChapterTimestamp,
   formatSrtTimestamp,
+  resolveEncoderSelection,
 } from './deliveryExport';
 import { createStarEditIntroProject } from '../presets/stareditIntroProject';
 
@@ -79,6 +80,23 @@ test('deliveryExport — encodes valid stereo RIFF/WAVE header & samples and bui
   });
   assert.ok(cmd.includes('-ss 5.00 -t 12.50'));
   assert.ok(cmd.includes('loudnorm=I=-14:TP=-1'));
+  assert.ok(cmd.includes('-preset p5'));
+
+  assert.equal(resolveEncoderSelection('auto', null), 'libx264');
+  assert.equal(resolveEncoderSelection('auto', 'h264_vaapi'), 'h264_vaapi');
+  assert.equal(resolveEncoderSelection('h264_nvenc', 'libx264'), 'h264_nvenc');
+
+  const x264Cmd = buildRangeAwareFfmpegCommand({
+    projectId: 'demo',
+    width: 1920,
+    height: 1080,
+    fps: 30,
+    encoder: 'libx264',
+    videoBitrateMbps: 12,
+    targetLufs: -14,
+    truePeakDb: -1,
+  });
+  assert.ok(x264Cmd.includes('-c:v libx264 -b:v 12M -preset medium'));
 });
 
 test('deliveryExport — skips muted tracks and disabled subtitle clips', () => {

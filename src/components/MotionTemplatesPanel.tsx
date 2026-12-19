@@ -227,7 +227,7 @@ export const MotionTemplatesPanel: React.FC = () => {
               <div className="p-2.5">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <div className="text-xs font-semibold studio-text truncate">{tpl.name}</div>
+                    <div className="text-xs font-semibold studio-text leading-tight line-clamp-2">{tpl.name}</div>
                     <div className="text-[10px] font-mono studio-accent-text mt-0.5">
                       {tpl.category}
                     </div>

@@ -3,6 +3,7 @@ import { useEditorStore } from '../store/editorStore';
 import {
   EXPOSURE_LEGEND_BANDS,
   renderExposureAssistRgba,
+  type ExposureAssistMode,
 } from '../utils/scopeStats';
 
 /**
@@ -19,8 +20,20 @@ export const ExposureOverlayCanvas: React.FC = () => {
   const overlayRef = useRef<HTMLCanvasElement | null>(null);
   const sampleRef = useRef<HTMLCanvasElement | null>(null);
 
+  const lastSampleAtRef = useRef<number>(0);
+  const lastModeRef = useRef<ExposureAssistMode>(mode);
+  const isPlaying = useEditorStore((s) => s.isPlaying);
+
   useEffect(() => {
     if (mode === 'off') return;
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const modeChanged = lastModeRef.current !== mode;
+    if (isPlaying && !modeChanged && now - lastSampleAtRef.current < 110) {
+      return;
+    }
+    lastSampleAtRef.current = now;
+    lastModeRef.current = mode;
+
     const overlay = overlayRef.current;
     if (!overlay || !previewCanvasEl || previewCanvasEl.width === 0 || previewCanvasEl.height === 0) {
       return;
@@ -56,7 +69,7 @@ export const ExposureOverlayCanvas: React.FC = () => {
     } catch {
       // Skip frame cleanly if GPU canvas readback is temporarily busy
     }
-  }, [mode, previewCanvasEl, currentTimeSec, project, lastRenderMetrics]);
+  }, [mode, isPlaying, previewCanvasEl, currentTimeSec, project, lastRenderMetrics]);
 
   if (mode === 'off') return null;
 

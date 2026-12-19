@@ -63,7 +63,7 @@ export const KeyframeCurveEditor: React.FC<KeyframeCurveEditorProps> = ({ clip }
 
   const svgW = 264;
   const svgH = 136;
-  const padLeft = 26;
+  const padLeft = 36;
   const padRight = 12;
   const padY = 14;
   const plotW = svgW - padLeft - padRight;
@@ -356,7 +356,7 @@ export const KeyframeCurveEditor: React.FC<KeyframeCurveEditorProps> = ({ clip }
                   strokeWidth="1"
                 />
                 <text
-                  x={padLeft - 4}
+                  x={padLeft - 10}
                   y={y + 3}
                   textAnchor="end"
                   fontSize="7.5"

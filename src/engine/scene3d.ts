@@ -89,6 +89,8 @@ export function renderScene3DPass(
   scaleMultiplier: number,
   opacity: number,
   beatPulse: number,
+  offsetX = 0,
+  offsetY = 0,
 ): void {
   const preset = clip.scene3dPreset ?? 'orbital_torus';
   const cam = clip.camera ?? { distance: 5.4, orbitSpeed: 0.5, elevation: 0.35, fovDeg: 50 };
@@ -99,6 +101,9 @@ export function renderScene3DPass(
 
   ctx.save();
   ctx.globalAlpha = Math.max(0, Math.min(1, opacity));
+  if (offsetX !== 0 || offsetY !== 0) {
+    ctx.translate(offsetX, offsetY);
+  }
 
   if (preset === 'orbital_torus') {
     // Soft volumetric sapphire-cyan studio backlight
@@ -111,8 +116,8 @@ export function renderScene3DPass(
       'rgba(30, 58, 138, 0.09)',
     );
 
-    const rings = 56;
-    const segs = 20;
+    const rings = 40;
+    const segs = 14;
     const majorR = 1.72 + beatPulse * 0.05;
     const minorR = 0.44;
     const quads: Array<{
@@ -205,7 +210,7 @@ export function renderScene3DPass(
       ctx.fill();
       // Sub-pixel matching seam seal (no wireframe artifacts)
       ctx.strokeStyle = fill;
-      ctx.lineWidth = 0.7;
+      ctx.lineWidth = 0.85;
       ctx.stroke();
     }
 
@@ -232,9 +237,10 @@ export function renderScene3DPass(
     ctx.lineWidth = 1.2 * scale;
     ctx.stroke();
 
-    // 12 precision lens calibration ticks along the outer halo ring
+    // 12 precision lens calibration ticks along the outer halo ring (single batched path)
     ctx.strokeStyle = 'rgba(186, 230, 253, 0.32)';
     ctx.lineWidth = 1.1 * scale;
+    ctx.beginPath();
     for (let tk = 0; tk < 12; tk++) {
       const a = (tk / 12) * Math.PI * 2;
       const pIn = rotateX(
@@ -248,12 +254,11 @@ export function renderScene3DPass(
       const pr1 = project(pIn, width, height, dist, cam.fovDeg);
       const pr2 = project(pOut, width, height, dist, cam.fovDeg);
       if (pr1 && pr2) {
-        ctx.beginPath();
         ctx.moveTo(pr1.x, pr1.y);
         ctx.lineTo(pr2.x, pr2.y);
-        ctx.stroke();
       }
     }
+    ctx.stroke();
 
     // Counter-rotating inner precision titanium gimbal ring
     ctx.beginPath();
@@ -435,7 +440,7 @@ export function renderScene3DPass(
       ctx.stroke();
     }
   } else if (preset === 'particle_nebula') {
-    const count = 110;
+    const count = 88;
     const pts: Array<{ x: number; y: number; z: number; size: number; cool: number }> = [];
     for (let i = 0; i < count; i++) {
       const t = i / count;

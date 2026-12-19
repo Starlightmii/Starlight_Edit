@@ -24,9 +24,14 @@ pub struct DetectedEncoders {
 
 /// Probes local FFmpeg binary safely using direct process invocation (never shell interpolation).
 pub fn probe_ffmpeg_encoders() -> DetectedEncoders {
-    let output = Command::new("ffmpeg")
-        .args(["-hide_banner", "-encoders"])
-        .output();
+    let mut cmd = Command::new("ffmpeg");
+    cmd.args(["-hide_banner", "-encoders"]);
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x08000000); // CREATE_NO_WINDOW
+    }
+    let output = cmd.output();
 
     let Ok(out) = output else {
         return DetectedEncoders {

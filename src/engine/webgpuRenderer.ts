@@ -130,10 +130,18 @@ export function validateWgslSyntax(source: string): ShaderCompileResult {
   return { ok: errors.length === 0, errors };
 }
 
+interface WebGpuAdapterInfo {
+  vendor?: string;
+  architecture?: string;
+  description?: string;
+  device?: string;
+}
+
 interface NavigatorWithGpu {
   gpu?: {
-    requestAdapter: (opts?: { powerPreference?: string }) => Promise<{
-      info?: { vendor?: string; architecture?: string; description?: string; device?: string };
+    requestAdapter: (opts?: { powerPreference?: string; forceFallbackAdapter?: boolean }) => Promise<{
+      info?: WebGpuAdapterInfo;
+      requestAdapterInfo?: () => Promise<WebGpuAdapterInfo>;
       requestDevice: () => Promise<any>;
     } | null>;
     getPreferredCanvasFormat: () => string;
@@ -176,7 +184,10 @@ export class WebGpuShaderRenderer {
     if (!navGpu) return false;
 
     try {
-      const adapter = await navGpu.requestAdapter({ powerPreference: 'high-performance' });
+      let adapter = await navGpu.requestAdapter({ powerPreference: 'high-performance' }).catch(() => null);
+      if (!adapter) {
+        adapter = await navGpu.requestAdapter().catch(() => null);
+      }
       if (!adapter) return false;
 
       const device = await adapter.requestDevice();
@@ -210,7 +221,11 @@ export class WebGpuShaderRenderer {
         entries: [{ binding: 0, resource: { buffer: this.uniformBuffer } }],
       });
 
-      const info = adapter.info;
+      const info =
+        adapter.info ??
+        (typeof adapter.requestAdapterInfo === 'function'
+          ? await adapter.requestAdapterInfo().catch(() => undefined)
+          : undefined);
       this.adapterLabel =
         info?.description ||
         [info?.vendor, info?.architecture].filter(Boolean).join(' ') ||

@@ -19,3 +19,4 @@ docs/.vitepress/cache/
 .agents/
 release/
 release-assets/
+dist-portable/

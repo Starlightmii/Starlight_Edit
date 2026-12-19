@@ -19,6 +19,7 @@ import {
   swapActiveShaderClipPreset,
   type ShaderMoodFilter,
 } from '../utils/shaderPresetOps';
+import { resolveBrowserAssetUrl } from '../utils/runtimeEnv';
 
 const SHADER_IMAGES: Record<string, string> = {
   obsidian_void: '/src/assets/images/shader_obsidian_void_1796923511773.jpg',
@@ -166,7 +167,7 @@ export const ShaderLibraryPanel: React.FC = () => {
         {/* Shader Uniform & Timing Controls */}
         <div className="p-1.5 rounded-lg glass-well border studio-border space-y-1.5">
           {/* Hue Swatches + Duration Pills */}
-          <div className="flex items-center justify-between gap-1">
+          <div className="flex flex-wrap items-center justify-between gap-x-1 gap-y-1">
             <div className="flex items-center gap-1 shrink-0" role="group" aria-label="Shader hue swatches">
               <button
                 type="button"
@@ -175,7 +176,7 @@ export const ShaderLibraryPanel: React.FC = () => {
                 aria-pressed={hueOverride === null}
                 title="Preset default hue"
                 onClick={() => setHueOverride(null)}
-                className={`h-3.5 px-1 rounded text-[8.5px] font-mono border leading-none flex items-center transition-colors ${
+                className={`h-4 px-1.5 rounded text-[9px] font-mono border leading-none flex items-center transition-colors ${
                   hueOverride === null
                     ? 'bg-[var(--studio-accent)]/20 border-[var(--studio-accent)] studio-text font-semibold'
                     : 'glass-well studio-border studio-text-muted'
@@ -348,9 +349,9 @@ export const ShaderLibraryPanel: React.FC = () => {
                   className="h-[72px] w-full relative overflow-hidden bg-black"
                   style={{ background: fallbackBg }}
                 >
-                  {imgSrc && (
+                  {resolveBrowserAssetUrl(imgSrc) && (
                     <img
-                      src={imgSrc}
+                      src={resolveBrowserAssetUrl(imgSrc)!}
                       alt={`${shader.name} shader preview`}
                       referrerPolicy="no-referrer"
                       className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
@@ -398,7 +399,7 @@ export const ShaderLibraryPanel: React.FC = () => {
                       style={{ backgroundColor: shader.accentHex }}
                     />
                   </div>
-                  <div className="text-[10px] studio-text-muted truncate mt-0.5">
+                  <div className="text-[10px] studio-text-muted line-clamp-2 leading-snug mt-0.5">
                     {shader.description}
                   </div>
                 </div>

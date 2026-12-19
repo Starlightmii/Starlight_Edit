@@ -16,6 +16,7 @@ import {
   swapActiveScene3DClipPreset,
   type CameraRigId,
 } from '../utils/scene3dPresetOps';
+import { resolveBrowserAssetUrl } from '../utils/runtimeEnv';
 
 const SCENE3D_IMAGES: Record<string, string> = {
   orbital_torus: '/src/assets/images/stage_3d_torus_1796923513715.jpg',
@@ -295,7 +296,7 @@ export const Scene3DStudioPanel: React.FC = () => {
               <div
                 className="h-[72px] w-full relative overflow-hidden bg-zinc-950 flex items-center justify-center"
                 style={
-                  !imgSrc
+                  !resolveBrowserAssetUrl(imgSrc)
                     ? {
                         background:
                           'radial-gradient(circle at 50% 50%, rgba(56,189,248,0.28) 0%, rgba(30,58,138,0.22) 42%, #070a12 85%)',
@@ -303,9 +304,9 @@ export const Scene3DStudioPanel: React.FC = () => {
                     : undefined
                 }
               >
-                {imgSrc ? (
+                {resolveBrowserAssetUrl(imgSrc) ? (
                   <img
-                    src={imgSrc}
+                    src={resolveBrowserAssetUrl(imgSrc)!}
                     alt={`${obj.name} 3D render preview`}
                     referrerPolicy="no-referrer"
                     className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"

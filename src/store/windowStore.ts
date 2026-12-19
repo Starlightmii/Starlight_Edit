@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { isLocalServerOrigin } from '../utils/runtimeEnv';
 
 export type DockablePanelId = 'library' | 'preview' | 'inspector' | 'timeline' | 'terminal';
 
@@ -203,6 +204,7 @@ export const useWindowStore = create<WindowManagerState>((set, get) => ({
   setProjects: (projects) => set({ projects }),
 
   fetchProjects: async () => {
+    if (!isLocalServerOrigin()) return;
     try {
       const res = await fetch('/api/projects');
       if (!res.ok) return;
@@ -216,6 +218,9 @@ export const useWindowStore = create<WindowManagerState>((set, get) => ({
   },
 
   createProject: async (title, template) => {
+    if (!isLocalServerOrigin()) {
+      return { ok: false, error: 'Project server unavailable in standalone file:// mode' };
+    }
     try {
       const res = await fetch('/api/projects', {
         method: 'POST',
@@ -241,9 +246,13 @@ export const useWindowStore = create<WindowManagerState>((set, get) => ({
   },
 
   switchProjectInCurrentWindow: (projectId) => {
-    if (typeof window !== 'undefined') {
-      const url = buildStudioUrl(projectId, get().soloPanel);
-      window.history.replaceState({}, '', url);
+    if (typeof window !== 'undefined' && isLocalServerOrigin()) {
+      try {
+        const url = buildStudioUrl(projectId, get().soloPanel);
+        window.history.replaceState({}, '', url);
+      } catch {
+        // Ignore history restriction
+      }
     }
     set({ activeProjectId: projectId });
   },

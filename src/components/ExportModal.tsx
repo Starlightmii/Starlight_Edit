@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useEditorStore } from '../store/editorStore';
 import { useWindowStore } from '../store/windowStore';
+import { isLocalServerOrigin } from '../utils/runtimeEnv';
 import {
   buildAgentConnectConfigs,
   buildLaunchCommand,
@@ -36,7 +37,10 @@ import {
   computeExportEstimate,
   type ExportDeliveryPresetId,
 } from '../utils/exportPresets';
-import { buildRangeAwareFfmpegCommand } from '../utils/deliveryExport';
+import {
+  buildRangeAwareFfmpegCommand,
+  resolveEncoderSelection,
+} from '../utils/deliveryExport';
 import { PreflightAuditPanel } from './PreflightAuditPanel';
 import { CreatorDeliverablesPanel } from './CreatorDeliverablesPanel';
 
@@ -120,7 +124,7 @@ export const ExportModal: React.FC = () => {
   }, [open, setExportModalOpen]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || !isLocalServerOrigin()) return;
     let active = true;
     fetch('/api/native/capabilities')
       .then((r) => r.json())
@@ -165,10 +169,10 @@ export const ExportModal: React.FC = () => {
     [activePreset, activeDurationSec],
   );
 
-  const resolvedEncoderLabel =
-    selectedEncoder === 'auto'
-      ? nativeCaps?.recommendedEncoder ?? 'h264_nvenc'
-      : selectedEncoder;
+  const resolvedEncoderLabel = resolveEncoderSelection(
+    selectedEncoder,
+    nativeCaps?.recommendedEncoder,
+  );
 
   const ffmpegCommand = useMemo(
     () =>
@@ -557,7 +561,7 @@ export const ExportModal: React.FC = () => {
                   className="h-7 px-2 rounded-md studio-btn font-mono text-[11px] studio-text focus:outline-none max-w-full"
                 >
                   <option value="auto">
-                    Auto ({nativeCaps?.recommendedEncoder ?? 'h264_nvenc'})
+                    Auto ({nativeCaps?.recommendedEncoder ?? 'libx264'})
                   </option>
                   <option value="h264_nvenc">NVIDIA NVENC (h264_nvenc)</option>
                   <option value="h264_vaapi">Linux VAAPI (h264_vaapi)</option>
@@ -1034,7 +1038,7 @@ export const ExportModal: React.FC = () => {
                         {copiedKey === 'build-cmd' ? 'Copied' : 'Copy'}
                       </button>
                     </div>
-                    <pre className="text-[10px] font-mono studio-text overflow-x-auto select-text">
+                    <pre className="text-[10px] font-mono studio-text whitespace-pre-wrap break-all leading-relaxed select-text">
                       {portableRecipe.buildCommand}
                     </pre>
                   </div>
@@ -1065,8 +1069,8 @@ export const ExportModal: React.FC = () => {
                     </div>
                   </div>
                   <div className="rounded bg-black/25 dark:bg-black/45 border studio-border p-2 space-y-1.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[9px] studio-text-muted truncate">
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="text-[9.5px] studio-text-muted leading-snug">
                         {activeAgentConfig.note}
                       </span>
                       <button
@@ -1077,7 +1081,7 @@ export const ExportModal: React.FC = () => {
                         {copiedKey === 'agent-cfg' ? 'Copied' : 'Copy'}
                       </button>
                     </div>
-                    <pre className="text-[10px] font-mono studio-text overflow-x-auto select-text max-h-[82px]">
+                    <pre className="text-[10px] font-mono studio-text overflow-x-auto select-text max-h-[132px] leading-relaxed">
                       {activeAgentConfig.commandOrSnippet}
                     </pre>
                   </div>

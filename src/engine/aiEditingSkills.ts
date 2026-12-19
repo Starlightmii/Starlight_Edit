@@ -746,10 +746,10 @@ export interface CaptionStylePresetMeta {
 }
 
 export const CAPTION_STYLE_PRESETS: CaptionStylePresetMeta[] = [
-  { id: 'apple_glass', name: 'Apple Glass', detail: 'Frosted cinema dock + karaoke pill' },
-  { id: 'kinetic_bold', name: 'Viral Kinetic', detail: 'Unboxed bold pop captions for Reels' },
-  { id: 'minimal_cinema', name: 'Cinema Minimal', detail: 'A24 clean shadowed theatrical text' },
-  { id: 'neon_broadcast', name: 'Broadcast Bar', detail: 'Editorial ticker bar + accent rail' },
+  { id: 'apple_glass', name: 'Apple Glass', detail: 'Frosted glass look' },
+  { id: 'kinetic_bold', name: 'Viral Kinetic', detail: 'Bold Reels pop-in' },
+  { id: 'minimal_cinema', name: 'Cinema Minimal', detail: 'Clean cinema type' },
+  { id: 'neon_broadcast', name: 'Broadcast Bar', detail: 'Ticker glow rail' },
 ];
 
 export function applyCaptionStylePreset(

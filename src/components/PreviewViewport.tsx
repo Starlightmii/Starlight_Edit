@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { resolveBrowserAssetUrl } from '../utils/runtimeEnv';
 import {
   Activity,
   ArrowLeft,
@@ -666,10 +667,6 @@ export const PreviewViewport: React.FC<{ isFloating?: boolean }> = ({ isFloating
       {(prefs.showMonitorHud || theaterMode) && (
         <div className="h-8 px-2.5 sm:px-3.5 border-b studio-border flex items-center justify-between text-[11px] font-mono tabular-nums studio-text-muted shrink-0 select-none gap-1.5 sm:gap-2">
           <div className="flex items-center gap-1.5 min-w-0 overflow-hidden">
-            <span className="hidden sm:inline studio-text font-medium truncate max-w-[128px]" data-testid="monitor-project-title">
-              {project.project.title}
-            </span>
-            <span className="hidden sm:inline opacity-35 shrink-0">·</span>
             <span className="studio-accent-text font-semibold shrink-0" data-testid="timecode-readout">
               {formattedClock}
             </span>
@@ -694,7 +691,7 @@ export const PreviewViewport: React.FC<{ isFloating?: boolean }> = ({ isFloating
                       const found = markers.find((m) => m.id === e.target.value);
                       if (found) jumpToChapter(found.timeSec);
                     }}
-                    className="h-5 w-[116px] max-w-[116px] px-1 rounded studio-ghost text-[10px] font-mono cursor-pointer focus:outline-none truncate"
+                    className="h-5 w-[156px] max-w-[180px] px-1 rounded studio-ghost text-[10px] font-mono cursor-pointer focus:outline-none truncate"
                   >
                     {markers.map((m) => (
                       <option key={m.id} value={m.id} className="dark:bg-[#141417] bg-white dark:text-zinc-100 text-zinc-900">
@@ -792,25 +789,40 @@ export const PreviewViewport: React.FC<{ isFloating?: boolean }> = ({ isFloating
         >
           <div className="flex items-center justify-between gap-2 text-[10px]">
             <div className="flex items-center gap-2 min-w-0">
-              <span className="font-semibold studio-text tracking-tight">Storyboard Studio</span>
+              <StoryboardStripIcon className="w-3.5 h-3.5 studio-accent-text shrink-0" />
+              <span className="text-[11px] font-semibold studio-text tracking-normal whitespace-nowrap">
+                Storyboard Studio
+              </span>
               <span
                 data-testid="storyboard-scene-count"
-                className="font-mono tabular-nums px-1.5 py-0.5 rounded glass-well border studio-border studio-text-muted"
+                className="font-mono tabular-nums px-1.5 py-0.5 rounded glass-well border studio-border studio-text-muted whitespace-nowrap"
               >
                 {storyboardScenes.length} Scenes · {project.project.durationSec.toFixed(1)}s
               </span>
               <span className="hidden md:inline studio-text-muted truncate">
-                Reorder, duplicate or ripple-delete full multi-track scene blocks (BGM preserved)
+                Click card to seek · Reorder, duplicate or ripple-delete blocks
               </span>
             </div>
-            {storyboardNotice && (
-              <span
-                data-testid="storyboard-notice"
-                className="font-mono text-[9.5px] studio-accent-text shrink-0"
+            <div className="flex items-center gap-2 shrink-0">
+              {storyboardNotice && (
+                <span
+                  data-testid="storyboard-notice"
+                  className="font-mono text-[9.5px] studio-accent-text shrink-0"
+                >
+                  {storyboardNotice}
+                </span>
+              )}
+              <button
+                type="button"
+                data-testid="storyboard-close-btn"
+                onClick={() => setStoryboardOpen(false)}
+                aria-label="Close Storyboard Studio Strip"
+                title="Hide Storyboard Strip"
+                className="h-5 w-5 rounded studio-ghost flex items-center justify-center shrink-0"
               >
-                {storyboardNotice}
-              </span>
-            )}
+                <X className="w-3 h-3" />
+              </button>
+            </div>
           </div>
 
           <div className="overflow-x-auto no-scrollbar pb-0.5">
@@ -888,9 +900,9 @@ export const PreviewViewport: React.FC<{ isFloating?: boolean }> = ({ isFloating
                       className="relative h-[52px] w-full bg-zinc-950 overflow-hidden text-left block"
                       title={`Jump to Scene ${scene.code}: ${scene.label} (${scene.startSec.toFixed(1)}s)`}
                     >
-                      {scene.bannerSrc ? (
+                      {resolveBrowserAssetUrl(scene.bannerSrc) ? (
                         <img
-                          src={scene.bannerSrc}
+                          src={resolveBrowserAssetUrl(scene.bannerSrc)!}
                           alt={`${scene.code} ${scene.label} scene banner`}
                           referrerPolicy="no-referrer"
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
@@ -907,13 +919,13 @@ export const PreviewViewport: React.FC<{ isFloating?: boolean }> = ({ isFloating
                         className="absolute inset-0 pointer-events-none"
                         style={{
                           background:
-                            'linear-gradient(180deg, rgba(0,0,0,0.08) 0%, rgba(0,0,0,0.32) 55%, rgba(0,0,0,0.84) 100%)',
+                            'linear-gradient(180deg, rgba(0,0,0,0.68) 0%, rgba(0,0,0,0.16) 40%, rgba(0,0,0,0.88) 100%)',
                         }}
                       />
-                      <span className="absolute top-1 left-1.5 font-mono text-[9px] font-semibold text-white/90 drop-shadow">
+                      <span className="absolute top-1 left-1 px-1 py-[1px] rounded bg-black/55 backdrop-blur-[2px] border border-white/10 font-mono text-[8.5px] font-semibold text-white/95 leading-none">
                         {scene.code}
                       </span>
-                      <span className="absolute top-1 right-1.5 font-mono text-[8.5px] text-white/80 tabular-nums drop-shadow">
+                      <span className="absolute top-1 right-1 px-1 py-[1px] rounded bg-black/55 backdrop-blur-[2px] border border-white/10 font-mono text-[8.5px] text-white/90 tabular-nums leading-none">
                         {scene.durationSec.toFixed(1)}s
                       </span>
                       <span className="absolute bottom-1 left-1.5 right-1.5 text-[10px] font-medium text-white truncate drop-shadow">
@@ -1514,8 +1526,8 @@ export const PreviewViewport: React.FC<{ isFloating?: boolean }> = ({ isFloating
 
         {/* Optional Live Floating Broadcast Scopes Overlay */}
         {showScopesOverlay && (
-          <div className="mt-1 mx-2 mb-1 md:mt-0 md:mx-0 md:mb-0 md:absolute md:top-3 md:right-3 z-20 md:w-[236px] glass-capsule rounded-lg p-2 shadow-xl">
-            <VideoScopesPanel compact />
+          <div className="mt-1 mx-2 mb-1 md:mt-0 md:mx-0 md:mb-0 md:absolute md:top-3 md:right-3 z-20 md:w-[244px] glass-capsule rounded-lg p-2 shadow-xl">
+            <VideoScopesPanel compact onClose={toggleScopesOverlay} />
           </div>
         )}
 

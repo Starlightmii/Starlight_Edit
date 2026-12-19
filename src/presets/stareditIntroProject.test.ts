@@ -2,7 +2,13 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseProjectDocument } from '../schema/projectSchema';
 import { validateTimeline } from '../schema/validator';
-import { computeAudioClipPlaybackParams, computeDialogueDuckIntervals } from '../engine/audioEngine';
+import {
+  computeAudioClipPlaybackParams,
+  computeDialogueDuckIntervals,
+  computeSfxSafetyGain,
+  shouldUseProceduralBgmFallback,
+  synthesizeSfxWav,
+} from '../engine/audioEngine';
 import { createStarEditIntroProject, STAREDIT_INTRO_CHAPTERS } from './stareditIntroProject';
 
 describe('StarEdit Studio App Showcase Demo Project Preset', () => {
@@ -31,9 +37,9 @@ describe('StarEdit Studio App Showcase Demo Project Preset', () => {
     const voiceTrack = intro.tracks.find((t) => t.id === 'track_voice');
     const sfxTrack = intro.tracks.find((t) => t.id === 'track_sfx');
 
-    assert.ok(bgTrack && bgTrack.clips.length === 6);
+    assert.ok(bgTrack && bgTrack.clips.length === 7);
     assert.ok(platesTrack && platesTrack.clips.length === 7);
-    assert.ok(stage3dTrack && stage3dTrack.clips.length === 6);
+    assert.ok(stage3dTrack && stage3dTrack.clips.length === 7);
     assert.ok(mographTrack && mographTrack.clips.length === 7);
     assert.ok(hudTrack && hudTrack.clips.length === 7);
     assert.ok(captionsTrack && captionsTrack.clips.length === 7);
@@ -115,5 +121,109 @@ describe('StarEdit Studio App Showcase Demo Project Preset', () => {
     const duckIntervals = computeDialogueDuckIntervals(intro);
     assert.equal(duckIntervals.length, 7);
     assert.ok(duckIntervals[0].startSec >= 0.1 && duckIntervals[0].endSec <= 8.4);
+  });
+
+  it('never falls back to procedural tu-tu BGM for file-backed tracks and ducks/balances cinema SFX cleanly', () => {
+    const intro = createStarEditIntroProject();
+    const bgmClip = intro.tracks.find((t) => t.id === 'track_bgm')!.clips[0];
+    const bgmAsset = intro.assets.find((a) => a.id === bgmClip.assetId);
+    assert.ok(bgmAsset);
+
+    // Real MP3/WAV/data assets must NEVER trigger the procedural BGM synth while loading or decoding
+    assert.equal(shouldUseProceduralBgmFallback(false, bgmAsset!.path), false);
+    assert.equal(shouldUseProceduralBgmFallback(true, bgmAsset!.path), false);
+    assert.equal(shouldUseProceduralBgmFallback(false, 'data:audio/mp3;base64,AAA='), false);
+    assert.equal(shouldUseProceduralBgmFallback(false, '/api/assets/file/track.mp3'), false);
+    // Explicit procedural:// tracks may still synthesize ambient backing
+    assert.equal(shouldUseProceduralBgmFallback(false, 'procedural://bgm/ambient'), true);
+    assert.equal(shouldUseProceduralBgmFallback(true, 'procedural://bgm/ambient'), false);
+
+    // SFX gain staging ducks under dialogue and keeps micro-clicks delicate
+    const tickIdle = computeSfxSafetyGain(-5.0, -7.5, 'ui_tick', false);
+    const tickDuringVo = computeSfxSafetyGain(-5.0, -7.5, 'ui_tick', true);
+    const dropIdle = computeSfxSafetyGain(-1.5, -7.5, 'sub_drop', false);
+    assert.ok(tickDuringVo < tickIdle, 'SFX should duck while dialogue is active');
+    assert.ok(tickIdle < dropIdle, 'UI micro-clicks should sit softer than cinema sub impacts');
+    assert.ok(dropIdle <= 0.32, 'SFX peak gain stays broadcast-safe');
+
+    // Demo SFX track uses short crisp tactile clicks and balanced bus level
+    const sfxTrack = intro.tracks.find((t) => t.id === 'track_sfx')!;
+    assert.ok(sfxTrack.gainDb <= -6.0);
+    const ticks = sfxTrack.clips.filter((c) => c.assetId === 'intro_sfx_tick');
+    assert.ok(ticks.length > 0 && ticks.every((c) => c.durationSec <= 0.18));
+
+    // All 4 offline WAV presets produce valid non-empty RIFF/WAVE payloads
+    for (const preset of ['sub_drop', 'whoosh', 'ui_tick', 'glitch_riser'] as const) {
+      const dur = preset === 'ui_tick' ? 0.14 : 0.8;
+      const wav = synthesizeSfxWav(preset, dur, 11025);
+      assert.ok(wav.bytes.length > 44 + 1000, `${preset} WAV too short`);
+      assert.ok(wav.dataUrl.startsWith('data:audio/wav;base64,'));
+    }
+  });
+
+  it('showcases all 4 3D optical stages, synced signature transitions, natural BGM outro, and studio mastering EQ', () => {
+    const intro = createStarEditIntroProject();
+    const bgTrack = intro.tracks.find((t) => t.id === 'track_bg')!;
+    const platesTrack = intro.tracks.find((t) => t.id === 'track_plates')!;
+    const stage3dTrack = intro.tracks.find((t) => t.id === 'track_3d')!;
+    const mographTrack = intro.tracks.find((t) => t.id === 'track_mograph')!;
+    const bgmOutro = intro.tracks.find((t) => t.id === 'track_bgm')!.clips[1];
+
+    // All 4 distinct 3D presets appear across the 6 chapters
+    const used3d = new Set(stage3dTrack.clips.map((c) => c.scene3dPreset));
+    assert.deepEqual(
+      used3d,
+      new Set(['extruded_title_3d', 'particle_nebula', 'orbital_torus', 'crystalline_monolith']),
+    );
+
+    // Every WebGL2 background cut uses a matching transition on the foreground cinema plate
+    const plateTransitions = new Set<string>();
+    for (const bgClip of bgTrack.clips) {
+      if (!bgClip.transitionOut) continue;
+      const cutTime = bgClip.startSec + bgClip.durationSec;
+      const plate = platesTrack.clips.find((p) => Math.abs(p.startSec + p.durationSec - cutTime) < 0.05);
+      assert.ok(plate && plate.transitionOut);
+      assert.equal(plate.transitionOut.type, bgClip.transitionOut.type);
+      plateTransitions.add(plate.transitionOut.type);
+    }
+    assert.ok(plateTransitions.size >= 4, 'Expected diverse signature transitions across acts');
+
+    // Jade Horizon outro uses the real tail of the 63.84s MP3 (no jarring restart from 0.0s)
+    assert.ok((bgmOutro.sourceOffsetSec ?? 0) >= 50);
+    assert.ok((bgmOutro.sourceOffsetSec ?? 0) + bgmOutro.durationSec <= 63.84);
+
+    // All mid-film walkthrough & KPI cards animate smoothly in and out via opacity keyframes
+    const midCards = mographTrack.clips.filter(
+      (c) => c.templateId === 'studio_ui_walkthrough' || c.templateId === 'kpi_metric_cards',
+    );
+    assert.ok(midCards.every((c) => (c.keyframes?.['transform.opacity']?.length ?? 0) >= 4));
+
+    // All 7 Cinema Plates use smooth Steadicam drift rotation & keyframed scale/opacity
+    assert.ok(
+      platesTrack.clips.every(
+        (c) =>
+          (c.keyframes?.['transform.rotationDeg']?.length ?? 0) >= 2 &&
+          (c.keyframes?.['transform.opacity']?.length ?? 0) >= 3,
+      ),
+    );
+
+    // Beat drop plate pairs optical bloom with beat-triggered chromatic aberration
+    const dropPlate = platesTrack.clips.find((c) => c.id === 'intro_plate_6_prism');
+    assert.ok(dropPlate?.effects?.some((e) => e.type === 'optical_bloom' && e.enabled));
+    assert.ok(dropPlate?.effects?.some((e) => e.type === 'chromatic_glitch' && e.triggerSecs?.includes(0.02)));
+
+    // All 7 3D Optical Stage clips feature keyframed scale & opacity arcs with spatial framing
+    assert.ok(
+      stage3dTrack.clips.every(
+        (c) =>
+          (c.keyframes?.['transform.scale']?.length ?? 0) >= 3 &&
+          (c.keyframes?.['transform.opacity']?.length ?? 0) >= 4,
+      ),
+    );
+    const sfxTrack = intro.tracks.find((t) => t.id === 'track_sfx')!;
+    assert.ok(sfxTrack.clips.length >= 19);
+
+    // Studio 4-band mastering EQ is enabled cleanly
+    assert.equal(intro.audioMaster.eq?.enabled, true);
   });
 });

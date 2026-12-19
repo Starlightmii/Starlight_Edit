@@ -29,6 +29,24 @@ test('scopeStats — detects safe mid-gray, dark/crushed, and clipped broadcast 
   const darkStats = analyzeFrameExposure(dark);
   assert.equal(darkStats.crushedPct, 100);
   assert.equal(darkStats.status, 'dark');
+
+  // Dark cinema title frame with ~1% crisp white typography (must NOT trigger false CLIP alarm)
+  const titleOverDark = new Uint8ClampedArray(100 * 4);
+  for (let i = 0; i < 100; i++) {
+    const v = i === 0 ? 255 : 28;
+    titleOverDark[i * 4] = v;
+    titleOverDark[i * 4 + 1] = v;
+    titleOverDark[i * 4 + 2] = v;
+    titleOverDark[i * 4 + 3] = 255;
+  }
+  const titleStats = analyzeFrameExposure(titleOverDark);
+  assert.equal(titleStats.clippedPct, 1);
+  assert.equal(titleStats.status, 'safe');
+
+  // Over-bright daylight frame with hot highlights
+  const hotFrame = new Uint8ClampedArray([242, 242, 242, 255, 195, 195, 195, 255]);
+  const hotStats = analyzeFrameExposure(hotFrame);
+  assert.equal(hotStats.status, 'hot');
 });
 
 test('scopeStats — maps broadcast False Color IRE bands and cycles exposure assist cleanly', () => {

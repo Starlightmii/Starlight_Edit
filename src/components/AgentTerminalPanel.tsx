@@ -21,6 +21,7 @@ import { parseProjectDocument, type StarEditProject } from '../schema/projectSch
 import { getAiProviderPayload, TERMINAL_THEMES, useSettingsStore } from '../store/settingsStore';
 import { useWindowStore } from '../store/windowStore';
 import { EjectPanelIcon } from './StudioIcons';
+import { isLocalServerOrigin } from '../utils/runtimeEnv';
 
 interface ToolChip {
   name: string;
@@ -81,12 +82,12 @@ function makeInitialEntries(displayCwd: string): TerminalEntry[] {
     {
       id: `boot-${Date.now()}`,
       kind: 'banner',
-      text: `Global Studio Shell · ${displayCwd} · cross-project navigation, code ., and live MCP sync`,
+      text: `Studio Shell · ${displayCwd} · MCP live sync`,
     },
     {
       id: `tip-${Date.now() + 1}`,
       kind: 'output',
-      text: 'Navigate anywhere (cd .., ls, mkdir, tree), open files (code . / code <file>), or launch opencode / claude / gemini / codex inside any folder.',
+      text: 'Commands: cd .., ls, mkdir, tree, code . or launch opencode / claude / gemini / codex.',
     },
   ];
 }
@@ -147,6 +148,7 @@ export const AgentTerminalPanel: React.FC<WorkspaceTerminalProps> = ({
   const activeTab = tabs.find((t) => t.id === activeTabId) ?? tabs[0];
 
   const loadExplorerDir = useCallback(async (relDir: string) => {
+    if (!isLocalServerOrigin()) return;
     try {
       const res = await fetch(`/api/terminal/ls?cwd=${encodeURIComponent(relDir)}`);
       if (!res.ok) return;

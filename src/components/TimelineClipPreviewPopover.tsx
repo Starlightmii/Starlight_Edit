@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { createPortal } from 'react-dom';
+import { resolveBrowserAssetUrl } from '../utils/runtimeEnv';
 import type { Clip, Track } from '../schema/projectSchema';
 import { generateWaveformPeaks } from '../engine/audioEngine';
 import type { ClipDetailSummary } from '../utils/timelineDetails';
@@ -87,9 +88,9 @@ export const TimelineClipPreviewPopover: React.FC<TimelineClipPreviewPopoverProp
         style={{ background: visual.fallbackGradient }}
       >
         {/* Artwork / Media Plate / Shader / 3D Preview */}
-        {visual.thumbnailUrl && (
+        {resolveBrowserAssetUrl(visual.thumbnailUrl) && (
           <img
-            src={visual.thumbnailUrl}
+            src={resolveBrowserAssetUrl(visual.thumbnailUrl)!}
             alt=""
             referrerPolicy="no-referrer"
             draggable={false}

@@ -87,17 +87,63 @@ export interface NativeExportResult {
   message: string;
 }
 
+const WINDOWS_RESERVED_BASENAMES = new Set([
+  'CON',
+  'PRN',
+  'AUX',
+  'NUL',
+  'COM1',
+  'COM2',
+  'COM3',
+  'COM4',
+  'COM5',
+  'COM6',
+  'COM7',
+  'COM8',
+  'COM9',
+  'LPT1',
+  'LPT2',
+  'LPT3',
+  'LPT4',
+  'LPT5',
+  'LPT6',
+  'LPT7',
+  'LPT8',
+  'LPT9',
+]);
+
 export function sanitizeFilename(raw: string): string {
-  const base = path.basename(raw).trim().replace(/[^a-zA-Z0-9._-]/g, '_');
-  const collapsed = base.replace(/_+/g, '_').replace(/^\.+/, '');
-  return collapsed || `asset_${Date.now()}.bin`;
+  // Handle both POSIX `/` and Windows `\` separators regardless of host OS
+  const lastSep = Math.max(raw.lastIndexOf('/'), raw.lastIndexOf('\\'));
+  const rawBase = lastSep >= 0 ? raw.slice(lastSep + 1) : raw;
+  const cleaned = rawBase
+    .trim()
+    .replace(/[^a-zA-Z0-9._-]/g, '_')
+    .replace(/_+/g, '_')
+    .replace(/^\.+/, '')
+    .replace(/[. ]+$/, '');
+  if (!cleaned) return `asset_${Date.now()}.bin`;
+
+  const dotIdx = cleaned.indexOf('.');
+  const stem = dotIdx >= 0 ? cleaned.slice(0, dotIdx) : cleaned;
+  const ext = dotIdx >= 0 ? cleaned.slice(dotIdx) : '';
+  if (WINDOWS_RESERVED_BASENAMES.has(stem.toUpperCase())) {
+    return `file_${stem}${ext}`;
+  }
+  return cleaned;
 }
 
-export function resolveConfinedPath(rootDir: string, ...segments: string[]): string {
+export function resolveConfinedPath(
+  rootDir: string,
+  ...segments: string[]
+): string {
   const resolvedRoot = path.resolve(rootDir);
   const candidate = path.resolve(resolvedRoot, ...segments);
-  const prefix = resolvedRoot.endsWith(path.sep) ? resolvedRoot : `${resolvedRoot}${path.sep}`;
-  if (candidate !== resolvedRoot && !candidate.startsWith(prefix)) {
+  const isWin = process.platform === 'win32';
+  const rootCmp = isWin ? resolvedRoot.toLowerCase() : resolvedRoot;
+  const candCmp = isWin ? candidate.toLowerCase() : candidate;
+  const prefix = rootCmp.endsWith(path.sep) ? rootCmp : `${rootCmp}${path.sep}`;
+  if (candCmp !== rootCmp && !candCmp.startsWith(prefix)) {
     throw new Error('Path traversal outside workspace root rejected');
   }
   return candidate;
@@ -179,6 +225,7 @@ export async function probeNativeCapabilities(workspaceRoot: string): Promise<Na
     const { stdout: verOut } = await execFileAsync('ffmpeg', ['-version'], {
       timeout: 3000,
       shell: false,
+      windowsHide: true,
     });
     ffmpegAvailable = true;
     ffmpegVersion = verOut.split('\n')[0]?.trim() ?? 'ffmpeg detected';
@@ -186,16 +233,36 @@ export async function probeNativeCapabilities(workspaceRoot: string): Promise<Na
     const { stdout: encOut } = await execFileAsync('ffmpeg', ['-hide_banner', '-encoders'], {
       timeout: 3000,
       shell: false,
+      windowsHide: true,
     });
-    const candidates = ['h264_nvenc', 'hevc_nvenc', 'h264_vaapi', 'h264_amf', 'h264_videotoolbox', 'libx264'];
-    availableEncoders = candidates.filter((enc) => encOut.includes(enc));
+    const hwCandidates = ['h264_nvenc', 'hevc_nvenc', 'h264_vaapi', 'h264_amf', 'h264_videotoolbox'].filter((enc) =>
+      encOut.includes(enc),
+    );
+    const verifiedHw = await Promise.all(
+      hwCandidates.map(async (enc) => {
+        try {
+          await execFileAsync(
+            'ffmpeg',
+            ['-v', 'error', '-f', 'lavfi', '-i', 'color=c=black:s=64x64:d=0.04', '-frames:v', '1', '-c:v', enc, '-f', 'null', '-'],
+            { timeout: 1500, shell: false, windowsHide: true },
+          );
+          return enc;
+        } catch {
+          return null;
+        }
+      }),
+    );
+    availableEncoders = verifiedHw.filter((enc): enc is string => enc !== null);
+    if (encOut.includes('libx264')) {
+      availableEncoders.push('libx264');
+    }
   } catch {
     ffmpegAvailable = false;
   }
 
   let rustToolchainAvailable = false;
   try {
-    await execFileAsync('rustc', ['--version'], { timeout: 2000, shell: false });
+    await execFileAsync('rustc', ['--version'], { timeout: 2000, shell: false, windowsHide: true });
     rustToolchainAvailable = true;
   } catch {
     rustToolchainAvailable = false;
@@ -266,7 +333,7 @@ export async function runNativeFfmpegExport(
   }
 
   try {
-    await execFileAsync('ffmpeg', args, { timeout: 60_000, shell: false });
+    await execFileAsync('ffmpeg', args, { timeout: 60_000, shell: false, windowsHide: true });
     const stat = fs.statSync(outputPath);
     return {
       ok: true,
@@ -283,7 +350,7 @@ export async function runNativeFfmpegExport(
     if (encoderUsed !== 'libx264' && caps.availableEncoders.includes('libx264')) {
       const fallbackArgs = buildNativeFfmpegArgs(opts, 'libx264', outputPath);
       try {
-        await execFileAsync('ffmpeg', fallbackArgs, { timeout: 60_000, shell: false });
+        await execFileAsync('ffmpeg', fallbackArgs, { timeout: 60_000, shell: false, windowsHide: true });
         const stat = fs.statSync(outputPath);
         return {
           ok: true,

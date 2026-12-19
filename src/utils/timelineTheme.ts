@@ -91,6 +91,7 @@ export const SCENE3D_PREVIEW_IMAGES: Record<string, string> = {
   orbital_torus: '/src/assets/images/stage_3d_torus_1796923513715.jpg',
   particle_nebula: '/src/assets/images/stage_3d_particles_1796924936465.jpg',
   crystalline_monolith: '/src/assets/images/stage_3d_monolith_1796924937309.jpg',
+  extruded_title_3d: '/src/assets/images/stage_3d_torus_1796923513715.jpg',
 };
 
 const SHADER_PREVIEW_GRADIENTS: Record<string, string> = {

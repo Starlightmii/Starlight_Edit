@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { isLocalServerOrigin } from '../utils/runtimeEnv';
 import {
   type AspectRatioKey,
   type Asset,
@@ -272,6 +273,7 @@ async function syncProjectToServer(project: StarEditProject): Promise<void> {
     // BroadcastChannel optional
   }
 
+  if (!isLocalServerOrigin()) return;
   try {
     await fetch(`/api/state?project=${encodeURIComponent(activeProjectId)}`, {
       method: 'PUT',

@@ -157,9 +157,9 @@ export function analyzeFrameExposure(rgba: ArrayLike<number>): FrameExposureStat
   const clippedPct = Number(((clipped / pixelCount) * 100).toFixed(1));
 
   let status: ExposureStatus = 'safe';
-  if (clippedPct >= 3 || peak >= 99.2) {
+  if (clippedPct >= 3 || (clippedPct >= 1.8 && peak >= 99.5)) {
     status = 'clipped';
-  } else if (peak >= 90 || avgIre >= 74) {
+  } else if ((peak >= 94 && avgIre >= 22) || avgIre >= 74) {
     status = 'hot';
   } else if (avgIre < 10 && crushedPct > 70) {
     status = 'dark';

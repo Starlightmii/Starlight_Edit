@@ -112,7 +112,7 @@ export const SfxAudioStudioPanel: React.FC = () => {
           </button>
         </div>
 
-        <div className="grid grid-cols-2 gap-1.5">
+        <div className="grid grid-cols-[minmax(0,0.88fr)_minmax(0,1.35fr)] gap-1.5">
           <select
             aria-label="Vocal speaker cast"
             value={vocalSpeaker}
@@ -123,8 +123,8 @@ export const SfxAudioStudioPanel: React.FC = () => {
             }}
             className="w-full min-w-0 h-6 px-1.5 rounded-md glass-well border studio-border studio-text text-[10px] font-mono outline-none"
           >
-            <option value="ALEX · HOST">ALEX · HOST</option>
-            <option value="NOVA · DESIGN">NOVA · DESIGN</option>
+            <option value="ALEX · HOST">Alex · Host</option>
+            <option value="NOVA · DESIGN">Nova · Design</option>
           </select>
           <select
             aria-label="AI TTS voice"

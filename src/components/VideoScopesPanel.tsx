@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { X } from 'lucide-react';
 import { useEditorStore } from '../store/editorStore';
 import { analyzeFrameExposure, type FrameExposureStats } from '../utils/scopeStats';
 
@@ -6,6 +7,7 @@ export type ScopeMode = 'parade' | 'waveform' | 'vectorscope' | 'histogram';
 
 interface VideoScopesPanelProps {
   compact?: boolean;
+  onClose?: () => void;
 }
 
 const VECTORSCOPE_TARGETS: Array<{ label: string; angleDeg: number; color: string }> = [
@@ -22,7 +24,10 @@ const VECTORSCOPE_TARGETS: Array<{ label: string; angleDeg: number; color: strin
  * Color Vectorscope, Histogram) + live Rec.709 IRE exposure telemetry sampled directly
  * from the active preview canvas.
  */
-export const VideoScopesPanel: React.FC<VideoScopesPanelProps> = ({ compact = false }) => {
+export const VideoScopesPanel: React.FC<VideoScopesPanelProps> = ({
+  compact = false,
+  onClose,
+}) => {
   const [mode, setMode] = useState<ScopeMode>('parade');
   const [stats, setStats] = useState<FrameExposureStats | null>(null);
   const scopeCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -30,12 +35,23 @@ export const VideoScopesPanel: React.FC<VideoScopesPanelProps> = ({ compact = fa
 
   const previewCanvasEl = useEditorStore((s) => s.previewCanvasEl);
   const currentTimeSec = useEditorStore((s) => s.currentTimeSec);
+  const isPlaying = useEditorStore((s) => s.isPlaying);
   const project = useEditorStore((s) => s.project);
   const lastRenderMetrics = useEditorStore((s) => s.lastRenderMetrics);
   const exposureAssistMode = useEditorStore((s) => s.exposureAssistMode);
   const setExposureAssistMode = useEditorStore((s) => s.setExposureAssistMode);
+  const lastSampleAtRef = useRef<number>(0);
+  const lastModeRef = useRef<ScopeMode>(mode);
 
   useEffect(() => {
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const modeChanged = lastModeRef.current !== mode;
+    if (isPlaying && !modeChanged && now - lastSampleAtRef.current < 110) {
+      return;
+    }
+    lastSampleAtRef.current = now;
+    lastModeRef.current = mode;
+
     const scopeCanvas = scopeCanvasRef.current;
     if (!scopeCanvas) return;
     const ctx = scopeCanvas.getContext('2d');
@@ -211,7 +227,7 @@ export const VideoScopesPanel: React.FC<VideoScopesPanelProps> = ({ compact = fa
     } catch {
       // Skip frame if canvas is temporarily unavailable
     }
-  }, [previewCanvasEl, currentTimeSec, project, lastRenderMetrics, mode]);
+  }, [previewCanvasEl, currentTimeSec, isPlaying, project, lastRenderMetrics, mode]);
 
   const statusTone =
     stats?.status === 'clipped'
@@ -237,27 +253,41 @@ export const VideoScopesPanel: React.FC<VideoScopesPanelProps> = ({ compact = fa
         <span className="text-[11px] font-medium studio-text whitespace-nowrap">
           {compact ? 'Scopes' : 'Broadcast Scopes'}
         </span>
-        <div className="flex items-center gap-0.5 glass-well p-0.5 rounded-md">
-          {(
-            [
-              { id: 'parade', label: 'RGB' },
-              { id: 'waveform', label: 'Luma' },
-              { id: 'vectorscope', label: 'Vec' },
-              { id: 'histogram', label: 'Hist' },
-            ] as const
-          ).map((item) => (
+        <div className="flex items-center gap-1">
+          <div className="flex items-center gap-0.5 glass-well p-0.5 rounded-md">
+            {(
+              [
+                { id: 'parade', label: 'RGB' },
+                { id: 'waveform', label: 'Luma' },
+                { id: 'vectorscope', label: 'Vec' },
+                { id: 'histogram', label: 'Hist' },
+              ] as const
+            ).map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                data-testid={`scope-mode-${item.id}`}
+                onClick={() => setMode(item.id)}
+                className={`px-1.5 py-0.5 rounded text-[10px] font-mono transition-colors ${
+                  mode === item.id ? 'studio-accent-active border' : 'studio-ghost border border-transparent'
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+          {onClose && (
             <button
-              key={item.id}
               type="button"
-              data-testid={`scope-mode-${item.id}`}
-              onClick={() => setMode(item.id)}
-              className={`px-1.5 py-0.5 rounded text-[10px] font-mono transition-colors ${
-                mode === item.id ? 'studio-accent-active border' : 'studio-ghost border border-transparent'
-              }`}
+              data-testid="close-monitor-scopes-btn"
+              onClick={onClose}
+              aria-label="Close Broadcast Scopes HUD"
+              title="Close Scopes HUD"
+              className="h-5 w-5 rounded studio-ghost flex items-center justify-center shrink-0"
             >
-              {item.label}
+              <X className="w-3 h-3" />
             </button>
-          ))}
+          )}
         </div>
       </div>
 
@@ -283,7 +313,18 @@ export const VideoScopesPanel: React.FC<VideoScopesPanelProps> = ({ compact = fa
             PK <strong className="studio-text">{stats.peakIre.toFixed(0)}</strong>
           </span>
           <span className="studio-text-muted">
-            CL <strong className={stats.clippedPct > 0 ? 'text-rose-500' : 'studio-text'}>{stats.clippedPct.toFixed(0)}%</strong>
+            CL{' '}
+            <strong
+              className={
+                stats.status === 'clipped'
+                  ? 'text-rose-500'
+                  : stats.clippedPct > 0
+                    ? 'text-amber-400'
+                    : 'studio-text'
+              }
+            >
+              {stats.clippedPct.toFixed(0)}%
+            </strong>
           </span>
           <span className={`font-semibold tracking-wider ${statusTone}`}>{statusLabel}</span>
         </div>

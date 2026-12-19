@@ -1,0 +1,207 @@
+=============================================================================
+ StarEdit — FULL ERROR REPORT (Chrome + WebGPU + Rust backend + System)
+ Collected: 2026-12-19 04:05 IST · by pi agent
+ For: fix agent (GitHub: Starlightmii/Starlight_Edit — Ai Enabled & Rust Backend Video Editor)
+=============================================================================
+
+## 0. CONTEXT
+- App: StarEdit Studio v2.0 (portable single-file: React+TS GPU editor + local server)
+- Runtime files: ~/Downloads/staredit-linux-portable.sh (6.2M, embedded python3 server)
+               ~/Downloads/staredit-studio-web.html (4.6M, built React SPA, 787 lines)
+- Server: python3 on 127.0.0.1:3000, log: /tmp/staredit.log
+- Browser: Chromium 159.0.8154.58 (Arch), app mode, profile ~/.config/staredit-chromium
+           launch: ~/.local/bin/staredit-chromium (forces --ozone-platform=x11)
+- GPU: NVIDIA GeForce RTX 3050 6GB Laptop, driver 620.85.02, render nodes D128(iGPU)/D129(NVIDIA)
+- Compositor: Hyprland 0.57.2 (currently in SAFE-MODE after crash; see System section)
+
+## 1. CHROME / BROWSER ERRORS (live log /tmp/staredit-chrome-full.log)
+-----------------------------------------------------------------------------
+[1241252:1241252:1219/040332.848797:WARNING:chrome/browser/signin/account_consistency_mode_manager.cc:74] Desktop Identity Consistency cannot be enabled as no OAuth client ID and client secret have been configured.
+[1241252:1241252:1219/040333.226956:WARNING:components/dbus/xdg/portal.cc:166] Failed to register with org.freedesktop.host.portal.Registry
+[1241252:1241252:1219/040333.227773:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.Properties.Get: object_path= /org/freedesktop/portal/desktop: org.freedesktop.DBus.Error.InvalidArgs: No such interface “org.freedesktop.portal.Inhibit”
+[1241294:1241294:1219/040333.565064:WARNING:sandbox/policy/linux/sandbox_linux.cc:406] InitializeSandbox() called with multiple threads in process gpu-process.
+[1241252:1241252:1219/040336.399184:INFO:CONSOLE:0] "No available adapters.", source: http://127.0.0.1:3000/ (0)
+[1241252:1241252:1219/040347.455710:INFO:CONSOLE:0] "Autofocus processing was blocked because a document already has a focused element.", source: devtools://devtools/bundled/devtools_app.html?remoteBase=https://chrome-devtools-frontend.appspot.com/serve_file/@dddaafb376caed960222ec039fe068737c3bb2db/&targetType=tab (0)
+
+Historical (pre-restart launch attempt, kept as evidence):
+[806792:806792:1219/035407.755725:ERROR:ui/ozone/platform/wayland/gpu/wayland_surface_factory.cc:248] '--ozone-platform=wayland' is not compatible with Vulkan. Consider switching to '--ozone-platform=x11' or disabling Vulkan
+[806884:806884:1219/035408.337093:ERROR:ui/ozone/platform/wayland/gpu/wayland_surface_factory.cc:248] '--ozone-platform=wayland' is not compatible with Vulkan. Consider switching to '--ozone-platform=x11' or disabling Vulkan
+[806911:806911:1219/035408.825847:ERROR:ui/ozone/platform/wayland/gpu/wayland_surface_factory.cc:248] '--ozone-platform=wayland' is not compatible with Vulkan. Consider switching to '--ozone-platform=x11' or disabling Vulkan
+
+Chrome findings:
+  [C1] CONSOLE 'No available adapters.' — navigator.gpu.requestAdapter() returns
+       null. App falls back to WebGL2 (adapterLabel='WebGPU unavailable').
+       Cause: WebGPU not enabled for this profile/flags. Fix: add
+       --enable-features=Vulkan,UseSkiaRenderer or --enable-unsafe-webgpu,
+       or enable webgpu in chromium://flags. Note the wayland-ozone+Vulkan
+       incompatibility below before re-enabling Vulkan on wayland.
+  [C2] '--ozone-platform=wayland' is not compatible with Vulkan (Chromium 159 + NVIDIA).
+       Likely root cause of the Hyprland compositor crash last night.
+       FIX APPLIED: ~/.config/chromium-flags.conf + ~/.local/bin/staredit-chromium
+       now force --ozone-platform=x11 (XWayland :1). Keep this.
+  [C3] DBus portal errors (org.freedesktop.portal.Inhibit / Registry) — benign on
+       Hyprland without portal Inhibit impl; ignorable.
+  [C4] 'InitializeSandbox() called with multiple threads in process gpu-process'
+       — benign warning.
+  [C5] 'Authorization required, but no authorization protocol specified' — X client
+       launched without XAUTHORITY in one test launch; permanent launchers run
+       inside the session, benign.
+
+## 2. RUST BACKEND / PROJECT-SYSTEM MISMATCH (main app bug)
+-----------------------------------------------------------------------------
+  [R1] DEMO PROJECT NOT SHOWING — ROOT CAUSE CONFIRMED LIVE:
+       - Server project registry contains ONLY:
+         {"id": "portable-showcase", "title": "StarEdit Portable Showcase", 1920x1080@30}
+       - UI keeps polling: GET /api/events?project=staredit-intro  (every 3s)
+       - The staredit-intro project data EXISTS at ~/StarEditProjects/staredit-intro/project.staredit.json (54.7K)
+         but was never imported into the running server's registry.
+       Fix: load projects from ~/StarEditProjects/*/project.staredit.json at server
+       start (or add import endpoint); id mismatch 'staredit-intro' vs 'portable-showcase'.
+  [R2] The rust backend is NOT part of the portable build: the running server is an
+       EMBEDDED PYTHON HTTP server (python3 staringit-linux-portable.sh --port 3000).
+       No rust binary is installed anywhere on disk (searched: ~/Projects, ~/.cargo/bin
+       empty, no Cargo.toml, no staredit/star_edit binaries). The rebuilt rust backend
+       from the lost session was never written to disk or was deleted; it must be
+       re-cloned from https://github.com/Starlightmii/Starlight_Edit and re-built.
+       ~/.cargo exists but bin/ is empty and no toolchain projects found.
+  [R3] /api/health returns 404 {"ok":false,"error":"Not found"} — QA scripts expecting
+       /api/health will false-fail. Working endpoints: /api/projects, /api/events.
+
+## 3. SERVER LOG ANOMALIES (/tmp/staredit.log)
+-----------------------------------------------------------------------------
+127.0.0.1 - - [19/Dec/2026 04:06:21] "GET /api/events?project=staredit-intro HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 04:06:24] "GET /api/events?project=staredit-intro HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 04:06:27] "GET /api/events?project=staredit-intro HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 04:06:30] "GET /api/events?project=staredit-intro HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 04:06:33] "GET /api/events?project=staredit-intro HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 04:06:36] "GET /api/events?project=staredit-intro HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 04:06:39] "GET /api/events?project=staredit-intro HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 04:06:42] "GET /api/events?project=staredit-intro HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 04:06:45] "GET /api/events?project=staredit-intro HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 04:06:48] "GET /api/events?project=staredit-intro HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 04:06:51] "GET /api/events?project=staredit-intro HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 04:06:54] "GET /api/events?project=staredit-intro HTTP/1.1" 200 -
+  [S1] Repeated /api/events?project=staredit-intro polls return 200 {"ok":true,
+       "activeWindows":1} even though project id does not exist in registry —
+       endpoint should 404 for unknown project ids (hides the R1 mismatch).
+
+## 4. SYSTEM / COMPOSITOR (Hyprland safe-mode + crash evidence)
+-----------------------------------------------------------------------------
+                                                   #2  0x0000559dfc1152b5 n/a (hypridle + 0x322b5)
+                                                   #3  0x00007f55d1a40fbf n/a (libc.so.6 + 0x40fbf)
+                                                   #4  0x00007f55d1a4109e exit (libc.so.6 + 0x4109e)
+                                                   #5  0x0000559dfc1150f4 n/a (hypridle + 0x320f4)
+                                                   #6  0x00007f55d1eea859 n/a (libstdc++.so.6 + 0xea859)
+                                                   #7  0x00007f55d1a98222 n/a (libc.so.6 + 0x98222)
+                                                   #8  0x00007f55d1b20c6c n/a (libc.so.6 + 0x120c6c)
+                                                   ELF object binary architecture: AMD x86-64
+Dec 19 03:50:51 ArchSTAR systemd[2235]: hypridle.service: Main process exited, code=dumped, status=6/ABRT
+Dec 19 03:50:51 ArchSTAR systemd[2235]: hypridle.service: Failed with result 'core-dump'.
+Dec 19 03:53:37 ArchSTAR wireplumber[2322]: spa.bluez5.midi: org.bluez.GattManager1.RegisterApplication() failed: GDBus.Error:org.bluez.Error.AlreadyExists: Already Exists
+Dec 19 03:59:57 ArchSTAR sudo[1081631]: starlight : a password is required ; PWD=/home/starlight/Downloads ; USER=root ; COMMAND=/usr/bin/true
+  [H1] Hyprland is running with --safe-mode (cmdline: 'Hyprland --watchdog-fd 4 --safe-mode').
+       The crash-preceding Chromium session used wayland-ozone+Vulkan on NVIDIA
+       ([C2]) — prime suspect for the compositor crash.
+       Exit safe mode WITHOUT reboot: kill the Hyprland process; the SDDM session
+       respawns a fresh session (normal mode). All running apps die. Recommended:
+       finish all work first, then run: pkill -x Hyprland
+       Helper written: ~/.local/bin/start-hyprland-normal (normal-mode launcher).
+  [H2] hypridle.service crashed (SIGABRT core-dump in condition_variable destructor)
+       at session start. Restart: systemctl --user restart hypridle
+  [H3] earlyoom/dusky_oom_shield active — memory pressure watcher; keep an eye during
+       long Chromium sessions.
+
+## 5. PRIORITY FIX LIST FOR THE FIX AGENT
+-----------------------------------------------------------------------------
+  P1  R1 demo project registry/import mismatch (staredit-intro not registered)
+  P2  R2 rebuild rust backend from Starlight_Edit repo; wire portable server to it
+  P3  C1 enable WebGPU (--enable-unsafe-webgpu) after confirming x11 ozone
+  P4  R3 add /api/health endpoint
+  P5  S1 strict 404 for unknown project ids in /api/events
+  P6  H1 leave Hyprland safe-mode via pkill -x Hyprland when convenient
+
+## 6. EVIDENCE FILE LOCATIONS
+-----------------------------------------------------------------------------
+  Chrome full log:   /tmp/staredit-chrome-full.log
+  Server log:        /tmp/staredit.log
+  App HTML:          ~/Downloads/staredit-studio-web.html
+  Portable script:   ~/Downloads/staredit-linux-portable.sh
+  Intro project:     ~/StarEditProjects/staredit-intro/project.staredit.json
+  Chromium launchers: ~/.local/bin/chromium, ~/.local/bin/chromium-nvidia,
+                       ~/.local/bin/staredit-chromium (flags: ~/.config/chromium-flags.conf)
+  Old session log:   ~/.pi/agent/sessions/--home-starlight--/2026-12-18T15-19-11-371Z_*.jsonl
+
+=============================================================================
+ ADDENDUM (04:10 IST) — RIGHT-CLICK / SUBMENU / GPU FIX APPLIED
+=============================================================================
+Applied "Profile C" (X11/XWayland) from the GPU+context-menu bug list,
+adapted for NVIDIA dGPU. Hyprland verified alive after every restart.
+
+CHANGED FILES:
+1. ~/.config/chromium-flags.conf  (now exactly ONE --enable-features + ONE
+   --disable-features line, no duplicates):
+     --ozone-platform=x11
+     --ignore-gpu-blocklist
+     --use-angle=vulkan
+     --use-cmd-decoder=passthrough
+     --enable-features=AcceleratedVideoDecodeLinuxGL,AcceleratedVideoDecodeLinuxZeroCopyGL,VaapiOnNvidiaGPUs,VaapiIgnoreDriverChecks,UseSkiaRenderer
+     --disable-features=OverrideDefaultOzonePlatformHintToAuto,OzoneBubblesUsePlatformWidgets
+   Rationale: X11 ozone = right-click/submenu bugs (#391393401, #397490962,
+   bubble-clipping #4556) all avoidable; angle=vulkan + passthrough keeps
+   GPU accel on the RTX 3050 without the wayland-ozone+Vulkan crash (C2).
+   Removed --use-wayland-explicit-grab (X11-only flag) and
+   --render-node-override (not needed: NVIDIA offload env already forces dGPU).
+
+2. ~/.local/bin/staredit-chromium — single clean launcher; NO inline
+   --ozone-platform duplicate (flags.conf is the only source now),
+   --window-size=1600,950 so the app window is not edge-touching (avoids
+   the submenu edge bug even if it regressed), server auto-start included.
+
+3. Hyprland: NO config changes needed — StarEdit Chromium runs under
+   XWayland (verified via hyprctl clients: xwayland=True), so Hyprland blur
+   windowrulev2=noblur is unnecessary and safe-mode Hyprland was NOT touched.
+
+VERIFIED AFTER RESTART:
+- Hyprland process alive (never crashed during 3 Chromium restarts)
+- WebGL context now ACTIVE: console shows real GL driver messages
+  ("GPU stall due to ReadPixels" = actual NVIDIA GL render path, NOT
+  SwiftShader/SwANGLE fallback) — improvement over previous WebGL2 fallback
+- Window class "Chromium" / title "StarEdit Studio Intro" present
+- No '--ozone-platform=wayland'+'Vulkan' incompatibility errors in log
+
+REMAINING KNOWN LIMITS (for fix agent):
+- WebGPU still unavailable (C1). Under X11 ozone it can be enabled by adding
+  --enable-unsafe-webgpu to chromium-flags.conf. NOT done automatically:
+  WebGPU+Vulkan on NVIDIA is the same risk class that crashed Hyprland last
+  night. Test it only while prepared to kill the compositor session.
+- "No available adapters." console message will persist until C1 fix.
+- Manual verification steps for the user (cannot be scripted):
+  right-click page content, tabs, bookmarks bar; hover submenus ("Cast, save
+  and share"); success = instant open, no auto-trigger on mouse-up, no freeze.
+- If GPU blocklist state is ever suspected stale: kill Chromium, then
+  rm ~/.config/staredit-chromium/"Local State" (NOT the main ~/.config/chromium
+  one, which holds your normal profile).
+
+=============================================================================
+ ADDENDUM 2 (04:20 IST) — ZEN BROWSER GPU ENABLED
+=============================================================================
+APPLIED:
+1. Prefs (BOTH profiles: "171om664.Default (release)" prefs.js +
+   "b7g6sn4l.Default Profile" user.js):
+     user_pref("media.ffmpeg.vaapi.enabled", true);
+     user_pref("media.hardware-video-decoding.force-enabled", true);
+     user_pref("gfx.webrender.all", true);
+2. New launcher ~/.local/bin/zen-browser:
+     MOZ_ENABLE_WAYLAND=1, LIBVA_DRIVER_NAME=iHD
+   Rationale: global ~/.config/environment.d/nvidia-vaapi.conf forces
+   LIBVA_DRIVER_NAME=nvidia for ALL apps, but vainfo shows the Intel iHD
+   driver is the healthy system VA-API path (H264/HEVC VLD verified).
+   libva-nvidia-driver 0.0.19 IS installed and decodes H264/HEVC when
+   explicitly selected (verified via vainfo with NVD_BACKEND=direct).
+3. Hyprland already sets MOZ_ENABLE_WAYLAND=1 (environment_variables.lua:85) —
+   no hyprland.conf change needed. nvidia_drm modeset=Y verified.
+
+NOT DONE (needs user action):
+- Restart Zen fully for prefs to take effect (was not running at apply time).
+- Verify: about:support → Window Protocol: wayland, Compositing: WebRender.
+- Verify decode: play 1080p YouTube → nvtop → DEC column > 0%.

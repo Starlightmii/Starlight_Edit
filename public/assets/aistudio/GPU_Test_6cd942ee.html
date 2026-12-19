@@ -1,0 +1,1407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Zen GPU Proof v2 // Raw WebGL2 + WebGPU</title>
+<style>
+  :root {
+    --bg: #04060b;
+    --panel: rgba(9, 13, 22, 0.82);
+    --panel-solid: #0a0f1a;
+    --border: rgba(148, 163, 184, 0.16);
+    --text: #e6edf7;
+    --muted: #8b9bb4;
+    --gl: #22d3ee;
+    --gpu: #a78bfa;
+    --ok: #34d399;
+    --warn: #fbbf24;
+    --bad: #fb7185;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: var(--bg); color: var(--text); font-family: var(--sans); overflow: hidden; }
+  .app { display: grid; grid-template-rows: auto 1fr auto; height: 100vh; width: 100vw; }
+
+  header {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 8px 12px; padding: 9px 14px; background: rgba(6, 9, 16, 0.95);
+    border-bottom: 1px solid var(--border); z-index: 10;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .dot-live { width: 9px; height: 9px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 12px var(--ok); flex-shrink: 0; }
+  .brand h1 { font-family: var(--mono); font-size: 13px; font-weight: 700; letter-spacing: 0.08em; white-space: nowrap; }
+  .brand .sub { font-family: var(--mono); font-size: 10.5px; color: var(--muted); white-space: nowrap; }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+  .seg { display: inline-flex; background: rgba(255,255,255,0.04); border: 1px solid var(--border); border-radius: 8px; padding: 2px; }
+
+  button, select {
+    appearance: none; background: transparent; color: var(--text); border: none;
+    font-family: var(--mono); font-size: 11px; padding: 5px 9px; border-radius: 6px; cursor: pointer;
+    transition: background 0.15s, color 0.15s, border-color 0.15s;
+  }
+  button:hover { background: rgba(255,255,255,0.08); }
+  button.active { background: rgba(255,255,255,0.14); color: #fff; font-weight: 700; }
+  button.active.gl-tab { background: rgba(34,211,238,0.2); color: var(--gl); }
+  button.active.gpu-tab { background: rgba(167,139,250,0.22); color: #c4b5fd; }
+  button.active.dual-tab { background: rgba(52,211,153,0.18); color: var(--ok); }
+  .btn-outline { border: 1px solid var(--border); background: rgba(255,255,255,0.03); }
+  .btn-outline:hover { border-color: rgba(255,255,255,0.3); }
+  select { background: var(--panel-solid); border: 1px solid var(--border); padding: 5px 8px; }
+
+  main { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--border); min-height: 0; overflow: hidden; }
+  main.mode-gl { grid-template-columns: 1fr; }
+  main.mode-gl #pane-gpu { display: none; }
+  main.mode-gpu { grid-template-columns: 1fr; }
+  main.mode-gpu #pane-gl { display: none; }
+
+  .pane { position: relative; background: var(--bg); overflow: hidden; min-width: 0; min-height: 0; }
+  .pane canvas.stage { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+  .pane canvas.stage:active { cursor: grabbing; }
+
+  .hud-top { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; pointer-events: none; z-index: 8; }
+  .card { background: var(--panel); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid var(--border); border-radius: 10px; padding: 8px 11px; pointer-events: auto; max-width: 100%; }
+  .api-title { display: flex; align-items: center; gap: 7px; font-family: var(--mono); font-size: 12px; font-weight: 700; letter-spacing: 0.06em; flex-wrap: wrap; }
+  .badge { font-family: var(--mono); font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 5px; border: 1px solid currentColor; letter-spacing: 0.04em; white-space: nowrap; }
+  .badge.ok { color: var(--ok); background: rgba(52,211,153,0.12); }
+  .badge.warn { color: var(--warn); background: rgba(251,191,36,0.12); }
+  .badge.bad { color: var(--bad); background: rgba(251,113,133,0.12); }
+  .badge.info { color: var(--gl); background: rgba(34,211,238,0.12); }
+  .meta { margin-top: 4px; font-family: var(--mono); font-size: 10.5px; color: var(--muted); line-height: 1.4; word-break: break-word; max-width: 440px; }
+  .meta strong { color: var(--text); font-weight: 600; }
+  .mask-note { color: var(--warn); font-size: 10px; display: inline-block; margin-top: 2px; }
+
+  .metrics { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; min-width: 145px; }
+  .fps-row { display: flex; align-items: baseline; gap: 8px; font-family: var(--mono); }
+  .fps-val { font-size: 20px; font-weight: 700; line-height: 1; }
+  .gl-accent { color: var(--gl); }
+  .gpu-accent { color: #c4b5fd; }
+  .ms-val { font-size: 11px; color: var(--muted); }
+  canvas.spark { width: 136px; height: 26px; display: block; border-radius: 4px; background: rgba(255,255,255,0.03); }
+  .stat-line { font-family: var(--mono); font-size: 10px; color: var(--muted); text-align: right; }
+
+  .fallback-overlay { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; padding: 20px; background: radial-gradient(circle at 50% 35%, rgba(167,139,250,0.10), rgba(4,6,11,0.88) 70%); z-index: 6; }
+  .fallback-overlay.show { display: flex; }
+  .fallback-box { max-width: 540px; width: 100%; background: rgba(11,15,25,0.96); border: 1px solid rgba(251,113,133,0.40); border-radius: 12px; padding: 16px 18px; font-family: var(--mono); font-size: 11px; line-height: 1.55; }
+  .fallback-box h2 { font-size: 13.5px; color: var(--bad); margin-bottom: 8px; }
+  .fallback-box code, .fallback-box pre { background: rgba(255,255,255,0.06); border: 1px solid var(--border); border-radius: 6px; padding: 2px 5px; color: #e2e8f0; }
+  .fallback-box pre { display: block; padding: 8px 10px; margin: 8px 0; overflow-x: auto; white-space: pre-wrap; word-break: break-word; }
+  .fallback-box ul { margin: 8px 0 0 18px; color: var(--muted); }
+  .fallback-box li { margin-bottom: 4px; }
+  .fallback-actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+
+  footer { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 10px; padding: 9px 14px; background: rgba(6,9,16,0.95); border-top: 1px solid var(--border); z-index: 10; max-height: 28vh; overflow-y: auto; }
+  .proof-box { display: flex; flex-direction: column; gap: 6px; background: rgba(255,255,255,0.025); border: 1px solid var(--border); border-radius: 9px; padding: 8px 11px; font-family: var(--mono); font-size: 10.5px; }
+  .proof-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .proof-title { font-weight: 700; letter-spacing: 0.04em; font-size: 11px; }
+  .proof-body { display: flex; align-items: center; gap: 10px; color: var(--muted); line-height: 1.4; flex-wrap: wrap; }
+  .swatches { display: flex; gap: 4px; flex-shrink: 0; }
+  .swatches canvas { width: 34px; height: 34px; border: 1px solid var(--border); border-radius: 4px; image-rendering: pixelated; background: #000; }
+
+  .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.78); backdrop-filter: blur(6px); display: none; align-items: center; justify-content: center; padding: 20px; z-index: 30; }
+  .modal-bg.open { display: flex; }
+  .modal { width: min(920px, 100%); max-height: 85vh; background: #090e18; border: 1px solid var(--border); border-radius: 12px; display: flex; flex-direction: column; overflow: hidden; }
+  .modal-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; border-bottom: 1px solid var(--border); font-family: var(--mono); font-size: 12px; font-weight: 700; }
+  .modal-body { padding: 14px; overflow: auto; font-family: var(--mono); font-size: 11px; line-height: 1.48; color: #cbd5e1; }
+  .modal-body h3 { margin: 8px 0 5px; color: #fff; font-size: 11.5px; }
+  .modal-body pre { white-space: pre-wrap; word-break: break-word; background: rgba(255,255,255,0.03); border: 1px solid var(--border); border-radius: 8px; padding: 10px; margin-bottom: 10px; }
+
+  @media (max-width: 900px) {
+    main { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
+    main.mode-gl, main.mode-gpu { grid-template-rows: 1fr; }
+    .meta { max-width: 240px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">
+      <div class="dot-live" id="global-dot"></div>
+      <div>
+        <h1>ZEN GPU PROOF v2 // WEBGL2 + WEBGPU</h1>
+        <div class="sub" id="ctx-info">Checking secure context &amp; hardware adapters…</div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <div class="seg" role="tablist" aria-label="Render API Mode">
+        <button id="btn-mode-dual" class="dual-tab active">Dual Compare</button>
+        <button id="btn-mode-gl" class="gl-tab">WebGL2</button>
+        <button id="btn-mode-gpu" class="gpu-tab">WebGPU</button>
+      </div>
+
+      <select id="sel-preset" title="Real GPU Workload Preset">
+        <option value="mobile">Load: Mobile (3k tris / 2k pts)</option>
+        <option value="light">Load: Light (9k tris / 4k pts)</option>
+        <option value="balanced" selected>Load: Balanced (18k tris / 16k pts)</option>
+        <option value="heavy">Load: Heavy (49k tris / 48k pts)</option>
+        <option value="extreme">Load: Extreme (98k tris / 96k pts + heavy frag)</option>
+      </select>
+
+      <select id="sel-style" title="Shader Material Mode">
+        <option value="0" selected>Shader: Iridescent</option>
+        <option value="1">Shader: Liquid Chrome</option>
+        <option value="2">Shader: Normal Debug</option>
+        <option value="3">Shader: Energy Bands</option>
+      </select>
+
+      <button id="btn-compute" class="btn-outline active" title="Toggle WebGPU particle compute pass">Compute: ON</button>
+      <button id="btn-orbit" class="btn-outline active">Auto-Orbit</button>
+      <button id="btn-dpr" class="btn-outline">HiDPI: Cap 2x</button>
+      <button id="btn-source" class="btn-outline">Shaders &amp; Diag</button>
+    </div>
+  </header>
+
+  <main id="viewport-grid">
+    <!-- WebGL2 Pane -->
+    <section class="pane" id="pane-gl">
+      <canvas class="stage" id="canvas-gl"></canvas>
+      <div class="hud-top">
+        <div class="card">
+          <div class="api-title">
+            <span class="gl-accent" id="gl-api-label">WEBGL2</span>
+            <span class="badge info" id="gl-hw-badge">INIT</span>
+          </div>
+          <div class="meta" id="gl-meta">Initializing context…</div>
+        </div>
+        <div class="card metrics">
+          <div class="fps-row">
+            <span class="fps-val gl-accent" id="gl-fps">--</span>
+            <span class="ms-val" id="gl-ms">-- ms</span>
+          </div>
+          <canvas class="spark" id="spark-gl" width="136" height="26"></canvas>
+          <div class="stat-line" id="gl-stats">0 tris · 0 pts · f#0</div>
+        </div>
+      </div>
+      <div class="fallback-overlay" id="gl-fallback">
+        <div class="fallback-box">
+          <h2>WebGL Context Unavailable</h2>
+          <div id="gl-fallback-msg"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- WebGPU Pane -->
+    <section class="pane" id="pane-gpu">
+      <canvas class="stage" id="canvas-gpu"></canvas>
+      <div class="hud-top">
+        <div class="card">
+          <div class="api-title">
+            <span class="gpu-accent">WEBGPU + COMPUTE</span>
+            <span class="badge info" id="gpu-hw-badge">PROBING</span>
+          </div>
+          <div class="meta" id="gpu-meta">Requesting high-performance adapter…</div>
+        </div>
+        <div class="card metrics">
+          <div class="fps-row">
+            <span class="fps-val gpu-accent" id="gpu-fps">--</span>
+            <span class="ms-val" id="gpu-ms">-- ms</span>
+          </div>
+          <canvas class="spark" id="spark-gpu" width="136" height="26"></canvas>
+          <div class="stat-line" id="gpu-stats">0 tris · 0 pts · f#0</div>
+        </div>
+      </div>
+      <div class="fallback-overlay" id="gpu-fallback">
+        <div class="fallback-box">
+          <h2 id="gpu-fallback-title">WebGPU Unavailable</h2>
+          <div id="gpu-fallback-msg"></div>
+          <div class="fallback-actions">
+            <button id="btn-gpu-retry" class="btn-outline">Retry WebGPU</button>
+            <button id="btn-gpu-no-compute" class="btn-outline">Retry Without Compute</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="proof-box">
+      <div class="proof-head">
+        <span class="proof-title gl-accent">WebGL2 Raster Readback Proof</span>
+        <button id="btn-proof-gl" class="btn-outline">Verify Raster</button>
+      </div>
+      <div class="proof-body">
+        <div class="swatches">
+          <canvas id="swatch-gl-a" width="48" height="48"></canvas>
+          <canvas id="swatch-gl-b" width="48" height="48"></canvas>
+        </div>
+        <div id="proof-gl-text">Reads 48×48 GPU pixels across two rotated frames and compares FNV-1a hashes.</div>
+      </div>
+    </div>
+
+    <div class="proof-box">
+      <div class="proof-head">
+        <span class="proof-title gpu-accent">WebGPU Compute Hash Proof</span>
+        <button id="btn-proof-gpu" class="btn-outline">Run Compute Proof</button>
+      </div>
+      <div class="proof-body">
+        <div id="proof-gpu-text">Runs 32,768 × 128 chained u32 hashes on WGSL @compute with a random seed and verifies bit-for-bit vs JS.</div>
+      </div>
+    </div>
+
+    <div class="proof-box">
+      <div class="proof-head">
+        <span class="proof-title" style="color:var(--ok);">Verification &amp; Controls</span>
+        <button id="btn-reset-cam" class="btn-outline">Reset Camera</button>
+      </div>
+      <div class="proof-body">
+        Drag to orbit · Scroll to zoom. Use <strong style="color:var(--text);">Compute: ON/OFF</strong> to isolate wgpu compute vs render issues, and watch <strong style="color:var(--text);">nvtop</strong> on <strong style="color:var(--text);">Extreme</strong>.
+      </div>
+    </div>
+  </footer>
+</div>
+
+<div class="modal-bg" id="modal-bg">
+  <div class="modal">
+    <div class="modal-head">
+      <span>DIAGNOSTICS, ADAPTER INFO &amp; SHADERS</span>
+      <button id="btn-modal-close" class="btn-outline">Close</button>
+    </div>
+    <div class="modal-body" id="modal-body"></div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  const PRESETS = {
+    mobile:   { tub: 72,  rad: 20,  particles: 2048,  fragIters: 1  },
+    light:    { tub: 128, rad: 36,  particles: 4096,  fragIters: 2  },
+    balanced: { tub: 192, rad: 48,  particles: 16384, fragIters: 5  },
+    heavy:    { tub: 320, rad: 76,  particles: 49152, fragIters: 14 },
+    extreme:  { tub: 448, rad: 108, particles: 98304, fragIters: 30 },
+  };
+
+  const state = {
+    mode: 'dual',
+    presetKey: 'balanced',
+    style: 0,
+    computeEnabled: true,
+    autoOrbit: true,
+    dprCap: 2,
+    yaw: 0.45,
+    pitch: 0.34,
+    distance: 6.8,
+    simTime: 0,
+    lastTs: performance.now(),
+    dragging: false,
+    lastPtrX: 0,
+    lastPtrY: 0,
+  };
+
+  const SW_REGEX = /swiftshader|llvmpipe|softpipe|software|warp|basic render|subzero/i;
+  const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+  const fmtNum = (n) => (n >= 1000 ? (n / 1000).toFixed(n % 1000 === 0 ? 0 : 1) + 'k' : String(n));
+  const esc = (s) => String(s).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+
+  function fnv1a(bytes) {
+    let h = 0x811c9dc5 >>> 0;
+    for (let i = 0; i < bytes.length; i++) {
+      h ^= bytes[i];
+      h = Math.imul(h, 0x01000193) >>> 0;
+    }
+    return '0x' + h.toString(16).padStart(8, '0');
+  }
+
+  function vec3Sub(a, b) { return [a[0]-b[0], a[1]-b[1], a[2]-b[2]]; }
+  function vec3Dot(a, b) { return a[0]*b[0] + a[1]*b[1] + a[2]*b[2]; }
+  function vec3Cross(a, b) { return [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]]; }
+  function vec3Norm(a) { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0]/l, a[1]/l, a[2]/l]; }
+
+  function mat4Mul(a, b) {
+    const o = new Float32Array(16);
+    for (let c = 0; c < 4; c++) {
+      for (let r = 0; r < 4; r++) {
+        o[c*4+r] = a[r]*b[c*4] + a[4+r]*b[c*4+1] + a[8+r]*b[c*4+2] + a[12+r]*b[c*4+3];
+      }
+    }
+    return o;
+  }
+  function mat4PerspectiveGL(fovY, aspect, near, far) {
+    const f = 1 / Math.tan(fovY * 0.5), nf = 1 / (near - far), o = new Float32Array(16);
+    o[0] = f / Math.max(0.01, aspect); o[5] = f; o[10] = (far+near)*nf; o[11] = -1; o[14] = 2*far*near*nf; return o;
+  }
+  function mat4PerspectiveGPU(fovY, aspect, near, far) {
+    const f = 1 / Math.tan(fovY * 0.5), nf = 1 / (near - far), o = new Float32Array(16);
+    o[0] = f / Math.max(0.01, aspect); o[5] = f; o[10] = far*nf; o[11] = -1; o[14] = far*near*nf; return o;
+  }
+  function mat4LookAt(eye, target, up) {
+    const z = vec3Norm(vec3Sub(eye, target)), x = vec3Norm(vec3Cross(up, z)), y = vec3Cross(z, x), o = new Float32Array(16);
+    o[0]=x[0]; o[4]=x[1]; o[8]=x[2]; o[12]=-vec3Dot(x, eye);
+    o[1]=y[0]; o[5]=y[1]; o[9]=y[2]; o[13]=-vec3Dot(y, eye);
+    o[2]=z[0]; o[6]=z[1]; o[10]=z[2]; o[14]=-vec3Dot(z, eye); o[15]=1;
+    return { view: o, right: x, up: y };
+  }
+  function mat4RotateYX(ay, ax) {
+    const cy = Math.cos(ay), sy = Math.sin(ay), cx = Math.cos(ax), sx = Math.sin(ax), o = new Float32Array(16);
+    o[0]=cy; o[4]=sy*sx; o[8]=sy*cx; o[1]=0; o[5]=cx; o[9]=-sx; o[2]=-sy; o[6]=cy*sx; o[10]=cy*cx; o[15]=1; return o;
+  }
+  const IDENTITY = (() => { const o = new Float32Array(16); o[0]=o[5]=o[10]=o[15]=1; return o; })();
+
+  function knotPoint(u, p=2, q=3, R=1.45, r=0.58) {
+    const cu = Math.cos(u), su = Math.sin(u), qu = (q/p)*u, rad = R + r*Math.cos(qu);
+    return [rad*cu, r*Math.sin(qu)*1.15, rad*su];
+  }
+  function buildTorusKnot(tubular, radial, useUint32=true) {
+    const p=2, q=3, tubeR=0.38, eps=0.0015;
+    const verts = new Float32Array((tubular+1)*(radial+1)*8);
+    const indices = useUint32 ? new Uint32Array(tubular*radial*6) : new Uint16Array(tubular*radial*6);
+    let vo=0;
+    for (let i=0; i<=tubular; i++) {
+      const uf = i/tubular, u = uf*p*Math.PI*2;
+      const c0 = knotPoint(u, p, q), cP = knotPoint(u+eps, p, q), cM = knotPoint(u-eps, p, q);
+      const T = vec3Norm(vec3Sub(cP, cM));
+      const d2 = [cP[0]-2*c0[0]+cM[0], cP[1]-2*c0[1]+cM[1], cP[2]-2*c0[2]+cM[2]];
+      const dt = vec3Dot(d2, T);
+      let N = [d2[0]-dt*T[0], d2[1]-dt*T[1], d2[2]-dt*T[2]];
+      N = Math.hypot(N[0], N[1], N[2]) < 1e-9 ? vec3Norm(c0) : vec3Norm(N);
+      const B = vec3Norm(vec3Cross(T, N));
+      for (let j=0; j<=radial; j++) {
+        const vf = j/radial, v = vf*Math.PI*2, cv = Math.cos(v), sv = Math.sin(v);
+        const nx = cv*N[0]+sv*B[0], ny = cv*N[1]+sv*B[1], nz = cv*N[2]+sv*B[2];
+        verts[vo++]=c0[0]+tubeR*nx; verts[vo++]=c0[1]+tubeR*ny; verts[vo++]=c0[2]+tubeR*nz;
+        verts[vo++]=nx; verts[vo++]=ny; verts[vo++]=nz; verts[vo++]=uf*8.0; verts[vo++]=vf*2.0;
+      }
+    }
+    let io=0, stride=radial+1;
+    for (let i=0; i<tubular; i++) {
+      for (let j=0; j<radial; j++) {
+        const a=i*stride+j, b=(i+1)*stride+j, c=(i+1)*stride+j+1, d=i*stride+j+1;
+        indices[io++]=a; indices[io++]=d; indices[io++]=c;
+        indices[io++]=a; indices[io++]=c; indices[io++]=b;
+      }
+    }
+    return { verts, indices, triCount: tubular*radial*2 };
+  }
+  function buildFloorPlane(half=26, y=-2.35) {
+    return {
+      verts: new Float32Array([
+        -half,y, half, 0,1,0, 0,0,   half,y, half, 0,1,0, 1,0,
+         half,y,-half, 0,1,0, 1,1,  -half,y,-half, 0,1,0, 0,1,
+      ]),
+      indices: new Uint16Array([0,1,2, 0,2,3]),
+    };
+  }
+
+  class PerfMeter {
+    constructor(fpsEl, msEl, sparkCanvas, color) {
+      this.fpsEl = fpsEl; this.msEl = msEl; this.ctx = sparkCanvas.getContext('2d');
+      this.w = sparkCanvas.width; this.h = sparkCanvas.height; this.color = color;
+      this.samples = new Float32Array(68); this.idx = 0; this.frames = 0; this.acc = 0; this.lastDraw = 0;
+    }
+    tick(dtMs) {
+      this.samples[this.idx] = dtMs; this.idx = (this.idx + 1) % this.samples.length;
+      this.frames++; this.acc += dtMs;
+      const now = performance.now();
+      if (now - this.lastDraw >= 220 && this.frames > 0) {
+        const avgMs = this.acc / this.frames;
+        const fps = avgMs > 0 ? Math.min(999, 1000 / avgMs) : 0;
+        this.fpsEl.textContent = fps >= 100 ? fps.toFixed(0) : fps.toFixed(1);
+        this.msEl.textContent = avgMs.toFixed(1) + ' ms';
+        this.frames = 0; this.acc = 0; this.lastDraw = now; this.drawSpark();
+      }
+    }
+    drawSpark() {
+      const ctx = this.ctx; ctx.clearRect(0, 0, this.w, this.h);
+      ctx.strokeStyle = 'rgba(255,255,255,0.08)'; ctx.beginPath(); ctx.moveTo(0, this.h*0.5); ctx.lineTo(this.w, this.h*0.5); ctx.stroke();
+      ctx.strokeStyle = this.color; ctx.lineWidth = 1.4; ctx.beginPath();
+      const n = this.samples.length;
+      for (let i=0; i<n; i++) {
+        const v = this.samples[(this.idx+i)%n], x = (i/(n-1))*this.w, y = this.h-2-clamp(v/40,0,1)*(this.h-4);
+        if (i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+      }
+      ctx.stroke();
+    }
+  }
+
+  /* GLSL SHADERS */
+  const GLSL2_KNOT_VS = `#version 300 es
+precision highp float;
+layout(location=0) in vec3 aPos;
+layout(location=1) in vec3 aNormal;
+layout(location=2) in vec2 aUv;
+uniform mat4 uMVP; uniform mat4 uModel; uniform vec4 uParams;
+out vec3 vWorldPos; out vec3 vWorldNrm; out vec2 vUv;
+void main() {
+  float t = uParams.x;
+  float wave = sin(aUv.x*3.14159265 + t*2.1) * cos(aUv.y*6.2831853 - t*1.4);
+  vec3 displaced = aPos + aNormal * (wave * uParams.z);
+  vWorldPos = (uModel * vec4(displaced, 1.0)).xyz;
+  vWorldNrm = normalize(mat3(uModel) * aNormal);
+  vUv = aUv;
+  gl_Position = uMVP * vec4(displaced, 1.0);
+}`;
+  const GLSL2_KNOT_FS = `#version 300 es
+precision highp float;
+in vec3 vWorldPos; in vec3 vWorldNrm; in vec2 vUv;
+uniform vec4 uCamPos; uniform vec4 uParams;
+out vec4 fragColor;
+float hashNoise(vec3 p) { return sin(p.x)*sin(p.y)*sin(p.z); }
+void main() {
+  float t = uParams.x; int iters = int(clamp(uParams.y, 1.0, 40.0)); int style = int(uParams.w + 0.5);
+  vec3 N = normalize(vWorldNrm), V = normalize(uCamPos.xyz - vWorldPos);
+  vec3 L1 = normalize(vec3(5.0,7.0,5.5)), L2 = normalize(vec3(-6.0,2.5,-4.5));
+  float energy = 0.0; vec3 q = vWorldPos*2.3 + vec3(t*0.45,-t*0.3,t*0.25);
+  for (int i=0; i<40; i++) {
+    if (i >= iters) break;
+    float fi = float(i)+1.0;
+    q = q.yzx*1.13 + vec3(sin(q.y+fi*0.31), cos(q.z-fi*0.17), sin(q.x+t*0.2));
+    energy += hashNoise(q*0.72) / (1.0 + fi*0.22);
+  }
+  energy = energy*0.5 + 0.5;
+  float ndv = clamp(dot(N,V),0.0,1.0), fresnel = pow(max(1.0-ndv,0.0),3.2);
+  float diff1 = max(dot(N,L1),0.0), diff2 = max(dot(N,L2),0.0);
+  float spec1 = pow(max(dot(N,normalize(L1+V)),0.0),64.0), spec2 = pow(max(dot(N,normalize(L2+V)),0.0),28.0);
+  vec3 col;
+  if (style == 2) col = N*0.5 + 0.5;
+  else if (style == 1) {
+    vec3 R = reflect(-V,N);
+    vec3 sky = mix(vec3(0.05,0.10,0.18), vec3(0.32,0.85,0.98), pow(max(0.5+0.5*R.y,0.0),1.4));
+    vec3 band = vec3(smoothstep(0.15,0.85,sin(R.x*9.0+R.z*5.0+energy*2.0)));
+    col = sky*0.72 + band*0.18 + vec3(0.95,0.98,1.0)*(spec1*1.2+spec2*0.4) + vec3(0.15,0.82,0.95)*fresnel*0.65;
+  } else if (style == 3) {
+    float bands = smoothstep(0.45,0.98,sin(vUv.x*8.0-t*4.5+energy*5.0));
+    col = mix(vec3(0.02,0.07,0.13), vec3(0.08,0.92,1.0), bands)*(0.45+0.8*diff1) + vec3(0.45,0.98,1.0)*fresnel*1.15 + vec3(1.0)*spec1*0.9;
+  } else {
+    vec3 thin = 0.5 + 0.5*cos(6.28318*(vec3(0.0,0.28,0.55)+ndv*0.9+energy*0.35+t*0.06));
+    vec3 base = mix(vec3(0.04,0.15,0.24), vec3(0.09,0.78,0.92), diff1*0.75+0.15);
+    col = base*0.58 + thin*(0.28+fresnel*0.95) + vec3(0.16,0.55,0.85)*diff2*0.32 + vec3(0.92,0.99,1.0)*spec1*1.15 + vec3(0.32,0.85,1.0)*spec2*0.45;
+  }
+  fragColor = vec4(col, 1.0);
+}`;
+  const GLSL2_FLOOR_VS = `#version 300 es
+precision highp float;
+layout(location=0) in vec3 aPos; uniform mat4 uMVP; out vec3 vWorldPos;
+void main() { vWorldPos = aPos; gl_Position = uMVP * vec4(aPos, 1.0); }`;
+  const GLSL2_FLOOR_FS = `#version 300 es
+precision highp float;
+in vec3 vWorldPos; out vec4 fragColor;
+void main() {
+  vec2 c = vWorldPos.xz*0.85, d = max(fwidth(c), vec2(0.0001)), g = abs(fract(c-0.5)-0.5)/d;
+  float line = 1.0 - min(min(g.x, g.y), 1.0);
+  vec2 mc = vWorldPos.xz*0.17, md = max(fwidth(mc), vec2(0.0001)), mg = abs(fract(mc-0.5)-0.5)/md;
+  float mLine = 1.0 - min(min(mg.x, mg.y), 1.0);
+  float dist = length(vWorldPos.xz), fade = exp(-dist*dist*0.011), glow = exp(-dist*0.35)*0.16;
+  fragColor = vec4(vec3(0.015,0.025,0.042)+vec3(0.05,0.55,0.68)*line*0.42*fade+vec3(0.18,0.88,0.98)*mLine*0.72*fade+vec3(0.05,0.42,0.55)*glow, 1.0);
+}`;
+  const GLSL2_PART_VS = `#version 300 es
+precision highp float;
+uniform mat4 uVP; uniform vec4 uCamRight; uniform vec4 uCamUp; uniform vec4 uParams;
+out vec2 vQuad; out vec3 vColor;
+float hash1(float n) { return fract(sin(n*127.1 + 311.7)*43758.5453123); }
+void main() {
+  vec2 corners[6] = vec2[6](vec2(-1,-1),vec2(1,-1),vec2(1,1),vec2(-1,-1),vec2(1,1),vec2(-1,1));
+  vec2 corner = corners[gl_VertexID]; vQuad = corner;
+  float fi = float(gl_InstanceID), h1 = hash1(fi), h2 = hash1(fi+19.3), h3 = hash1(fi+73.7), t = uParams.x;
+  float ang = fi*2.3999632 + t*(0.22+h1*0.35), rad = 2.6 + h2*3.8 + sin(t*0.9+fi*0.02)*0.25;
+  vec3 center = vec3(cos(ang)*rad, (h3-0.5)*2.8+sin(ang*2.0+t*1.1)*0.35, sin(ang)*rad);
+  vec3 wp = center + (uCamRight.xyz*corner.x + uCamUp.xyz*corner.y)*(0.018+h1*0.026);
+  vColor = mix(vec3(0.08,0.78,0.96), vec3(0.32,0.98,0.78), h2);
+  gl_Position = uVP * vec4(wp, 1.0);
+}`;
+  const GLSL2_PART_FS = `#version 300 es
+precision highp float;
+in vec2 vQuad; in vec3 vColor; out vec4 fragColor;
+void main() {
+  float d = dot(vQuad, vQuad); if (d > 1.0) discard;
+  float a = pow(max(1.0-d,0.0), 2.1)*0.55; fragColor = vec4(vColor*a, a);
+}`;
+  const GLSL1_KNOT_VS = `precision highp float; attribute vec3 aPos; attribute vec3 aNormal; uniform mat4 uMVP; uniform mat4 uModel; varying vec3 vNrm; varying vec3 vPos;
+void main(){ vPos=(uModel*vec4(aPos,1.0)).xyz; vNrm=normalize(mat3(uModel)*aNormal); gl_Position=uMVP*vec4(aPos,1.0); }`;
+  const GLSL1_KNOT_FS = `precision highp float; varying vec3 vNrm; varying vec3 vPos; uniform vec4 uCamPos;
+void main(){ vec3 N=normalize(vNrm),V=normalize(uCamPos.xyz-vPos),L=normalize(vec3(5,7,5.5));
+float d=max(dot(N,L),0.0),s=pow(max(dot(N,normalize(L+V)),0.0),48.0),f=pow(max(1.0-max(dot(N,V),0.0),0.0),3.0);
+gl_FragColor=vec4(mix(vec3(0.05,0.16,0.25),vec3(0.12,0.80,0.94),d)+vec3(0.2,0.9,1.0)*f+vec3(1.0)*s,1.0); }`;
+
+  /* WGSL SHADERS */
+  const WGSL_RENDER = `
+struct Uniforms {
+  mvp      : mat4x4f,
+  model    : mat4x4f,
+  camPos   : vec4f,
+  params   : vec4f,
+  camRight : vec4f,
+  camUp    : vec4f,
+}
+struct Particle {
+  pos : vec4f,
+  vel : vec4f,
+}
+@group(0) @binding(0) var<uniform> u : Uniforms;
+@group(0) @binding(1) var<storage, read> particles : array<Particle>;
+
+struct KnotVSOut {
+  @builtin(position) clipPos : vec4f,
+  @location(0) worldPos : vec3f,
+  @location(1) worldNrm : vec3f,
+  @location(2) uv       : vec2f,
+}
+@vertex
+fn vs_knot(@location(0) pos: vec3f, @location(1) nrm: vec3f, @location(2) uv: vec2f) -> KnotVSOut {
+  let t = u.params.x;
+  let wave = sin(uv.x * 3.14159265 + t * 2.1) * cos(uv.y * 6.2831853 - t * 1.4);
+  let displaced = pos + nrm * (wave * u.params.z);
+  let wp = u.model * vec4f(displaced, 1.0);
+  var out : KnotVSOut;
+  out.clipPos = u.mvp * vec4f(displaced, 1.0);
+  out.worldPos = wp.xyz;
+  out.worldNrm = normalize(mat3x3f(u.model[0].xyz, u.model[1].xyz, u.model[2].xyz) * nrm);
+  out.uv = uv;
+  return out;
+}
+fn hashNoise(p: vec3f) -> f32 { return sin(p.x) * sin(p.y) * sin(p.z); }
+@fragment
+fn fs_knot(in: KnotVSOut) -> @location(0) vec4f {
+  let t = u.params.x;
+  let iters = i32(clamp(u.params.y, 1.0, 40.0));
+  let style = i32(u.params.w + 0.5);
+  let N = normalize(in.worldNrm);
+  let V = normalize(u.camPos.xyz - in.worldPos);
+  let L1 = normalize(vec3f(5.0, 7.0, 5.5));
+  let L2 = normalize(vec3f(-6.0, 2.5, -4.5));
+  var energy: f32 = 0.0;
+  var q: vec3f = in.worldPos * 2.3 + vec3f(t * 0.45, -t * 0.3, t * 0.25);
+  for (var i: i32 = 0; i < iters; i = i + 1) {
+    let fi = f32(i) + 1.0;
+    q = q.yzx * 1.13 + vec3f(sin(q.y + fi * 0.31), cos(q.z - fi * 0.17), sin(q.x + t * 0.2));
+    energy = energy + hashNoise(q * 0.72) / (1.0 + fi * 0.22);
+  }
+  energy = energy * 0.5 + 0.5;
+  let ndv = clamp(dot(N, V), 0.0, 1.0);
+  let fresnel = pow(max(1.0 - ndv, 0.0), 3.2);
+  let diff1 = max(dot(N, L1), 0.0);
+  let diff2 = max(dot(N, L2), 0.0);
+  let spec1 = pow(max(dot(N, normalize(L1 + V)), 0.0), 64.0);
+  let spec2 = pow(max(dot(N, normalize(L2 + V)), 0.0), 28.0);
+  var col: vec3f;
+  if (style == 2) {
+    col = N * 0.5 + vec3f(0.5);
+  } else if (style == 1) {
+    let R = reflect(-V, N);
+    let sky = mix(vec3f(0.08, 0.05, 0.16), vec3f(0.76, 0.52, 0.99), pow(max(0.5 + 0.5 * R.y, 0.0), 1.4));
+    let band = vec3f(smoothstep(0.15, 0.85, sin(R.x * 9.0 + R.z * 5.0 + energy * 2.0)));
+    col = sky * 0.72 + band * 0.18 + vec3f(1.0, 0.96, 1.0) * (spec1 * 1.2 + spec2 * 0.4) + vec3f(0.72, 0.45, 1.0) * fresnel * 0.65;
+  } else if (style == 3) {
+    let bands = smoothstep(0.45, 0.98, sin(in.uv.x * 8.0 - t * 4.5 + energy * 5.0));
+    col = mix(vec3f(0.07, 0.03, 0.14), vec3f(0.78, 0.42, 1.0), bands) * (0.45 + 0.8 * diff1)
+        + vec3f(0.92, 0.68, 1.0) * fresnel * 1.15 + vec3f(1.0) * spec1 * 0.9;
+  } else {
+    let thin = vec3f(0.5) + vec3f(0.5) * cos(6.28318 * (vec3f(0.55, 0.18, 0.88) + ndv * 0.9 + energy * 0.35 + t * 0.06));
+    let base = mix(vec3f(0.12, 0.05, 0.22), vec3f(0.66, 0.38, 0.98), diff1 * 0.75 + 0.15);
+    col = base * 0.58 + thin * (0.28 + fresnel * 0.95) + vec3f(0.22, 0.86, 0.68) * diff2 * 0.32
+        + vec3f(0.98, 0.95, 1.0) * spec1 * 1.15 + vec3f(0.72, 0.52, 1.0) * spec2 * 0.45;
+  }
+  return vec4f(col, 1.0);
+}
+
+struct FloorVSOut { @builtin(position) clipPos: vec4f, @location(0) worldPos: vec3f }
+@vertex
+fn vs_floor(@location(0) pos: vec3f) -> FloorVSOut {
+  var out: FloorVSOut; out.clipPos = u.mvp * vec4f(pos, 1.0); out.worldPos = pos; return out;
+}
+@fragment
+fn fs_floor(in: FloorVSOut) -> @location(0) vec4f {
+  let c = in.worldPos.xz * 0.85;
+  let d = max(fwidth(c), vec2f(0.0001));
+  let g = abs(fract(c - vec2f(0.5)) - vec2f(0.5)) / d;
+  let line = 1.0 - min(min(g.x, g.y), 1.0);
+  let mc = in.worldPos.xz * 0.17;
+  let md = max(fwidth(mc), vec2f(0.0001));
+  let mg = abs(fract(mc - vec2f(0.5)) - vec2f(0.5)) / md;
+  let mLine = 1.0 - min(min(mg.x, mg.y), 1.0);
+  let dist = length(in.worldPos.xz);
+  let fade = exp(-dist * dist * 0.011);
+  let glow = exp(-dist * 0.35) * 0.16;
+  return vec4f(
+    vec3f(0.022, 0.016, 0.040)
+    + vec3f(0.45, 0.25, 0.85) * line * 0.45 * fade
+    + vec3f(0.78, 0.52, 1.0) * mLine * 0.72 * fade
+    + vec3f(0.28, 0.18, 0.56) * glow, 1.0
+  );
+}
+
+struct PartVSOut { @builtin(position) clipPos: vec4f, @location(0) quad: vec2f, @location(1) color: vec3f }
+@vertex
+fn vs_particle(@builtin(vertex_index) vid: u32, @builtin(instance_index) iid: u32) -> PartVSOut {
+  var corners = array<vec2f, 6>(vec2f(-1,-1), vec2f(1,-1), vec2f(1,1), vec2f(-1,-1), vec2f(1,1), vec2f(-1,1));
+  let corner = corners[vid];
+  let pt = particles[iid];
+  let wp = pt.pos.xyz + (u.camRight.xyz * corner.x + u.camUp.xyz * corner.y) * pt.pos.w;
+  var out: PartVSOut;
+  out.clipPos = u.mvp * vec4f(wp, 1.0);
+  out.quad = corner;
+  out.color = mix(vec3f(0.70, 0.38, 1.0), vec3f(0.22, 0.96, 0.72), pt.vel.w);
+  return out;
+}
+@fragment
+fn fs_particle(in: PartVSOut) -> @location(0) vec4f {
+  let d = dot(in.quad, in.quad);
+  if (d > 1.0) { discard; }
+  let a = pow(max(1.0 - d, 0.0), 2.1) * 0.55;
+  return vec4f(in.color * a, a);
+}
+`;
+
+  const WGSL_COMPUTE_PARTICLES = `
+struct SimParams { dtCount: vec4f }
+struct Particle { pos: vec4f, vel: vec4f }
+@group(0) @binding(0) var<uniform> sim : SimParams;
+@group(0) @binding(1) var<storage, read_write> particles : array<Particle>;
+@compute @workgroup_size(64)
+fn cs_main(@builtin(global_invocation_id) gid: vec3u) {
+  let idx = gid.x;
+  if (idx >= u32(sim.dtCount.z)) { return; }
+  let dt = clamp(sim.dtCount.x, 0.001, 0.05);
+  let t = sim.dtCount.y;
+  var p = particles[idx];
+  let rVec = vec2f(p.pos.x, p.pos.z);
+  let r = max(length(rVec), 0.1);
+  let targetR = 3.1 + 1.65 * fract(f32(idx) * 0.00371);
+  let rd = rVec / r;
+  let tanDir = vec2f(-rd.y, rd.x);
+  let swirl = tanDir * (1.25 + 0.9 * p.vel.w) - rd * (r - targetR) * 1.4;
+  p.vel.x = p.vel.x * 0.96 + swirl.x * dt * 2.2;
+  p.vel.z = p.vel.z * 0.96 + swirl.y * dt * 2.2;
+  let targetY = sin(f32(idx) * 0.013 + t * 1.1) * 1.15;
+  p.vel.y = p.vel.y * 0.95 + (targetY - p.pos.y) * dt * 1.8;
+  p.pos.x = p.pos.x + p.vel.x * dt;
+  p.pos.y = p.pos.y + p.vel.y * dt;
+  p.pos.z = p.pos.z + p.vel.z * dt;
+  particles[idx] = p;
+}
+`;
+
+  const WGSL_COMPUTE_PROOF = `
+struct ProofParams { seed: u32, count: u32, iters: u32, _pad: u32 }
+@group(0) @binding(0) var<uniform> p : ProofParams;
+@group(0) @binding(1) var<storage, read_write> outData : array<u32>;
+fn hashStep(v_in: u32, seed: u32) -> u32 {
+  var v = v_in ^ seed;
+  v = v * 0x45d9f3bu; v = v ^ (v >> 16u);
+  v = v * 0x45d9f3bu; v = v ^ (v >> 16u);
+  return v;
+}
+@compute @workgroup_size(64)
+fn main(@builtin(global_invocation_id) gid: vec3u) {
+  let idx = gid.x;
+  if (idx >= p.count) { return; }
+  var v = idx ^ p.seed;
+  for (var i: u32 = 0u; i < p.iters; i = i + 1u) {
+    v = hashStep(v, p.seed + i * 0x9e3779b9u);
+  }
+  outData[idx] = v;
+}
+`;
+
+  function hashStepJS(vIn, seed) {
+    let v = (vIn ^ seed) >>> 0;
+    v = Math.imul(v, 0x45d9f3b) >>> 0; v = (v ^ (v >>> 16)) >>> 0;
+    v = Math.imul(v, 0x45d9f3b) >>> 0; v = (v ^ (v >>> 16)) >>> 0;
+    return v >>> 0;
+  }
+
+  /* WEBGL2 ENGINE */
+  const glEngine = {
+    canvas: document.getElementById('canvas-gl'),
+    meter: new PerfMeter(document.getElementById('gl-fps'), document.getElementById('gl-ms'), document.getElementById('spark-gl'), '#22d3ee'),
+    gl: null, isWebGL2: false, ready: false, frame: 0, triCount: 0, particleCount: 0, info: {}, limits: {}, pendingProof: false,
+  };
+
+  function compileGLShader(gl, type, src) {
+    const sh = gl.createShader(type); gl.shaderSource(sh, src); gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) { const l = gl.getShaderInfoLog(sh); gl.deleteShader(sh); throw new Error(l || 'Shader error'); }
+    return sh;
+  }
+  function linkGLProgram(gl, vsSrc, fsSrc) {
+    const vs = compileGLShader(gl, gl.VERTEX_SHADER, vsSrc), fs = compileGLShader(gl, gl.FRAGMENT_SHADER, fsSrc);
+    const prog = gl.createProgram(); gl.attachShader(prog, vs); gl.attachShader(prog, fs); gl.linkProgram(prog);
+    gl.deleteShader(vs); gl.deleteShader(fs);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { const l = gl.getProgramInfoLog(prog); gl.deleteProgram(prog); throw new Error(l || 'Link error'); }
+    return prog;
+  }
+
+  function initWebGL() {
+    const c = glEngine.canvas;
+    const opts = { alpha: false, antialias: true, powerPreference: 'high-performance' };
+    let gl = c.getContext('webgl2', opts);
+    const isGL2 = Boolean(gl);
+    if (!gl) gl = c.getContext('webgl', opts) || c.getContext('experimental-webgl', opts);
+    if (!gl) { showGLFallback('No WebGL context available. Check <code>about:support</code>.'); return; }
+
+    glEngine.gl = gl; glEngine.isWebGL2 = isGL2;
+    document.getElementById('gl-api-label').textContent = isGL2 ? 'WEBGL2' : 'WEBGL1';
+    c.addEventListener('webglcontextlost', (e) => { e.preventDefault(); glEngine.ready = false; setBadge('gl-hw-badge', 'LOST', 'bad'); });
+    c.addEventListener('webglcontextrestored', () => initWebGL());
+
+    const baseRenderer = gl.getParameter(gl.RENDERER);
+    const baseVendor = gl.getParameter(gl.VENDOR);
+    const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+    const unmaskedRenderer = dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : baseRenderer;
+    const unmaskedVendor = dbg ? gl.getParameter(dbg.UNMASKED_VENDOR_WEBGL) : baseVendor;
+    const isSW = SW_REGEX.test(String(unmaskedRenderer));
+    const isSanitized = /or similar/i.test(String(unmaskedRenderer));
+
+    glEngine.info = { baseVendor, baseRenderer, vendor: unmaskedVendor, renderer: unmaskedRenderer, isSW, isSanitized, version: gl.getParameter(gl.VERSION) };
+    glEngine.limits = {
+      MAX_TEXTURE_SIZE: gl.getParameter(gl.MAX_TEXTURE_SIZE),
+      MAX_RENDERBUFFER_SIZE: gl.getParameter(gl.MAX_RENDERBUFFER_SIZE),
+      SAMPLES: gl.getParameter(gl.SAMPLES),
+      EXTENSIONS: (gl.getSupportedExtensions() || []).length,
+    };
+
+    if (isSW) setBadge('gl-hw-badge', 'SOFTWARE CPU', 'bad');
+    else if (isSanitized) setBadge('gl-hw-badge', 'HARDWARE (MASKED)', 'warn');
+    else setBadge('gl-hw-badge', 'HARDWARE GPU', 'ok');
+
+    const t0 = performance.now();
+    try {
+      if (isGL2) {
+        glEngine.knotProg = linkGLProgram(gl, GLSL2_KNOT_VS, GLSL2_KNOT_FS);
+        glEngine.floorProg = linkGLProgram(gl, GLSL2_FLOOR_VS, GLSL2_FLOOR_FS);
+        glEngine.partProg = linkGLProgram(gl, GLSL2_PART_VS, GLSL2_PART_FS);
+        glEngine.knotLoc = { uMVP: gl.getUniformLocation(glEngine.knotProg, 'uMVP'), uModel: gl.getUniformLocation(glEngine.knotProg, 'uModel'), uCamPos: gl.getUniformLocation(glEngine.knotProg, 'uCamPos'), uParams: gl.getUniformLocation(glEngine.knotProg, 'uParams') };
+        glEngine.floorLoc = { uMVP: gl.getUniformLocation(glEngine.floorProg, 'uMVP') };
+        glEngine.partLoc = { uVP: gl.getUniformLocation(glEngine.partProg, 'uVP'), uCamRight: gl.getUniformLocation(glEngine.partProg, 'uCamRight'), uCamUp: gl.getUniformLocation(glEngine.partProg, 'uCamUp'), uParams: gl.getUniformLocation(glEngine.partProg, 'uParams') };
+        glEngine.knotVAO = gl.createVertexArray(); glEngine.floorVAO = gl.createVertexArray(); glEngine.emptyVAO = gl.createVertexArray();
+        const fl = buildFloorPlane();
+        glEngine.floorVBO = gl.createBuffer(); glEngine.floorIBO = gl.createBuffer();
+        gl.bindVertexArray(glEngine.floorVAO);
+        gl.bindBuffer(gl.ARRAY_BUFFER, glEngine.floorVBO); gl.bufferData(gl.ARRAY_BUFFER, fl.verts, gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 32, 0);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, glEngine.floorIBO); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, fl.indices, gl.STATIC_DRAW);
+        gl.bindVertexArray(null);
+      } else {
+        glEngine.knotProg = linkGLProgram(gl, GLSL1_KNOT_VS, GLSL1_KNOT_FS);
+        glEngine.knotLoc = { aPos: gl.getAttribLocation(glEngine.knotProg, 'aPos'), aNormal: gl.getAttribLocation(glEngine.knotProg, 'aNormal'), uMVP: gl.getUniformLocation(glEngine.knotProg, 'uMVP'), uModel: gl.getUniformLocation(glEngine.knotProg, 'uModel'), uCamPos: gl.getUniformLocation(glEngine.knotProg, 'uCamPos') };
+      }
+      glEngine.compileMs = (performance.now() - t0).toFixed(1);
+    } catch (err) { showGLFallback('Shader compile error: ' + esc(err.message)); return; }
+
+    gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); gl.clearColor(0.015, 0.022, 0.042, 1.0);
+    glEngine.knotVBO = gl.createBuffer(); glEngine.knotIBO = gl.createBuffer();
+    uploadGLPreset(state.presetKey);
+
+    const maskNote = isSanitized ? `<br><span class="mask-note">Privacy-bucketed name (set webgl.sanitize-unmasked-renderer=false)</span>` : '';
+    document.getElementById('gl-meta').innerHTML =
+      `<strong>${esc(unmaskedRenderer)}</strong><br>${esc(unmaskedVendor)} · compile ${glEngine.compileMs} ms · ${glEngine.limits.EXTENSIONS} ext${maskNote}`;
+    glEngine.ready = true;
+  }
+
+  function uploadGLPreset(key) {
+    const gl = glEngine.gl; if (!gl) return;
+    const p = PRESETS[key];
+    const knot = buildTorusKnot(glEngine.isWebGL2 ? p.tub : Math.min(128, p.tub), glEngine.isWebGL2 ? p.rad : Math.min(36, p.rad), glEngine.isWebGL2);
+    glEngine.triCount = knot.triCount; glEngine.idxCount = knot.indices.length; glEngine.particleCount = glEngine.isWebGL2 ? p.particles : 0;
+    if (glEngine.isWebGL2) gl.bindVertexArray(glEngine.knotVAO);
+    gl.bindBuffer(gl.ARRAY_BUFFER, glEngine.knotVBO); gl.bufferData(gl.ARRAY_BUFFER, knot.verts, gl.STATIC_DRAW);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, glEngine.knotIBO); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, knot.indices, gl.STATIC_DRAW);
+    if (glEngine.isWebGL2) {
+      gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 32, 0);
+      gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 32, 12);
+      gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 32, 24);
+      gl.bindVertexArray(null);
+    }
+  }
+
+  function drawWebGLScene(timeVal, cam) {
+    const gl = glEngine.gl, w = glEngine.canvas.width, h = glEngine.canvas.height;
+    gl.viewport(0, 0, w, h); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    const vp = mat4Mul(mat4PerspectiveGL(0.78, w / Math.max(1, h), 0.1, 90), cam.view);
+    const model = mat4RotateYX(timeVal * 0.42, timeVal * 0.24), mvp = mat4Mul(vp, model), p = PRESETS[state.presetKey];
+
+    gl.disable(gl.BLEND); gl.depthMask(true); gl.enable(gl.CULL_FACE);
+    gl.useProgram(glEngine.knotProg);
+    gl.uniformMatrix4fv(glEngine.knotLoc.uMVP, false, mvp);
+    gl.uniformMatrix4fv(glEngine.knotLoc.uModel, false, model);
+    gl.uniform4f(glEngine.knotLoc.uCamPos, cam.eye[0], cam.eye[1], cam.eye[2], 1.0);
+    if (glEngine.isWebGL2) {
+      gl.uniform4f(glEngine.knotLoc.uParams, timeVal, p.fragIters, 0.04, state.style);
+      gl.bindVertexArray(glEngine.knotVAO); gl.drawElements(gl.TRIANGLES, glEngine.idxCount, gl.UNSIGNED_INT, 0);
+      gl.useProgram(glEngine.floorProg); gl.uniformMatrix4fv(glEngine.floorLoc.uMVP, false, vp);
+      gl.bindVertexArray(glEngine.floorVAO); gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
+      if (glEngine.particleCount > 0) {
+        gl.disable(gl.CULL_FACE); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE); gl.depthMask(false);
+        gl.useProgram(glEngine.partProg); gl.uniformMatrix4fv(glEngine.partLoc.uVP, false, vp);
+        gl.uniform4f(glEngine.partLoc.uCamRight, cam.right[0], cam.right[1], cam.right[2], 0);
+        gl.uniform4f(glEngine.partLoc.uCamUp, cam.up[0], cam.up[1], cam.up[2], 0);
+        gl.uniform4f(glEngine.partLoc.uParams, timeVal, 0, 0, 0);
+        gl.bindVertexArray(glEngine.emptyVAO); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, glEngine.particleCount);
+        gl.depthMask(true); gl.disable(gl.BLEND);
+      }
+      gl.bindVertexArray(null);
+    } else {
+      gl.bindBuffer(gl.ARRAY_BUFFER, glEngine.knotVBO); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, glEngine.knotIBO);
+      gl.enableVertexAttribArray(glEngine.knotLoc.aPos); gl.vertexAttribPointer(glEngine.knotLoc.aPos, 3, gl.FLOAT, false, 32, 0);
+      gl.enableVertexAttribArray(glEngine.knotLoc.aNormal); gl.vertexAttribPointer(glEngine.knotLoc.aNormal, 3, gl.FLOAT, false, 32, 12);
+      gl.drawElements(gl.TRIANGLES, glEngine.idxCount, gl.UNSIGNED_SHORT, 0);
+    }
+  }
+
+  function renderWebGL(dtMs, cam) {
+    if (!glEngine.ready || document.hidden) return;
+    syncCanvasSize(glEngine.canvas);
+    if (glEngine.canvas.width < 2 || glEngine.canvas.height < 2) return;
+    drawWebGLScene(state.simTime, cam);
+    if (glEngine.pendingProof) { glEngine.pendingProof = false; executeGLReadbackProof(cam); }
+    glEngine.frame++; glEngine.meter.tick(dtMs);
+    if (glEngine.frame % 6 === 0) document.getElementById('gl-stats').textContent = `${fmtNum(glEngine.triCount)} tris · ${fmtNum(glEngine.particleCount)} pts · f#${glEngine.frame}`;
+  }
+
+  function paintSwatch(id, rgba, size) {
+    const sc = document.getElementById(id); sc.width = size; sc.height = size;
+    const ctx = sc.getContext('2d'), img = ctx.createImageData(size, size);
+    for (let y=0; y<size; y++) img.data.set(rgba.subarray((size-1-y)*size*4, (size-y)*size*4), y*size*4);
+    ctx.putImageData(img, 0, 0);
+  }
+  function executeGLReadbackProof(cam) {
+    const gl = glEngine.gl, w = glEngine.canvas.width, h = glEngine.canvas.height;
+    const size = Math.max(8, Math.min(48, w, h)), rx = Math.floor((w-size)/2), ry = Math.floor((h-size)/2);
+    const bufA = new Uint8Array(size*size*4), bufB = new Uint8Array(size*size*4);
+    drawWebGLScene(state.simTime, cam); gl.readPixels(rx, ry, size, size, gl.RGBA, gl.UNSIGNED_BYTE, bufA);
+    drawWebGLScene(state.simTime + 0.6, cam); gl.readPixels(rx, ry, size, size, gl.RGBA, gl.UNSIGNED_BYTE, bufB);
+    paintSwatch('swatch-gl-a', bufA, size); paintSwatch('swatch-gl-b', bufB, size);
+    const hA = fnv1a(bufA), hB = fnv1a(bufB); let diff = 0; const uniq = new Set();
+    for (let i=0; i<bufA.length; i+=4) {
+      if (bufA[i]!==bufB[i] || bufA[i+1]!==bufB[i+1] || bufA[i+2]!==bufB[i+2]) diff++;
+      uniq.add((bufA[i]<<16)|(bufA[i+1]<<8)|bufA[i+2]);
+    }
+    const ok = hA !== hB && uniq.size > 16;
+    document.getElementById('proof-gl-text').innerHTML =
+      `<strong style="color:${ok?'var(--ok)':'var(--warn)'};">${ok?'VERIFIED':'CHECK'}</strong> (${size}×${size}) · A=<code>${hA}</code> B=<code>${hB}</code> · ${((diff/(size*size))*100).toFixed(1)}% changed · ${uniq.size} colors`;
+  }
+  function showGLFallback(html) {
+    setBadge('gl-hw-badge', 'OFFLINE', 'bad');
+    document.getElementById('gl-fallback-msg').innerHTML = html;
+    document.getElementById('gl-fallback').classList.add('show');
+  }
+
+  /* WEBGPU ENGINE (Single Encoder / Single RenderPass / Deferred Destroy / Auto-Recovery) */
+  let gpuGen = 0;
+  const gpuEngine = {
+    canvas: document.getElementById('canvas-gpu'),
+    meter: new PerfMeter(document.getElementById('gpu-fps'), document.getElementById('gpu-ms'), document.getElementById('spark-gpu'), '#a78bfa'),
+    adapter: null, device: null, context: null, format: null, ready: false,
+    frame: 0, healthyFrames: 0, recoveryCount: 0, maxRecoveries: 3,
+    triCount: 0, particleCount: 0, info: {}, adapterLabel: 'unknown', limits: {},
+    depthTex: null, depthW: 0, depthH: 0,
+    knotUniformBuf: null, vpUniformBuf: null, simBuf: null, particleBuf: null,
+    knotVBuf: null, knotIBuf: null, floorVBuf: null, floorIBuf: null,
+    uKnot: new Float32Array(48), uVP: new Float32Array(48), simData: new Float32Array(4),
+    lastError: null, lastLost: null, proofBusy: false, eventLog: [],
+  };
+
+  function logGPU(msg) {
+    const line = `[${new Date().toISOString().slice(11,23)}] ${msg}`;
+    gpuEngine.eventLog.push(line);
+    if (gpuEngine.eventLog.length > 40) gpuEngine.eventLog.shift();
+  }
+
+  function deferredDestroy(dev, res) {
+    if (!res) return;
+    if (!dev || !dev.queue || typeof dev.queue.onSubmittedWorkDone !== 'function') {
+      try { res.destroy(); } catch (_) {} return;
+    }
+    dev.queue.onSubmittedWorkDone()
+      .then(() => { try { res.destroy(); } catch (_) {} })
+      .catch(() => { try { res.destroy(); } catch (_) {} });
+  }
+
+  async function initWebGPU(isRetry = false) {
+    const myGen = ++gpuGen;
+    gpuEngine.ready = false;
+    if (!isRetry) { gpuEngine.recoveryCount = 0; gpuEngine.lastError = null; gpuEngine.lastLost = null; }
+    document.getElementById('gpu-fallback').classList.remove('show');
+    setBadge('gpu-hw-badge', isRetry ? `RECOVERING ${gpuEngine.recoveryCount}/${gpuEngine.maxRecoveries}` : 'PROBING', isRetry ? 'warn' : 'info');
+
+    if (!window.isSecureContext) {
+      showGPUFallback('Insecure Context (file://)', `Serve over localhost:<pre>python3 -m http.server 8000 --directory ~/Downloads</pre>Then open <code>http://127.0.0.1:8000/code.html</code>.`);
+      return;
+    }
+    if (!('gpu' in navigator) || !navigator.gpu) {
+      showGPUFallback('WebGPU API Disabled', `<code>navigator.gpu</code> is missing. In Zen confirm <code>dom.webgpu.enabled = true</code> inside your real profile (<code>about:profiles</code>).`);
+      return;
+    }
+
+    let adapter = null;
+    try {
+      adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
+      if (!adapter) adapter = await navigator.gpu.requestAdapter();
+      if (!adapter) adapter = await navigator.gpu.requestAdapter({ featureLevel: 'compatibility' });
+    } catch (err) {
+      showGPUFallback('Adapter Request Failed', `<code>${esc(err.message)}</code>`); return;
+    }
+    if (myGen !== gpuGen) return;
+    if (!adapter) {
+      showGPUFallback('No WebGPU Adapter', `<code>requestAdapter()</code> returned <code>null</code>. Check <code>VK_DRIVER_FILES</code> and <code>vulkaninfo --summary</code>.`); return;
+    }
+
+    let info = adapter.info;
+    if (!info && typeof adapter.requestAdapterInfo === 'function') {
+      try { info = await adapter.requestAdapterInfo(); } catch (_) { info = {}; }
+    }
+    info = info || {};
+    const isFallback = Boolean(info.isFallbackAdapter ?? adapter.isFallbackAdapter);
+    const labelStr = [info.description, info.device, info.architecture, info.vendor].filter(Boolean).join(' · ') || 'Generic WebGPU Adapter';
+    const isSW = isFallback || SW_REGEX.test(labelStr);
+    gpuEngine.adapter = adapter;
+    gpuEngine.adapterLabel = labelStr;
+    gpuEngine.info = { vendor: info.vendor || 'unknown', architecture: info.architecture || 'unknown', device: info.device || 'unknown', description: info.description || '', isFallback, isSW };
+
+    let device;
+    try { device = await adapter.requestDevice(); }
+    catch (err) { showGPUFallback('Device Creation Failed', `Adapter: <code>${esc(labelStr)}</code><br><code>${esc(err.message)}</code>`); return; }
+    if (myGen !== gpuGen) { try { device.destroy(); } catch (_) {} return; }
+
+    gpuEngine.device = device;
+    gpuEngine.depthTex = null; gpuEngine.depthW = 0; gpuEngine.depthH = 0;
+    gpuEngine.healthyFrames = 0; gpuEngine.frame = 0;
+    gpuEngine.limits = {
+      maxTextureDimension2D: device.limits.maxTextureDimension2D,
+      maxStorageBufferBindingSize: device.limits.maxStorageBufferBindingSize,
+      maxBufferSize: device.limits.maxBufferSize,
+      maxComputeInvocationsPerWorkgroup: device.limits.maxComputeInvocationsPerWorkgroup,
+      featuresCount: adapter.features ? adapter.features.size : 0,
+    };
+
+    logGPU(`init OK gen=${myGen} adapter="${labelStr}"`);
+
+    device.addEventListener('uncapturederror', (e) => {
+      if (myGen !== gpuGen) return;
+      const msg = e.error ? e.error.message : String(e);
+      gpuEngine.lastError = msg;
+      logGPU(`UNCAPTURED: ${msg}`);
+      setBadge('gpu-hw-badge', 'GPU ERR', 'bad');
+      document.getElementById('gpu-meta').innerHTML =
+        `<strong>${esc(gpuEngine.adapterLabel)}</strong><br><span style="color:var(--bad);">${esc(msg.slice(0, 180))}</span>`;
+    });
+
+    device.lost.then((lostInfo) => {
+      if (myGen !== gpuGen) return;
+      gpuEngine.ready = false;
+      gpuEngine.lastLost = `${lostInfo.reason}: ${lostInfo.message || 'no detail'} (at f#${gpuEngine.frame})`;
+      logGPU(`LOST: ${gpuEngine.lastLost}`);
+
+      if (lostInfo.reason !== 'destroyed' && gpuEngine.recoveryCount < gpuEngine.maxRecoveries) {
+        gpuEngine.recoveryCount++;
+        setBadge('gpu-hw-badge', `RECOVERING ${gpuEngine.recoveryCount}/${gpuEngine.maxRecoveries}`, 'warn');
+        setTimeout(() => { if (myGen === gpuGen) initWebGPU(true); }, 500);
+        return;
+      }
+
+      showGPUFallback(
+        'WebGPU Device Lost',
+        `Adapter: <code>${esc(gpuEngine.adapterLabel)}</code><br>` +
+        `Reason: <code>${esc(lostInfo.reason)}</code> · Stopped at <code>f#${gpuEngine.frame}</code><br>` +
+        `Message: <code>${esc(lostInfo.message || 'Device is lost')}</code>` +
+        (gpuEngine.lastError ? `<br>Last Error: <code>${esc(gpuEngine.lastError)}</code>` : '') +
+        `<ul><li>Try <strong>Retry Without Compute</strong> to isolate wgpu compute vs render/present.</li>` +
+        `<li>If Zen 1.25b drops again on Wayland, test <code>~/.local/bin/chromium-webgpu</code> (X11 + Vulkan).</li></ul>`
+      );
+    });
+
+    const context = gpuEngine.canvas.getContext('webgpu');
+    if (!context) { showGPUFallback('Canvas WebGPU Context Failed', 'Could not acquire <code>getContext("webgpu")</code>.'); return; }
+    const format = navigator.gpu.getPreferredCanvasFormat();
+    context.configure({ device, format, usage: GPUTextureUsage.RENDER_ATTACHMENT, alphaMode: 'opaque' });
+    gpuEngine.context = context; gpuEngine.format = format;
+
+    const t0 = performance.now();
+    try {
+      const renderMod = device.createShaderModule({ label: 'render', code: WGSL_RENDER });
+      const simMod = device.createShaderModule({ label: 'compute_particles', code: WGSL_COMPUTE_PARTICLES });
+      const proofMod = device.createShaderModule({ label: 'compute_proof', code: WGSL_COMPUTE_PROOF });
+
+      for (const mod of [renderMod, simMod, proofMod]) {
+        if (typeof mod.getCompilationInfo === 'function') {
+          const ci = await mod.getCompilationInfo();
+          const errs = ci.messages.filter((m) => m.type === 'error');
+          if (errs.length) throw new Error(errs.map((e) => `${e.lineNum}:${e.linePos} ${e.message}`).join(' | '));
+        }
+      }
+      if (myGen !== gpuGen) return;
+
+      // TWO separate uniform buffers so ONE encoder + ONE render pass can draw knot, floor, and particles safely
+      gpuEngine.knotUniformBuf = device.createBuffer({ size: 256, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+      gpuEngine.vpUniformBuf   = device.createBuffer({ size: 256, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+      gpuEngine.simBuf         = device.createBuffer({ size: 16,  usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+
+      gpuEngine.uniformOnlyBGL = device.createBindGroupLayout({
+        entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT, buffer: { type: 'uniform' } }],
+      });
+      gpuEngine.particleRenderBGL = device.createBindGroupLayout({
+        entries: [
+          { binding: 0, visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT, buffer: { type: 'uniform' } },
+          { binding: 1, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } },
+        ],
+      });
+      gpuEngine.computeBGL = device.createBindGroupLayout({
+        entries: [
+          { binding: 0, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'uniform' } },
+          { binding: 1, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'storage' } },
+        ],
+      });
+
+      gpuEngine.knotBG = device.createBindGroup({ layout: gpuEngine.uniformOnlyBGL, entries: [{ binding: 0, resource: { buffer: gpuEngine.knotUniformBuf } }] });
+      gpuEngine.vpBG   = device.createBindGroup({ layout: gpuEngine.uniformOnlyBGL, entries: [{ binding: 0, resource: { buffer: gpuEngine.vpUniformBuf } }] });
+
+      const vLayout = [{
+        arrayStride: 32,
+        attributes: [
+          { shaderLocation: 0, offset: 0,  format: 'float32x3' },
+          { shaderLocation: 1, offset: 12, format: 'float32x3' },
+          { shaderLocation: 2, offset: 24, format: 'float32x2' },
+        ],
+      }];
+
+      const rLayout = device.createPipelineLayout({ bindGroupLayouts: [gpuEngine.uniformOnlyBGL] });
+      gpuEngine.knotPipe = device.createRenderPipeline({
+        layout: rLayout,
+        vertex: { module: renderMod, entryPoint: 'vs_knot', buffers: vLayout },
+        fragment: { module: renderMod, entryPoint: 'fs_knot', targets: [{ format }] },
+        primitive: { topology: 'triangle-list', cullMode: 'back', frontFace: 'ccw' },
+        depthStencil: { format: 'depth24plus', depthWriteEnabled: true, depthCompare: 'less' },
+      });
+      gpuEngine.floorPipe = device.createRenderPipeline({
+        layout: rLayout,
+        vertex: { module: renderMod, entryPoint: 'vs_floor', buffers: vLayout },
+        fragment: { module: renderMod, entryPoint: 'fs_floor', targets: [{ format }] },
+        primitive: { topology: 'triangle-list', cullMode: 'back', frontFace: 'ccw' },
+        depthStencil: { format: 'depth24plus', depthWriteEnabled: true, depthCompare: 'less' },
+      });
+      gpuEngine.partPipe = device.createRenderPipeline({
+        layout: device.createPipelineLayout({ bindGroupLayouts: [gpuEngine.particleRenderBGL] }),
+        vertex: { module: renderMod, entryPoint: 'vs_particle' },
+        fragment: {
+          module: renderMod, entryPoint: 'fs_particle',
+          targets: [{ format, blend: { color: { srcFactor: 'src-alpha', dstFactor: 'one', operation: 'add' }, alpha: { srcFactor: 'one', dstFactor: 'one', operation: 'add' } } }],
+        },
+        primitive: { topology: 'triangle-list', cullMode: 'none' },
+        depthStencil: { format: 'depth24plus', depthWriteEnabled: false, depthCompare: 'less' },
+      });
+      gpuEngine.simPipe = device.createComputePipeline({
+        layout: device.createPipelineLayout({ bindGroupLayouts: [gpuEngine.computeBGL] }),
+        compute: { module: simMod, entryPoint: 'cs_main' },
+      });
+      gpuEngine.proofPipe = device.createComputePipeline({ layout: 'auto', compute: { module: proofMod, entryPoint: 'main' } });
+
+      const floor = buildFloorPlane();
+      gpuEngine.floorVBuf = device.createBuffer({ size: floor.verts.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
+      device.queue.writeBuffer(gpuEngine.floorVBuf, 0, floor.verts);
+      gpuEngine.floorIBuf = device.createBuffer({ size: floor.indices.byteLength, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST });
+      device.queue.writeBuffer(gpuEngine.floorIBuf, 0, floor.indices);
+
+      gpuEngine.compileMs = (performance.now() - t0).toFixed(1);
+    } catch (err) {
+      showGPUFallback('WGSL Pipeline Error', `Adapter: <code>${esc(labelStr)}</code><br><code>${esc(err.message)}</code>`);
+      return;
+    }
+
+    uploadGPUPreset(state.presetKey);
+    setBadge('gpu-hw-badge', isSW ? 'SOFTWARE / FALLBACK' : 'HARDWARE GPU', isSW ? 'bad' : 'ok');
+    document.getElementById('gpu-meta').innerHTML =
+      `<strong>${esc(labelStr)}</strong><br>format: ${esc(format)} · compile ${gpuEngine.compileMs} ms · ${gpuEngine.limits.featuresCount} features`;
+    gpuEngine.ready = true;
+  }
+
+  function uploadGPUPreset(key) {
+    const dev = gpuEngine.device; if (!dev) return;
+    const p = PRESETS[key];
+    const knot = buildTorusKnot(p.tub, p.rad, true);
+    gpuEngine.triCount = knot.triCount; gpuEngine.idxCount = knot.indices.length;
+
+    const oldV = gpuEngine.knotVBuf, oldI = gpuEngine.knotIBuf, oldP = gpuEngine.particleBuf;
+    gpuEngine.knotVBuf = dev.createBuffer({ size: knot.verts.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
+    dev.queue.writeBuffer(gpuEngine.knotVBuf, 0, knot.verts);
+    gpuEngine.knotIBuf = dev.createBuffer({ size: knot.indices.byteLength, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST });
+    dev.queue.writeBuffer(gpuEngine.knotIBuf, 0, knot.indices);
+
+    const maxByLimit = Math.floor(dev.limits.maxStorageBufferBindingSize / 32);
+    const count = Math.min(p.particles, maxByLimit);
+    gpuEngine.particleCount = count;
+
+    const initData = new Float32Array(count * 8);
+    for (let i=0; i<count; i++) {
+      const a = i * 2.3999632;
+      let f1 = (Math.sin(i*127.1 + 311.7) * 43758.5453) % 1; if (f1 < 0) f1 += 1;
+      let f2 = (Math.sin(i*269.5 + 183.3) * 19234.1234) % 1; if (f2 < 0) f2 += 1;
+      const rad = 2.6 + f1 * 3.4, o = i * 8;
+      initData[o]=Math.cos(a)*rad; initData[o+1]=(f2-0.5)*2.4; initData[o+2]=Math.sin(a)*rad; initData[o+3]=0.018+f1*0.025;
+      initData[o+4]=-Math.sin(a)*1.1; initData[o+5]=0; initData[o+6]=Math.cos(a)*1.1; initData[o+7]=f2;
+    }
+    gpuEngine.particleBuf = dev.createBuffer({ size: initData.byteLength, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+    dev.queue.writeBuffer(gpuEngine.particleBuf, 0, initData);
+
+    gpuEngine.computeBG = dev.createBindGroup({
+      layout: gpuEngine.computeBGL,
+      entries: [{ binding: 0, resource: { buffer: gpuEngine.simBuf } }, { binding: 1, resource: { buffer: gpuEngine.particleBuf } }],
+    });
+    gpuEngine.partRenderBG = dev.createBindGroup({
+      layout: gpuEngine.particleRenderBGL,
+      entries: [{ binding: 0, resource: { buffer: gpuEngine.vpUniformBuf } }, { binding: 1, resource: { buffer: gpuEngine.particleBuf } }],
+    });
+
+    if (oldV) deferredDestroy(dev, oldV);
+    if (oldI) deferredDestroy(dev, oldI);
+    if (oldP) deferredDestroy(dev, oldP);
+  }
+
+  function ensureGPUDepth(w, h) {
+    if (gpuEngine.depthTex && gpuEngine.depthW === w && gpuEngine.depthH === h) return;
+    const old = gpuEngine.depthTex;
+    gpuEngine.depthTex = gpuEngine.device.createTexture({ size: [w, h], format: 'depth24plus', usage: GPUTextureUsage.RENDER_ATTACHMENT });
+    gpuEngine.depthW = w; gpuEngine.depthH = h;
+    if (old) deferredDestroy(gpuEngine.device, old);
+  }
+
+  function renderWebGPU(dtMs, cam) {
+    if (!gpuEngine.ready || document.hidden) return;
+    syncCanvasSize(gpuEngine.canvas);
+    if (gpuEngine.canvas.width < 2 || gpuEngine.canvas.height < 2) return;
+
+    const dev = gpuEngine.device;
+    let colorTex;
+    try { colorTex = gpuEngine.context.getCurrentTexture(); }
+    catch (err) { logGPU(`getCurrentTexture err: ${err.message}`); return; }
+    const w = colorTex.width, h = colorTex.height;
+    if (w < 2 || h < 2) return;
+    ensureGPUDepth(w, h);
+
+    const vp = mat4Mul(mat4PerspectiveGPU(0.78, w / Math.max(1, h), 0.1, 90), cam.view);
+    const model = mat4RotateYX(state.simTime * 0.42, state.simTime * 0.24);
+    const mvp = mat4Mul(vp, model);
+    const p = PRESETS[state.presetKey];
+
+    const uK = gpuEngine.uKnot;
+    uK.set(mvp, 0); uK.set(model, 16);
+    uK[32]=cam.eye[0]; uK[33]=cam.eye[1]; uK[34]=cam.eye[2]; uK[35]=1;
+    uK[36]=state.simTime; uK[37]=p.fragIters; uK[38]=0.04; uK[39]=state.style;
+    uK[40]=cam.right[0]; uK[41]=cam.right[1]; uK[42]=cam.right[2]; uK[43]=0;
+    uK[44]=cam.up[0]; uK[45]=cam.up[1]; uK[46]=cam.up[2]; uK[47]=0;
+
+    const uV = gpuEngine.uVP;
+    uV.set(vp, 0); uV.set(IDENTITY, 16);
+    uV.set(uK.subarray(32, 48), 32);
+
+    const sd = gpuEngine.simData;
+    sd[0]=dtMs/1000; sd[1]=state.simTime; sd[2]=gpuEngine.particleCount; sd[3]=0;
+
+    dev.queue.writeBuffer(gpuEngine.knotUniformBuf, 0, uK);
+    dev.queue.writeBuffer(gpuEngine.vpUniformBuf, 0, uV);
+    dev.queue.writeBuffer(gpuEngine.simBuf, 0, sd);
+
+    try {
+      const encoder = dev.createCommandEncoder();
+
+      if (state.computeEnabled && gpuEngine.particleCount > 0) {
+        const cpass = encoder.beginComputePass();
+        cpass.setPipeline(gpuEngine.simPipe);
+        cpass.setBindGroup(0, gpuEngine.computeBG);
+        cpass.dispatchWorkgroups(Math.ceil(gpuEngine.particleCount / 64));
+        cpass.end();
+      }
+
+      const rpass = encoder.beginRenderPass({
+        colorAttachments: [{ view: colorTex.createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r: 0.018, g: 0.014, b: 0.036, a: 1.0 } }],
+        depthStencilAttachment: { view: gpuEngine.depthTex.createView(), depthClearValue: 1.0, depthLoadOp: 'clear', depthStoreOp: 'store' },
+      });
+
+      rpass.setPipeline(gpuEngine.knotPipe);
+      rpass.setBindGroup(0, gpuEngine.knotBG);
+      rpass.setVertexBuffer(0, gpuEngine.knotVBuf);
+      rpass.setIndexBuffer(gpuEngine.knotIBuf, 'uint32');
+      rpass.drawIndexed(gpuEngine.idxCount);
+
+      rpass.setPipeline(gpuEngine.floorPipe);
+      rpass.setBindGroup(0, gpuEngine.vpBG);
+      rpass.setVertexBuffer(0, gpuEngine.floorVBuf);
+      rpass.setIndexBuffer(gpuEngine.floorIBuf, 'uint16');
+      rpass.drawIndexed(6);
+
+      if (gpuEngine.particleCount > 0) {
+        rpass.setPipeline(gpuEngine.partPipe);
+        rpass.setBindGroup(0, gpuEngine.partRenderBG);
+        rpass.draw(6, gpuEngine.particleCount);
+      }
+      rpass.end();
+
+      // ONE submit per frame
+      dev.queue.submit([encoder.finish()]);
+    } catch (err) {
+      gpuEngine.ready = false;
+      logGPU(`render err: ${err.message}`);
+      showGPUFallback('Render Pass Error', `Adapter: <code>${esc(gpuEngine.adapterLabel)}</code><br><code>${esc(err.message)}</code>`);
+      return;
+    }
+
+    gpuEngine.frame++;
+    gpuEngine.healthyFrames++;
+    if (gpuEngine.healthyFrames >= 120) gpuEngine.recoveryCount = 0;
+    gpuEngine.meter.tick(dtMs);
+    if (gpuEngine.frame % 6 === 0) {
+      document.getElementById('gpu-stats').textContent =
+        `${fmtNum(gpuEngine.triCount)} tris · ${fmtNum(gpuEngine.particleCount)} pts · f#${gpuEngine.frame}`;
+    }
+  }
+
+  async function runGPUComputeProof() {
+    const outEl = document.getElementById('proof-gpu-text');
+    if (gpuEngine.proofBusy) return;
+    if (!gpuEngine.ready || !gpuEngine.device) {
+      outEl.innerHTML = `<span style="color:var(--bad);">WebGPU not active yet.</span>`; return;
+    }
+    gpuEngine.proofBusy = true;
+    const dev = gpuEngine.device;
+    const count = 32768, iters = 128, seed = (Math.random() * 0xFFFFFFFF) >>> 0, byteLen = count * 4;
+    let pBuf, outBuf, stageBuf;
+    try {
+      outEl.textContent = `Running ${fmtNum(count)} × ${iters} hashes on GPU (seed 0x${seed.toString(16).padStart(8,'0')})…`;
+      pBuf = dev.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+      outBuf = dev.createBuffer({ size: byteLen, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC });
+      stageBuf = dev.createBuffer({ size: byteLen, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+
+      dev.queue.writeBuffer(pBuf, 0, new Uint32Array([seed, count, iters, 0]));
+      const bg = dev.createBindGroup({
+        layout: gpuEngine.proofPipe.getBindGroupLayout(0),
+        entries: [{ binding: 0, resource: { buffer: pBuf } }, { binding: 1, resource: { buffer: outBuf } }],
+      });
+
+      const tGpu0 = performance.now();
+      const enc = dev.createCommandEncoder();
+      const cp = enc.beginComputePass();
+      cp.setPipeline(gpuEngine.proofPipe); cp.setBindGroup(0, bg);
+      cp.dispatchWorkgroups(Math.ceil(count / 64)); cp.end();
+      enc.copyBufferToBuffer(outBuf, 0, stageBuf, 0, byteLen);
+      dev.queue.submit([enc.finish()]);
+
+      await stageBuf.mapAsync(GPUMapMode.READ);
+      const gpuRes = new Uint32Array(stageBuf.getMappedRange().slice(0));
+      stageBuf.unmap();
+      const gpuMs = performance.now() - tGpu0;
+
+      const tCpu0 = performance.now();
+      let mismatches = 0;
+      for (let idx=0; idx<count; idx++) {
+        let v = (idx ^ seed) >>> 0;
+        for (let i=0; i<iters; i++) v = hashStepJS(v, (seed + Math.imul(i, 0x9e3779b9)) >>> 0);
+        if (v !== gpuRes[idx]) mismatches++;
+      }
+      const cpuMs = performance.now() - tCpu0;
+      const ok = mismatches === 0;
+      outEl.innerHTML =
+        `<strong style="color:${ok?'var(--ok)':'var(--bad)'};">${ok?'BIT-EXACT MATCH':'MISMATCH'}</strong> (${mismatches}/${count} errors) · out[0]=<code>0x${gpuRes[0].toString(16).padStart(8,'0')}</code> · GPU <strong>${gpuMs.toFixed(1)} ms</strong> vs JS <strong>${cpuMs.toFixed(1)} ms</strong>`;
+    } catch (err) {
+      outEl.innerHTML = `<span style="color:var(--bad);">Compute proof error: ${esc(err.message)}</span>`;
+      logGPU(`proof err: ${err.message}`);
+    } finally {
+      deferredDestroy(dev, pBuf);
+      deferredDestroy(dev, outBuf);
+      deferredDestroy(dev, stageBuf);
+      gpuEngine.proofBusy = false;
+    }
+  }
+
+  function showGPUFallback(title, html) {
+    setBadge('gpu-hw-badge', 'OFFLINE', 'bad');
+    document.getElementById('gpu-fallback-title').textContent = title;
+    document.getElementById('gpu-fallback-msg').innerHTML = html;
+    document.getElementById('gpu-fallback').classList.add('show');
+    document.getElementById('gpu-meta').innerHTML = `<strong>${esc(gpuEngine.adapterLabel)}</strong><br>${esc(title)}`;
+  }
+
+  /* UI & MAIN LOOP */
+  function setBadge(id, text, cls) { const el = document.getElementById(id); el.textContent = text; el.className = 'badge ' + cls; }
+  function syncCanvasSize(canvas) {
+    const r = canvas.getBoundingClientRect(); if (r.width <= 0 || r.height <= 0) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, state.dprCap);
+    const w = Math.max(1, Math.floor(r.width * dpr)), h = Math.max(1, Math.floor(r.height * dpr));
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+  }
+  function applyMode(mode) {
+    state.mode = mode;
+    document.getElementById('viewport-grid').className = mode === 'gl' ? 'mode-gl' : mode === 'gpu' ? 'mode-gpu' : '';
+    document.getElementById('btn-mode-dual').classList.toggle('active', mode === 'dual');
+    document.getElementById('btn-mode-gl').classList.toggle('active', mode === 'gl');
+    document.getElementById('btn-mode-gpu').classList.toggle('active', mode === 'gpu');
+  }
+
+  document.getElementById('btn-mode-dual').onclick = () => applyMode('dual');
+  document.getElementById('btn-mode-gl').onclick = () => applyMode('gl');
+  document.getElementById('btn-mode-gpu').onclick = () => applyMode('gpu');
+  document.getElementById('sel-preset').onchange = (e) => { state.presetKey = e.target.value; uploadGLPreset(state.presetKey); if (gpuEngine.ready) uploadGPUPreset(state.presetKey); };
+  document.getElementById('sel-style').onchange = (e) => { state.style = parseInt(e.target.value, 10) || 0; };
+  document.getElementById('btn-compute').onclick = (e) => {
+    state.computeEnabled = !state.computeEnabled;
+    e.currentTarget.textContent = `Compute: ${state.computeEnabled ? 'ON' : 'OFF'}`;
+    e.currentTarget.classList.toggle('active', state.computeEnabled);
+  };
+  document.getElementById('btn-orbit').onclick = (e) => { state.autoOrbit = !state.autoOrbit; e.currentTarget.classList.toggle('active', state.autoOrbit); };
+  document.getElementById('btn-dpr').onclick = (e) => {
+    state.dprCap = state.dprCap === 2 ? 1 : state.dprCap === 1 ? 4 : 2;
+    e.currentTarget.textContent = state.dprCap === 4 ? 'HiDPI: Native' : `HiDPI: Cap ${state.dprCap}x`;
+  };
+  document.getElementById('btn-reset-cam').onclick = () => { state.yaw = 0.45; state.pitch = 0.34; state.distance = 6.8; };
+  document.getElementById('btn-proof-gl').onclick = () => { if (glEngine.ready) glEngine.pendingProof = true; };
+  document.getElementById('btn-proof-gpu').onclick = () => runGPUComputeProof();
+  document.getElementById('btn-gpu-retry').onclick = () => initWebGPU(false);
+  document.getElementById('btn-gpu-no-compute').onclick = () => {
+    state.computeEnabled = false;
+    const btn = document.getElementById('btn-compute');
+    btn.textContent = 'Compute: OFF'; btn.classList.remove('active');
+    initWebGPU(false);
+  };
+
+  document.getElementById('btn-source').onclick = () => {
+    document.getElementById('modal-body').innerHTML =
+      `<h3>WebGPU Event Log</h3><pre>${esc(gpuEngine.eventLog.join('\n') || '(empty)')}</pre>` +
+      `<h3>WebGL2 Info &amp; Limits</h3><pre>${esc(JSON.stringify({ info: glEngine.info, limits: glEngine.limits }, null, 2))}</pre>` +
+      `<h3>WebGPU Info &amp; Limits</h3><pre>${esc(JSON.stringify({ ready: gpuEngine.ready, frame: gpuEngine.frame, computeEnabled: state.computeEnabled, lastError: gpuEngine.lastError, lastLost: gpuEngine.lastLost, info: gpuEngine.info, limits: gpuEngine.limits }, null, 2))}</pre>` +
+      `<h3>WGSL Render Shader</h3><pre>${esc(WGSL_RENDER)}</pre>`;
+    document.getElementById('modal-bg').classList.add('open');
+  };
+  document.getElementById('btn-modal-close').onclick = () => document.getElementById('modal-bg').classList.remove('open');
+  document.getElementById('modal-bg').onclick = (e) => { if (e.target.id === 'modal-bg') e.currentTarget.classList.remove('open'); };
+
+  const gridEl = document.getElementById('viewport-grid');
+  gridEl.addEventListener('pointerdown', (e) => { if (e.target.tagName !== 'CANVAS') return; state.dragging = true; state.lastPtrX = e.clientX; state.lastPtrY = e.clientY; gridEl.setPointerCapture(e.pointerId); });
+  gridEl.addEventListener('pointermove', (e) => {
+    if (!state.dragging) return;
+    state.yaw -= (e.clientX - state.lastPtrX) * 0.0065;
+    state.pitch = clamp(state.pitch + (e.clientY - state.lastPtrY) * 0.0065, -1.25, 1.38);
+    state.lastPtrX = e.clientX; state.lastPtrY = e.clientY;
+  });
+  gridEl.addEventListener('pointerup', () => { state.dragging = false; });
+  gridEl.addEventListener('pointercancel', () => { state.dragging = false; });
+  gridEl.addEventListener('wheel', (e) => { if (e.target.tagName !== 'CANVAS') return; e.preventDefault(); state.distance = clamp(state.distance + e.deltaY * 0.004, 3.0, 14.5); }, { passive: false });
+
+  window.addEventListener('beforeunload', () => { try { gpuEngine.device?.destroy(); } catch (_) {} });
+
+  function loop(ts) {
+    const dtMs = clamp(ts - state.lastTs, 1, 100); state.lastTs = ts; state.simTime += dtMs / 1000;
+    if (state.autoOrbit && !state.dragging) state.yaw += (dtMs / 1000) * 0.22;
+    const cp = Math.cos(state.pitch);
+    const eye = [Math.sin(state.yaw)*cp*state.distance, Math.sin(state.pitch)*state.distance+0.25, Math.cos(state.yaw)*cp*state.distance];
+    const basis = mat4LookAt(eye, [0, -0.1, 0], [0, 1, 0]);
+    const cam = { eye, view: basis.view, right: basis.right, up: basis.up };
+    if (state.mode !== 'gpu') renderWebGL(dtMs, cam);
+    if (state.mode !== 'gl') renderWebGPU(dtMs, cam);
+    requestAnimationFrame(loop);
+  }
+
+  document.getElementById('ctx-info').textContent =
+    `${window.isSecureContext ? 'SECURE CONTEXT OK' : 'INSECURE (serve over http://127.0.0.1)'} · DPR ${window.devicePixelRatio || 1}x`;
+  initWebGL();
+  initWebGPU();
+
+  // Stagger proofs after initial frames stabilize
+  setTimeout(() => { if (glEngine.ready) glEngine.pendingProof = true; }, 500);
+  setTimeout(() => { if (gpuEngine.ready) runGPUComputeProof(); }, 250);
+
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

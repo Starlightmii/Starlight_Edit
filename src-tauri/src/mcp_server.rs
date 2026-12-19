@@ -67,7 +67,7 @@ pub fn handle_mcp_jsonrpc(store: &Arc<Mutex<NativeProjectStore>>, req: &Value) -
                 .cloned()
                 .unwrap_or_else(|| json!({}));
 
-            let mut guard = store.lock().unwrap();
+            let mut guard = store.lock().unwrap_or_else(|e| e.into_inner());
             let result_payload = match name {
                 "project_get_summary" => match &guard.project {
                     Some(p) => json!({
@@ -360,19 +360,62 @@ pub async fn spawn_loopback_http_mcp(store: Arc<Mutex<NativeProjectStore>>, port
         };
         let store_ref = Arc::clone(&store);
         tokio::spawn(async move {
-            let mut buf = vec![0u8; 65536];
-            let Ok(n) = socket.read(&mut buf).await else {
+            let mut data = Vec::with_capacity(4096);
+            let mut chunk = [0u8; 8192];
+            let mut header_end: Option<usize> = None;
+            let mut expected_len: usize = 0;
+
+            loop {
+                let Ok(n) = socket.read(&mut chunk).await else {
+                    return;
+                };
+                if n == 0 {
+                    break;
+                }
+                data.extend_from_slice(&chunk[..n]);
+                if data.len() > 10 * 1024 * 1024 {
+                    break;
+                }
+                if header_end.is_none() {
+                    if let Some(pos) = data.windows(4).position(|w| w == b"\r\n\r\n") {
+                        let end_idx = pos + 4;
+                        header_end = Some(end_idx);
+                        let hdr_str = String::from_utf8_lossy(&data[..pos]);
+                        for line in hdr_str.lines() {
+                            if let Some((k, v)) = line.split_once(':') {
+                                if k.trim().eq_ignore_ascii_case("content-length") {
+                                    expected_len = v.trim().parse::<usize>().unwrap_or(0);
+                                }
+                            }
+                        }
+                    }
+                }
+                if let Some(end_idx) = header_end {
+                    if data.len() >= end_idx + expected_len {
+                        break;
+                    }
+                }
+            }
+
+            let Some(end_idx) = header_end else {
                 return;
             };
-            let raw = String::from_utf8_lossy(&buf[..n]);
-            let body = raw.split("\r\n\r\n").nth(1).unwrap_or("").trim();
-            let resp_json = match serde_json::from_str::<Value>(body) {
+            let head = String::from_utf8_lossy(&data[..end_idx]);
+            if head.starts_with("OPTIONS ") {
+                let preflight = "HTTP/1.1 204 No Content\r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Allow-Methods: GET, POST, OPTIONS\r\nAccess-Control-Allow-Headers: Content-Type\r\nConnection: close\r\n\r\n";
+                let _ = socket.write_all(preflight.as_bytes()).await;
+                return;
+            }
+            let body_slice = &data[end_idx..data.len().min(end_idx + expected_len)];
+            let body = String::from_utf8_lossy(body_slice);
+            let body_trimmed = body.trim().trim_start_matches('\u{feff}');
+            let resp_json = match serde_json::from_str::<Value>(body_trimmed) {
                 Ok(req) => handle_mcp_jsonrpc(&store_ref, &req),
                 Err(_) => json!({ "ok": true, "service": "staredit-studio-rust-mcp", "endpoint": "/mcp" }),
             };
             let payload = resp_json.to_string();
             let http_resp = format!(
-                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                "HTTP/1.1 200 OK\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
                 payload.len(),
                 payload
             );

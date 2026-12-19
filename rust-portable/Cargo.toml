@@ -1,6 +1,6 @@
 [package]
 name = "staredit-portable"
-version = "2.0.0"
+version = "2.0.1"
 edition = "2021"
 rust-version = "1.82"
 description = "StarEdit Studio v2.0 — Single-Binary Portable Rust Backend + Embedded Single-File HTML Video Editor (Arch Linux & Windows)"

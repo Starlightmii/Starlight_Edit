@@ -111,3 +111,48 @@ export function computeStoryboardSeekSec(
   return Number(Math.min(maxSafe, scene.startSec + offset).toFixed(3));
 }
 
+export interface PlayheadActiveClipMatch {
+  trackId: string;
+  clipId: string;
+  clipName: string;
+  kind: string;
+}
+
+/**
+ * Finds the highest-priority visible hero clip spanning `currentTimeSec`
+ * (ignoring ambient rail/subtitle overlays unless no visual/audio plate spans it).
+ */
+export function resolveActiveClipAtPlayhead(
+  project: StarEditProject,
+  currentTimeSec: number,
+): PlayheadActiveClipMatch | null {
+  const tracksDesc = [...project.tracks]
+    .filter((t) => !t.muted)
+    .sort((a, b) => b.zIndex - a.zIndex);
+
+  const isOverlayChrome = (templateId?: string) =>
+    templateId === 'editorial_chapter_rail' || templateId === 'voice_dialog_subtitle';
+
+  let fallback: PlayheadActiveClipMatch | null = null;
+  for (const track of tracksDesc) {
+    if (track.kind === 'audio') continue;
+    for (const clip of track.clips) {
+      if (
+        currentTimeSec >= clip.startSec - 0.005 &&
+        currentTimeSec < clip.startSec + clip.durationSec
+      ) {
+        const match: PlayheadActiveClipMatch = {
+          trackId: track.id,
+          clipId: clip.id,
+          clipName: clip.name ?? clip.id,
+          kind: clip.kind,
+        };
+        if (!isOverlayChrome(clip.templateId)) {
+          return match;
+        }
+        if (!fallback) fallback = match;
+      }
+    }
+  }
+  return fallback;
+}

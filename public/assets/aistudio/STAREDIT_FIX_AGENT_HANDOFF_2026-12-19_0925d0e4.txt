@@ -1,0 +1,92 @@
+=============================================================================
+ StarEdit — FIX AGENT HANDOFF (all collected errors, 2026-12-19)
+ Main report: ~/Downloads/STAREDIT_ALL_ERRORS_2026-12-19.txt (read that first)
+=============================================================================
+
+## A. APP BUG (confirmed root cause, reproducible via CDP)
+-----------------------------------------------------------------------------
+Symptom: timeline clip right-click context menu APPEARS then VANISHES in
+Chromium (<0.5s). Submenus never open. Native browser menus fine.
+
+Evidence (Chrome DevTools Protocol on the live app at 127.0.0.1:3000):
+  - contextmenu event REACHES the page: instrumented listener captured it
+    {x:380,y:830,target:'DIV.group/clip ...',btn:2} — pointerdown too.
+  - Menu DOM node IS created: DIV.z-[9999] w-[236px] appears (DOM delta +152)
+  - But the z-9999 node is GONE within 100-400ms; a 100ms sampler over 3s
+    shows open:false at every sample after the first.
+  - The clip handler in the bundle:
+      onContextMenu: t=>{lt(null),Tr(t,e,t,n)}
+      Tr=(e,t,n)=>{e.preventDefault(),e.stopPropagation(),nr.has(n.id)||h(t.id,n.id);
+        let r=Math.max(8,Math.min(window.innerWidth-240-8,e.clientX)),
+        i=Math.max(8,Math.min(window.innerHeight-440-8,e.clientY));
+        _t({x:r,y:i,trackId:t.id,clip:n...})
+    => h(trackId, clipId) sets the open-menu state; something immediately
+       resets it. Suspects (in order):
+       1) The 'move' pointerdown handler wr(r,"move",...) firing BEFORE
+          contextmenu (right-button pointerdown fires first) and starting a
+          drag/selection that calls lt(null)/closes the menu.
+       2) A global pointerdown/blur/outside-click listener closing the menu
+          on the same event that opened it.
+       3) React 18/19 double-render or the z-[9999] menu being re-mounted
+          by a parent state update (h() toggling).
+  - Why it only breaks in Chromium: the menu is rendered by the app's own
+    React portal (z-[9999]), NOT a native menu — same code works in
+    Zen/Firefox. Likely a Chromium-specific event-ordering/repaint
+    difference exposing the race (close-on-next-frame).
+    Fix in app code, not flags.
+
+Recommended fix direction:
+  - In the clip pointerdown handler, ignore button!==0 (left) for 'move'.
+  - Defer menu open with queueMicrotask/requestAnimationFrame AFTER the
+    pointerdown processing, or stopPropagation on the opening pointerdown
+    when e.button===2.
+  - Audit every global 'pointerdown'/'mousedown'/'blur' listener that calls
+    the close function (lt(null)) and skip when the event target is inside
+    the menu or the event is a right-click.
+
+## B. WEBGPU STATUS (code.html GPU-proof page)
+-----------------------------------------------------------------------------
+WebGL2: NVIDIA RTX 3050 confirmed working in Zen (after PRIME offload env).
+WebGPU: STILL not active in Zen 1.25b despite:
+  - prefs (active profile ~/.config/zen/171om664.Default (release)/prefs.js):
+      dom.webgpu.enabled, gfx.webgpu.ignore-blocklist=true,
+      gfx.blacklist.webgpu=0, gfx.webgpu.preferred-adapter=1,
+      gfx.canvas.webgpu.default, gfx.webgpu.enable, gfx.webgpu.force-compute,
+      dom.webgpu.require.adapter=false
+  - env (wrapper ~/.local/bin/zen-browser): MOZ_DISABLE_RDD_SANDBOX=1,
+      __NV_PRIME_RENDER_OFFLOAD=1, WGPU_BACKEND=vulkan,
+      __GLX_VENDOR_LIBRARY_NAME=nvidia, LIBVA_DRIVER_NAME=iHD
+  - System Vulkan OK: vulkaninfo sees GPU0 Intel UHD + GPU1 RTX 3050 (NVIDIA ICD)
+  - libxul.so contains wgpu_core strings and these pref names:
+      dom.webgpu.enabled, dom.webgpu.wgpu-backend,
+      dom.webgpu.testing.assert-hardware-adapter,
+      gfx.blacklist.webgpu, gfx.webgpu.ignore-blocklist
+  NEXT LEVERS:
+   1) dom.webgpu.wgpu-backend: try "vulkan" explicitly, then "gl".
+   2) dom.webgpu.testing.assert-hardware-adapter — diagnostic.
+   3) Check about:support (WebGPU section if present) + Browser Console
+      errors when clicking the WebGPU tab.
+   4) If adapter still null, the NVIDIA Vulkan ICD may be rejected — test
+      with VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/nvidia_icd.json only.
+
+## C. HYPERLAND / CHROMIUM (already fixed — do not regress)
+-----------------------------------------------------------------------------
+  - Chromium: --ozone-platform=x11 + --use-angle=vulkan (wayland-ozone+Vulkan
+    crashed Hyprland). Flags in ~/.config/chromium-flags.conf.
+  - StarEdit Chromium launcher: ~/.local/bin/staredit-chromium (server auto-start).
+  - Zen: ~/.local/bin/zen-browser (Wayland + iHD VA-API + NV offload).
+  - Hyprland currently in SAFE-MODE; exit via: pkill -x Hyprland (session respawns).
+
+## D. LOG / EVIDENCE FILE MAP
+-----------------------------------------------------------------------------
+  Full bug report:      ~/Downloads/STAREDIT_ALL_ERRORS_2026-12-19.txt
+  Chrome live log:      /tmp/staredit-chrome-full.log
+  StarEdit server log:  /tmp/staredit.log
+  Zen log:              /tmp/zen.log
+  App bundle:           ~/Downloads/staredit-studio-web.html (search: Tr=, onContextMenu, z-[9999])
+  Server:               ~/Downloads/staredit-linux-portable.sh (python3, port 3000)
+  GPU-proof page:       ~/Downloads/code.html
+  Zen prefs:            ~/.config/zen/171om664.Default (release)/prefs.js
+  Zen launchers:        ~/.local/bin/zen-browser, ~/.local/bin/staredit-chromium
+  Repo (rust backend):  https://github.com/Starlightmii/Starlight_Edit
+  CDP debug port:       chromium --remote-debugging-port=9333 (profile ~/.config/staredit-chromium)

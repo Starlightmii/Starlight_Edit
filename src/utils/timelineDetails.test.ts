@@ -26,9 +26,9 @@ describe('timelineDetails rich NLE telemetry helpers', () => {
     assert.equal(codes['track_sfx'], 'A3');
 
     const bgSummary = summarizeTrackDetails(project.tracks[0], codes['track_bg']);
-    assert.equal(bgSummary.clipCount, 6);
+    assert.equal(bgSummary.clipCount, 7);
     assert.equal(bgSummary.coverageSec, 67.5);
-    assert.match(bgSummary.metaLine, /6 clips · 1m08s/);
+    assert.match(bgSummary.metaLine, /7 clips · 1m08s/);
 
     const bgmTrack = project.tracks.find((t) => t.id === 'track_bgm')!;
     const bgmSummary = summarizeTrackDetails(bgmTrack, codes['track_bgm']);

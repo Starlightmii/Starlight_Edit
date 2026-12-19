@@ -24,6 +24,7 @@ import {
   generateLinuxSingleFileLauncher,
   generateWindowsSingleFileLauncher,
 } from './server/portableLauncher';
+import { createStarEditIntroProject } from './src/presets/stareditIntroProject';
 import {
   AI_VOICE_OPTIONS,
   AiProviderError,
@@ -1172,6 +1173,11 @@ async function startServer() {
 
   // Per-project Server-Sent Events stream for real-time MCP, local file, and multi-window sync
   app.get('/api/events', (req, res) => {
+    const requestedProject = typeof req.query.project === 'string' ? req.query.project.trim() : '';
+    if (requestedProject && !registry.listProjects().some((p) => p.id === requestedProject)) {
+      res.status(404).json({ ok: false, error: `Project not found: ${requestedProject}` });
+      return;
+    }
     const session = resolveSession(req);
     res.writeHead(200, {
       'Content-Type': 'text/event-stream',
@@ -1472,10 +1478,22 @@ async function startServer() {
     }
   });
 
+  const loadDemoProjectJson = async (): Promise<string> => {
+    const demoJsonPath = path.resolve(process.cwd(), 'dist-portable', 'staredit-intro.json');
+    try {
+      return await fs.readFile(demoJsonPath, 'utf-8');
+    } catch {
+      return JSON.stringify(createStarEditIntroProject(), null, 2);
+    }
+  };
+
   app.get('/api/portable/download-linux', async (_req, res) => {
     try {
-      const html = await fs.readFile(singleFileHtmlPath, 'utf-8');
-      const script = generateLinuxSingleFileLauncher(html);
+      const [html, demoProjectJson] = await Promise.all([
+        fs.readFile(singleFileHtmlPath, 'utf-8'),
+        loadDemoProjectJson(),
+      ]);
+      const script = generateLinuxSingleFileLauncher(html, demoProjectJson);
       res.setHeader('Content-Type', 'application/x-sh; charset=utf-8');
       res.setHeader('Content-Disposition', 'attachment; filename="staredit-linux.sh"');
       res.send(script);
@@ -1489,8 +1507,11 @@ async function startServer() {
 
   app.get('/api/portable/download-windows', async (_req, res) => {
     try {
-      const html = await fs.readFile(singleFileHtmlPath, 'utf-8');
-      const cmd = generateWindowsSingleFileLauncher(html);
+      const [html, demoProjectJson] = await Promise.all([
+        fs.readFile(singleFileHtmlPath, 'utf-8'),
+        loadDemoProjectJson(),
+      ]);
+      const cmd = generateWindowsSingleFileLauncher(html, demoProjectJson);
       res.setHeader('Content-Type', 'text/plain; charset=utf-8');
       res.setHeader('Content-Disposition', 'attachment; filename="StarEdit-Windows.cmd"');
       res.send(cmd);

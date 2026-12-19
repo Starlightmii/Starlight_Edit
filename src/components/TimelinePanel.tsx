@@ -1,4 +1,9 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { resolveBrowserAssetUrl } from '../utils/runtimeEnv';
+import {
+  clampContextMenuCoords,
+  shouldDismissClipContextMenu,
+} from '../utils/contextMenuUtils';
 import {
   Activity,
   AlertTriangle,
@@ -192,6 +197,8 @@ export const TimelinePanel: React.FC<{ isFloating?: boolean }> = ({ isFloating =
   } | null>(null);
   const [marquee, setMarquee] = useState<MarqueeState | null>(null);
   const [contextMenu, setContextMenu] = useState<TimelineContextMenuState | null>(null);
+  const contextMenuOpenedAtRef = useRef<number>(0);
+  const handleCloseContextMenu = useCallback(() => setContextMenu(null), []);
   const [renamingTrackId, setRenamingTrackId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState('');
   const [scrollMetrics, setScrollMetrics] = useState({ scrollLeft: 0, clientWidth: 640 });
@@ -316,17 +323,46 @@ export const TimelinePanel: React.FC<{ isFloating?: boolean }> = ({ isFloating =
     }
   }, [currentTimeSec, isPlaying, followPlayhead, scrubbing, timelineZoom]);
 
-  // Dismiss clip context menu on outside click or Escape
+  // Dismiss clip context menu on genuine outside click or Escape (guarded against opening-gesture races)
   useEffect(() => {
     if (!contextMenu) return;
-    const onDismiss = () => setContextMenu(null);
+    let disposed = false;
+    let rafId: number | null = null;
+    const checkDismiss = (
+      target: EventTarget | null,
+      button: number,
+      eventType: 'pointerdown' | 'mousedown',
+    ) => {
+      const el = target instanceof Element ? target : null;
+      const isInsideMenu = Boolean(el?.closest('[data-testid="clip-context-menu"]'));
+      const elapsedSinceOpenMs = performance.now() - contextMenuOpenedAtRef.current;
+      if (
+        shouldDismissClipContextMenu({
+          isInsideMenu,
+          button,
+          eventType,
+          elapsedSinceOpenMs,
+        })
+      ) {
+        setContextMenu(null);
+      }
+    };
+    const onPointerDown = (e: PointerEvent) => checkDismiss(e.target, e.button, 'pointerdown');
+    const onMouseDown = (e: MouseEvent) => checkDismiss(e.target, e.button, 'mousedown');
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setContextMenu(null);
     };
-    window.addEventListener('pointerdown', onDismiss);
-    window.addEventListener('keydown', onKey);
+    rafId = window.requestAnimationFrame(() => {
+      if (disposed) return;
+      window.addEventListener('pointerdown', onPointerDown, true);
+      window.addEventListener('mousedown', onMouseDown, true);
+      window.addEventListener('keydown', onKey);
+    });
     return () => {
-      window.removeEventListener('pointerdown', onDismiss);
+      disposed = true;
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      window.removeEventListener('pointerdown', onPointerDown, true);
+      window.removeEventListener('mousedown', onMouseDown, true);
       window.removeEventListener('keydown', onKey);
     };
   }, [contextMenu]);
@@ -738,14 +774,19 @@ export const TimelinePanel: React.FC<{ isFloating?: boolean }> = ({ isFloating =
   const openClipContextMenu = (e: React.MouseEvent, track: Track, clip: Clip) => {
     e.preventDefault();
     e.stopPropagation();
+    contextMenuOpenedAtRef.current = performance.now();
     if (!selectedSet.has(clip.id)) {
       selectClip(track.id, clip.id);
     }
-    const menuW = 240;
-    const menuH = 440;
-    const clampedX = Math.max(8, Math.min(window.innerWidth - menuW - 8, e.clientX));
-    const clampedY = Math.max(8, Math.min(window.innerHeight - menuH - 8, e.clientY));
-    setContextMenu({ x: clampedX, y: clampedY, trackId: track.id, clip });
+    const clamped = clampContextMenuCoords({
+      x: e.clientX,
+      y: e.clientY,
+      menuWidth: 240,
+      menuHeight: 440,
+      viewportWidth: window.innerWidth,
+      viewportHeight: window.innerHeight,
+    });
+    setContextMenu({ x: clamped.left, y: clamped.top, trackId: track.id, clip });
   };
 
   const showTwoRowDetails = prefs.trackHeightPx >= 40;
@@ -1245,7 +1286,7 @@ export const TimelinePanel: React.FC<{ isFloating?: boolean }> = ({ isFloating =
         {/* Left Track Headers Column (Channel Code + Inline-Renamable Title + Telemetry + M/S/Lock) */}
         <div
           style={{ backgroundColor: timelineTokens.headerBg }}
-          className="w-[152px] sm:w-[186px] lg:w-[214px] shrink-0 border-r studio-border flex flex-col"
+          className="w-[152px] sm:w-[186px] lg:w-[232px] shrink-0 border-r studio-border flex flex-col"
         >
           <div className="h-9 px-1.5 sm:px-2.5 border-b studio-border flex items-center justify-between text-[10px] font-mono studio-text-muted gap-1">
             <span className="tabular-nums whitespace-nowrap">
@@ -1357,6 +1398,8 @@ export const TimelinePanel: React.FC<{ isFloating?: boolean }> = ({ isFloating =
                     <button
                       type="button"
                       onClick={() => toggleTrackMute(track.id)}
+                      aria-label={`${track.muted ? 'Unmute' : 'Mute'} ${track.name ?? track.id}`}
+                      aria-pressed={Boolean(track.muted)}
                       title="Mute Track"
                       className={`w-4 sm:w-[18px] h-4 sm:h-[18px] rounded text-[9px] sm:text-[9.5px] font-mono font-medium flex items-center justify-center transition-colors ${
                         track.muted
@@ -1369,6 +1412,8 @@ export const TimelinePanel: React.FC<{ isFloating?: boolean }> = ({ isFloating =
                     <button
                       type="button"
                       onClick={() => toggleTrackSolo(track.id)}
+                      aria-label={`${track.solo ? 'Unsolo' : 'Solo'} ${track.name ?? track.id}`}
+                      aria-pressed={Boolean(track.solo)}
                       title="Solo Track"
                       className={`w-4 sm:w-[18px] h-4 sm:h-[18px] rounded text-[9px] sm:text-[9.5px] font-mono font-medium flex items-center justify-center transition-colors ${
                         track.solo
@@ -1381,6 +1426,8 @@ export const TimelinePanel: React.FC<{ isFloating?: boolean }> = ({ isFloating =
                     <button
                       type="button"
                       onClick={() => toggleTrackLock(track.id)}
+                      aria-label={`${track.locked ? 'Unlock' : 'Lock'} ${track.name ?? track.id}`}
+                      aria-pressed={Boolean(track.locked)}
                       title="Lock Track"
                       className={`w-4 sm:w-[18px] h-4 sm:h-[18px] rounded flex items-center justify-center transition-colors ${
                         track.locked ? 'studio-accent-active border' : 'studio-ghost'
@@ -1726,7 +1773,13 @@ export const TimelinePanel: React.FC<{ isFloating?: boolean }> = ({ isFloating =
                           data-testid={`timeline-clip-${clip.id}`}
                           data-disabled={clip.disabled ? 'true' : 'false'}
                           data-clip-theme-mode={timelineTokens.mode}
-                          onPointerDown={(e) => startClipDrag(e, 'move', track, trackIdx, clip)}
+                          onPointerDown={(e) => {
+                            if (e.button === 2) {
+                              e.stopPropagation();
+                              return;
+                            }
+                            startClipDrag(e, 'move', track, trackIdx, clip);
+                          }}
                           onContextMenu={(e) => {
                             setHoverPreview(null);
                             openClipContextMenu(e, track, clip);
@@ -1809,7 +1862,7 @@ export const TimelinePanel: React.FC<{ isFloating?: boolean }> = ({ isFloating =
                               }}
                               className="relative shrink-0 h-full overflow-hidden pt-[2.5px] pointer-events-none flex items-stretch"
                             >
-                              {visualPreview.thumbnailUrl ? (
+                              {resolveBrowserAssetUrl(visualPreview.thumbnailUrl) ? (
                                 Array.from({ length: filmstripFrameCount }).map((_, fIdx) => (
                                   <div
                                     key={fIdx}
@@ -1820,7 +1873,7 @@ export const TimelinePanel: React.FC<{ isFloating?: boolean }> = ({ isFloating =
                                     className="relative flex-1 h-full overflow-hidden bg-black/30"
                                   >
                                     <img
-                                      src={visualPreview.thumbnailUrl!}
+                                      src={resolveBrowserAssetUrl(visualPreview.thumbnailUrl)!}
                                       alt=""
                                       referrerPolicy="no-referrer"
                                       draggable={false}
@@ -2298,7 +2351,7 @@ export const TimelinePanel: React.FC<{ isFloating?: boolean }> = ({ isFloating =
               <span className="font-bold uppercase tracking-wider studio-accent-text shrink-0">
                 {`${trackCodes[inspectedClipEntry.track.id] ?? 'V1'} · ${inspectedClipSummary.shortTag}`}
               </span>
-              <span className="font-sans font-semibold text-[10.5px] studio-text-primary truncate max-w-[180px] shrink-0">
+              <span className="font-sans font-semibold text-[10.5px] studio-text-primary truncate max-w-[280px] shrink-0">
                 {inspectedClipSummary.title}
               </span>
               <span className="studio-text-muted truncate">
@@ -2331,7 +2384,7 @@ export const TimelinePanel: React.FC<{ isFloating?: boolean }> = ({ isFloating =
           menu={contextMenu}
           clipboardClip={clipboardClip}
           selectedCount={selectedSet.size}
-          onClose={() => setContextMenu(null)}
+          onClose={handleCloseContextMenu}
           onSplit={splitSelectedClip}
           onSplitAll={() => splitAllTracksAt()}
           onRippleTrimHead={() => rippleTrimToPlayhead('head')}

@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { useEditorStore } from '../store/editorStore';
 import { useWindowStore } from '../store/windowStore';
+import { resolveBrowserAssetUrl } from '../utils/runtimeEnv';
 import { buildMediaBinSummary, type MediaBinFilter } from '../utils/mediaBin';
 import {
   collectAssetTimelineUses,
@@ -400,10 +401,10 @@ export const MediaVaultPanel: React.FC = () => {
                     : 'studio-border hover:border-[var(--studio-accent)]/50'
                 }`}
               >
-                {previewImageUrl && (
+                {resolveBrowserAssetUrl(previewImageUrl) && (
                   <div className="relative aspect-video w-full bg-zinc-950 overflow-hidden">
                     <img
-                      src={previewImageUrl}
+                      src={resolveBrowserAssetUrl(previewImageUrl)!}
                       alt={asset.name || asset.id}
                       loading="lazy"
                       onClick={() => setSourceAssetId(isLoadedInSource ? null : asset.id)}

@@ -39,18 +39,9 @@ import {
   computeContactSheetTimestamps,
 } from '../utils/contactSheetOps';
 import { analyzeFrameExposure } from '../utils/scopeStats';
-import introPrismImg from '../assets/images/staredit_intro_prism_1797001710838.jpg';
-import introStageImg from '../assets/images/staredit_intro_stage_1797001710464.jpg';
-import introHorizonImg from '../assets/images/staredit_intro_horizon_1797001709184.jpg';
-
-const BUNDLED_MEDIA_MAP: Record<string, string> = {
-  '/src/assets/images/staredit_intro_prism_1797001710838.jpg': introPrismImg,
-  '/src/assets/images/staredit_intro_stage_1797001710464.jpg': introStageImg,
-  '/src/assets/images/staredit_intro_horizon_1797001709184.jpg': introHorizonImg,
-};
+import { resolveBrowserAssetUrl } from '../utils/runtimeEnv';
 
 function resolvePlayableMediaUrl(rawPath: string): string | null {
-  if (rawPath in BUNDLED_MEDIA_MAP) return BUNDLED_MEDIA_MAP[rawPath];
   if (
     rawPath.startsWith('data:image/') ||
     rawPath.startsWith('data:video/') ||
@@ -59,7 +50,7 @@ function resolvePlayableMediaUrl(rawPath: string): string | null {
     rawPath.startsWith('/src/assets/') ||
     rawPath.startsWith('/assets/')
   ) {
-    return rawPath;
+    return resolveBrowserAssetUrl(rawPath);
   }
   return null;
 }
@@ -568,6 +559,8 @@ export class WebEngineAdapter implements EngineAdapter {
         if (clip.kind === 'scene3d') {
           ctx.save();
           ctx.globalCompositeOperation = blendOp;
+          const sx3d = width / project.project.width;
+          const sy3d = height / project.project.height;
           renderScene3DPass(
             ctx,
             width,
@@ -577,6 +570,8 @@ export class WebEngineAdapter implements EngineAdapter {
             scaleVal,
             opacityVal,
             audioState.beatPulse,
+            xVal * sx3d,
+            yVal * sy3d,
           );
           ctx.restore();
         }

@@ -98,13 +98,19 @@ export const TimelineClipFinderPopover: React.FC<TimelineClipFinderPopoverProps>
       onClose();
     };
 
+    let disposed = false;
+    let rafId: number | null = null;
     window.addEventListener('keydown', onKeyDown);
-    window.addEventListener('pointerdown', onPointerDown);
+    rafId = window.requestAnimationFrame(() => {
+      if (!disposed) window.addEventListener('pointerdown', onPointerDown, true);
+    });
     return () => {
+      disposed = true;
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
       window.removeEventListener('resize', updatePosition);
       window.removeEventListener('scroll', updatePosition, true);
       window.removeEventListener('keydown', onKeyDown);
-      window.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('pointerdown', onPointerDown, true);
     };
   }, [anchorRef, onClose]);
 

@@ -19,6 +19,7 @@ import { AppBrandIntro } from './components/AppBrandIntro';
 import { SnapshotsModal } from './components/SnapshotsModal';
 import { StarEditEmblem } from './components/StudioIcons';
 import { getThemeVisualAsset } from './utils/themeAssets';
+import { isFileProtocol, isLocalServerOrigin } from './utils/runtimeEnv';
 import { findAdjacentMarkerTimeSec } from './utils/shortcutCatalog';
 import { computePlayInToOutTarget } from './utils/transportOps';
 import {
@@ -78,7 +79,7 @@ export const App: React.FC = () => {
 
   // Keep the browser tab favicon synchronized with the active Studio Theme icon
   useEffect(() => {
-    if (typeof document === 'undefined') return;
+    if (typeof document === 'undefined' || isFileProtocol()) return;
     const activeTheme = resolveActiveThemeRuntime(prefs).soundVoice;
     const iconHref = getThemeVisualAsset(activeTheme).iconSrc;
     let link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
@@ -255,122 +256,142 @@ export const App: React.FC = () => {
   useEffect(() => {
     let active = true;
     const projectQuery = `project=${encodeURIComponent(activeProjectId)}`;
+    const hasHttpBackend = isLocalServerOrigin();
+    let events: EventSource | null = null;
 
-    void fetchProjects();
+    if (hasHttpBackend) {
+      void fetchProjects();
 
-    fetch(`/api/state?${projectQuery}`)
-      .then((res) => (res.ok ? res.json() : null))
-      .then((payload: { project?: unknown } | null) => {
-        if (!active || !payload?.project) return;
-        const checked = parseProjectDocument(payload.project);
-        if (checked.ok && checked.data) {
-          applyServerProject(checked.data);
-        }
-      })
-      .catch(() => {
-        // Offline/local fallback uses bundled project
-      });
-
-    const events = new EventSource(`/api/events?${projectQuery}`);
-
-    events.addEventListener('connected', (ev) => {
-      if (!active) return;
-      setMcpConnected(true);
-      try {
-        const data = JSON.parse((ev as MessageEvent).data) as { activeWindows?: number };
-        if (typeof data.activeWindows === 'number') {
-          setActiveWindowsOnProject(data.activeWindows);
-        }
-      } catch {
-        // Ignore
-      }
-    });
-
-    events.addEventListener('presence', (ev) => {
-      if (!active) return;
-      try {
-        const data = JSON.parse((ev as MessageEvent).data) as { activeWindows?: number };
-        if (typeof data.activeWindows === 'number') {
-          setActiveWindowsOnProject(data.activeWindows);
-        }
-      } catch {
-        // Ignore
-      }
-    });
-
-    events.addEventListener('mcp_event', (ev) => {
-      if (!active) return;
-      try {
-        const payload = JSON.parse((ev as MessageEvent).data) as {
-          tool: string;
-          ok: boolean;
-          mutated: boolean;
-          summary: string;
-          sourceInstanceId?: string;
-          data?: Record<string, unknown>;
-          uiAction?: { type: string; cols?: number; rows?: number };
-          project?: StarEditProject;
-        };
-
-        if (payload.sourceInstanceId && payload.sourceInstanceId === instanceId) {
-          return;
-        }
-
-        if (payload.mutated && payload.project) {
+      fetch(`/api/state?${projectQuery}`)
+        .then((res) => (res.ok ? res.json() : null))
+        .then((payload: { project?: unknown } | null) => {
+          if (!active || !payload?.project) return;
           const checked = parseProjectDocument(payload.project);
-          if (checked.ok && checked.data) {
-            applyServerProject(checked.data, {
-              id: `sse-${Date.now()}`,
-              timestamp: new Date().toLocaleTimeString(),
-              source: 'http-mcp',
-              tool: payload.tool,
-              ok: payload.ok,
-              summary: payload.summary,
-              data: payload.data ?? {},
-            });
-          }
-        }
-        if (payload.uiAction?.type === 'open_contact_sheet') {
-          openContactSheet(payload.uiAction.cols ?? 3, payload.uiAction.rows ?? 3);
-        }
-      } catch {
-        // Ignore malformed SSE payload
-      }
-    });
-
-    events.onerror = () => {
-      if (active) setMcpConnected(false);
-    };
-
-    // Instant same-origin multi-window sync via BroadcastChannel
-    let channel: BroadcastChannel | null = null;
-    if (typeof BroadcastChannel !== 'undefined') {
-      channel = new BroadcastChannel('staredit-live-sync-v2');
-      channel.onmessage = (event: MessageEvent) => {
-        if (!active) return;
-        const msg = event.data as {
-          type?: string;
-          projectId?: string;
-          sourceInstanceId?: string;
-          project?: unknown;
-        };
-        if (
-          msg?.type === 'project_update' &&
-          msg.projectId === activeProjectId &&
-          msg.sourceInstanceId !== instanceId &&
-          msg.project
-        ) {
-          const checked = parseProjectDocument(msg.project);
           if (checked.ok && checked.data) {
             applyServerProject(checked.data);
           }
+        })
+        .catch(() => {
+          // Offline/local fallback uses bundled project
+        });
+
+      let receivedConnected = false;
+      let consecutiveErrorDrops = 0;
+      events = new EventSource(`/api/events?${projectQuery}`);
+
+      events.addEventListener('connected', (ev) => {
+        if (!active) return;
+        receivedConnected = true;
+        consecutiveErrorDrops = 0;
+        setMcpConnected(true);
+        try {
+          const data = JSON.parse((ev as MessageEvent).data) as { activeWindows?: number };
+          if (typeof data.activeWindows === 'number') {
+            setActiveWindowsOnProject(data.activeWindows);
+          }
+        } catch {
+          // Ignore
+        }
+      });
+
+      events.addEventListener('presence', (ev) => {
+        if (!active) return;
+        try {
+          const data = JSON.parse((ev as MessageEvent).data) as { activeWindows?: number };
+          if (typeof data.activeWindows === 'number') {
+            setActiveWindowsOnProject(data.activeWindows);
+          }
+        } catch {
+          // Ignore
+        }
+      });
+
+      events.addEventListener('mcp_event', (ev) => {
+        if (!active) return;
+        try {
+          const payload = JSON.parse((ev as MessageEvent).data) as {
+            tool: string;
+            ok: boolean;
+            mutated: boolean;
+            summary: string;
+            sourceInstanceId?: string;
+            data?: Record<string, unknown>;
+            uiAction?: { type: string; cols?: number; rows?: number };
+            project?: StarEditProject;
+          };
+
+          if (payload.sourceInstanceId && payload.sourceInstanceId === instanceId) {
+            return;
+          }
+
+          if (payload.mutated && payload.project) {
+            const checked = parseProjectDocument(payload.project);
+            if (checked.ok && checked.data) {
+              applyServerProject(checked.data, {
+                id: `sse-${Date.now()}`,
+                timestamp: new Date().toLocaleTimeString(),
+                source: 'http-mcp',
+                tool: payload.tool,
+                ok: payload.ok,
+                summary: payload.summary,
+                data: payload.data ?? {},
+              });
+            }
+          }
+          if (payload.uiAction?.type === 'open_contact_sheet') {
+            openContactSheet(payload.uiAction.cols ?? 3, payload.uiAction.rows ?? 3);
+          }
+        } catch {
+          // Ignore malformed SSE payload
+        }
+      });
+
+      events.onerror = () => {
+        if (!active) return;
+        consecutiveErrorDrops += 1;
+        setMcpConnected(false);
+        if (
+          events &&
+          (events.readyState === EventSource.CLOSED || (!receivedConnected && consecutiveErrorDrops >= 3))
+        ) {
+          events.close();
         }
       };
     }
 
+    // Instant same-origin multi-window sync via BroadcastChannel
+    let channel: BroadcastChannel | null = null;
+    try {
+      if (typeof BroadcastChannel !== 'undefined') {
+        channel = new BroadcastChannel('staredit-live-sync-v2');
+        channel.onmessage = (event: MessageEvent) => {
+          if (!active) return;
+          const msg = event.data as {
+            type?: string;
+            projectId?: string;
+            sourceInstanceId?: string;
+            project?: unknown;
+          };
+          if (
+            msg?.type === 'project_update' &&
+            msg.projectId === activeProjectId &&
+            msg.sourceInstanceId !== instanceId &&
+            msg.project
+          ) {
+            const checked = parseProjectDocument(msg.project);
+            if (checked.ok && checked.data) {
+              applyServerProject(checked.data);
+            }
+          }
+        };
+      }
+    } catch {
+      // BroadcastChannel unavailable on opaque/file:// origins
+    }
+
     return () => {
       active = false;
-      events.close();
+      events?.close();
       channel?.close();
     };
   }, [

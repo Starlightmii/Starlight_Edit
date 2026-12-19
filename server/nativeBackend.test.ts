@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {
   buildNativeFfmpegArgs,
+  probeNativeCapabilities,
   resolveAssetTypeFromFilename,
   resolveConfinedPath,
   sanitizeFilename,
@@ -55,8 +56,12 @@ describe('server/nativeBackend', () => {
     }
   });
 
-  it('sanitizes filenames and validates allowlisted media & LUT extensions', () => {
+  it('sanitizes filenames and validates allowlisted media & LUT extensions across OSes', () => {
     assert.equal(sanitizeFilename('../../my cool lut!.cube'), 'my_cool_lut_.cube');
+    assert.equal(sanitizeFilename('C:\\fakepath\\CON.wav'), 'file_CON.wav');
+    assert.equal(sanitizeFilename('nul.'), 'file_nul');
+    assert.equal(sanitizeFilename('com1.mp3'), 'file_com1.mp3');
+    assert.equal(sanitizeFilename('hero clip.. '), 'hero_clip');
     assert.equal(resolveAssetTypeFromFilename('kodak.cube'), 'lut3d');
     assert.equal(resolveAssetTypeFromFilename('hero.glb'), 'gltf');
     assert.equal(resolveAssetTypeFromFilename('clip.mp4'), 'video');
@@ -78,6 +83,15 @@ describe('server/nativeBackend', () => {
       assert.ok(fs.existsSync(path.join(tmpRoot, 'test-proj', 'assets', 'cinema_grade.cube')));
     } finally {
       fs.rmSync(tmpRoot, { recursive: true, force: true });
+    }
+  });
+
+  it('verifies native capabilities and filters non-functional hardware encoders cleanly', async () => {
+    const caps = await probeNativeCapabilities(process.cwd());
+    assert.equal(typeof caps.ffmpegAvailable, 'boolean');
+    assert.ok(Array.isArray(caps.availableEncoders));
+    if (caps.ffmpegAvailable) {
+      assert.ok(caps.availableEncoders.includes(caps.recommendedEncoder) || caps.recommendedEncoder === 'libx264');
     }
   });
 });

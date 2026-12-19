@@ -79,6 +79,9 @@ export function resolveGlobalPath(
 ): { absPath: string; relPath: string } {
   const rootResolved = path.resolve(globalRoot);
   const raw = targetPath.trim();
+  if (raw.includes('\0')) {
+    throw new Error('Invalid path: null bytes are not allowed.');
+  }
   const normalizedRaw = raw.replace(/\\/g, '/');
 
   let candidate: string;
@@ -94,14 +97,17 @@ export function resolveGlobalPath(
     candidate = path.resolve(rootResolved, normalizedRaw.slice('~/projects/'.length));
   } else if (normalizedRaw.startsWith('~/')) {
     candidate = path.resolve(rootResolved, normalizedRaw.slice(2));
-  } else if (path.isAbsolute(raw) || /^[a-zA-Z]:[\\/]/.test(raw)) {
+  } else if (path.isAbsolute(raw) || /^[a-zA-Z]:/.test(raw)) {
     throw new Error(`Access restricted to Studio home (~/projects). Cannot access "${raw}".`);
   } else {
     const baseDir = path.resolve(rootResolved, currentRelCwd || '.');
     candidate = path.resolve(baseDir, normalizedRaw);
   }
 
-  if (candidate !== rootResolved && !candidate.startsWith(rootResolved + path.sep)) {
+  const isWin = process.platform === 'win32';
+  const rootCmp = isWin ? rootResolved.toLowerCase() : rootResolved;
+  const candCmp = isWin ? candidate.toLowerCase() : candidate;
+  if (candCmp !== rootCmp && !candCmp.startsWith(rootCmp + path.sep)) {
     throw new Error(`Path "${targetPath}" escapes the Studio workspace root (~/projects).`);
   }
 
@@ -560,9 +566,10 @@ export class GlobalTerminalEngine {
       try {
         const { relPath } = resolveGlobalPath(this.globalRoot, relCwd, target);
         const file = await this.readGlobalFile(relPath);
-        const lines = file.content.split('\n');
+        const normalizedContent = file.content.replace(/\r\n/g, '\n');
+        const lines = normalizedContent.split('\n');
         if (cmd === 'wc') {
-          const words = file.content.trim() ? file.content.trim().split(/\s+/).length : 0;
+          const words = normalizedContent.trim() ? normalizedContent.trim().split(/\s+/).length : 0;
           return base({
             stdout: `${lines.length} lines · ${words} words · ${file.content.length} bytes  ${file.relativePath}`,
           });
@@ -572,7 +579,7 @@ export class GlobalTerminalEngine {
         const capped =
           lines.length > 140
             ? [...lines.slice(0, 140), `... (${lines.length - 140} more lines — use "code ${target}" to inspect full file)`].join('\n')
-            : file.content;
+            : normalizedContent;
         return base({ stdout: capped });
       } catch (err) {
         return base({ ok: false, stderr: err instanceof Error ? err.message : `${cmd} failed` });
@@ -627,7 +634,16 @@ export class GlobalTerminalEngine {
           await fs.cp(src.absPath, dst.absPath, { recursive: true });
           return base({ stdout: `Copied ${src.relPath} -> ${dst.relPath}`, mutatedFile: dst.relPath });
         }
-        await fs.rename(src.absPath, dst.absPath);
+        try {
+          await fs.rename(src.absPath, dst.absPath);
+        } catch (mvErr) {
+          if ((mvErr as NodeJS.ErrnoException)?.code === 'EXDEV') {
+            await fs.cp(src.absPath, dst.absPath, { recursive: true });
+            await fs.rm(src.absPath, { recursive: true, force: true });
+          } else {
+            throw mvErr;
+          }
+        }
         return base({ stdout: `Moved ${src.relPath} -> ${dst.relPath}`, mutatedFile: dst.relPath });
       } catch (err) {
         return base({ ok: false, stderr: err instanceof Error ? err.message : `${cmd} failed` });
@@ -686,7 +702,7 @@ export class GlobalTerminalEngine {
               const stat = await fs.stat(full).catch(() => null);
               if (stat && stat.size < 256 * 1024) {
                 const text = await fs.readFile(full, 'utf8').catch(() => '');
-                const lines = text.split('\n');
+                const lines = text.replace(/\r\n/g, '\n').split('\n');
                 lines.forEach((line, idx) => {
                   if (matches.length < 60 && line.toLowerCase().includes(actualPattern)) {
                     matches.push(`${rel}:${idx + 1}: ${line.trim().slice(0, 120)}`);
@@ -696,7 +712,21 @@ export class GlobalTerminalEngine {
             }
           }
         };
-        await walk(absPath, 0);
+        const targetStat = await fs.stat(absPath).catch(() => null);
+        if (cmd === 'grep' && targetStat?.isFile()) {
+          if (actualPattern && targetStat.size < 256 * 1024) {
+            const rel = path.relative(this.globalRoot, absPath).split(path.sep).join('/');
+            const text = await fs.readFile(absPath, 'utf8').catch(() => '');
+            const lines = text.replace(/\r\n/g, '\n').split('\n');
+            lines.forEach((line, idx) => {
+              if (matches.length < 60 && line.toLowerCase().includes(actualPattern)) {
+                matches.push(`${rel}:${idx + 1}: ${line.trim().slice(0, 120)}`);
+              }
+            });
+          }
+        } else {
+          await walk(absPath, 0);
+        }
         return base({ stdout: matches.length > 0 ? matches.join('\n') : '(no matches)' });
       } catch (err) {
         return base({ ok: false, stderr: err instanceof Error ? err.message : `${cmd} failed` });
@@ -1056,6 +1086,7 @@ export class GlobalTerminalEngine {
             shell: false,
             timeout: 3000,
             cwd: this.globalRoot,
+            windowsHide: true,
           });
           return base({ stdout: stdout.trim().split('\n')[0] || `${cmd} available` });
         } catch {

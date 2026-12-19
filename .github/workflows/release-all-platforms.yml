@@ -4,25 +4,14 @@ on:
   push:
     branches: [main]
     tags: ['v*']
-    paths:
-      - 'src/**'
-      - 'server/**'
-      - 'server.ts'
-      - 'rust-portable/**'
-      - 'scripts/**'
-      - 'packaging/**'
-      - 'package.json'
-      - 'vite.config.ts'
-      - 'index.html'
-      - '.github/workflows/release-all-platforms.yml'
   release:
     types: [published]
   workflow_dispatch:
     inputs:
       release_tag:
-        description: 'Release tag to publish (e.g. v2.0.0)'
+        description: 'Optional release tag override (leave blank to auto-pick next v2.0.x tag)'
         required: false
-        default: 'v2.0.0'
+        default: ''
         type: string
       publish_release:
         description: 'Create / update the GitHub Release page with all OS packages'
@@ -38,8 +27,61 @@ permissions:
   contents: write
 
 jobs:
+  build-web:
+    name: Build Full UI, Demo Assets & Launchers
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install ffmpeg for compact portable media bundling
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+
+      - name: Install npm dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Run typecheck & tests
+        run: |
+          npm run lint
+          npm test
+
+      - name: Build single-file HTML, demo assets & cross-OS launchers
+        run: |
+          npm run build:singlefile
+          grep -q "window.__STAREDIT_EMBEDDED_ASSETS__" dist-singlefile/index.html
+          npx --no-install tsx scripts/build-launchers.mjs
+          bash -n release/staredit-linux-portable.sh
+          bash release/staredit-linux-portable.sh --mode check --json
+
+      - name: Upload shared frontend & demo asset bundle for native Rust builds
+        uses: actions/upload-artifact@v4
+        with:
+          name: staredit-shared-bundle
+          path: |
+            dist-singlefile/
+            dist-portable/
+          if-no-files-found: error
+
+      - name: Upload launchers & standalone web bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: staredit-launchers-and-web
+          path: |
+            release/staredit-linux-portable.sh
+            release/StarEdit-Windows.cmd
+            release/staredit-studio-web.html
+          if-no-files-found: error
+
   build-portable:
     name: Build (${{ matrix.label }})
+    needs: [build-web]
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -75,10 +117,11 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
+      - name: Download shared UI, demo project & media bundle
+        uses: actions/download-artifact@v4
         with:
-          node-version: 20
+          name: staredit-shared-bundle
+          path: .
 
       - name: Install musl-tools (static Linux build)
         if: matrix.kind == 'linux-static'
@@ -102,12 +145,6 @@ jobs:
           key: ${{ runner.os }}-cargo-${{ matrix.target }}-${{ hashFiles('rust-portable/Cargo.toml') }}
           restore-keys: |
             ${{ runner.os }}-cargo-${{ matrix.target }}-
-
-      - name: Install npm dependencies
-        run: npm install --no-audit --no-fund
-
-      - name: Build single-file web frontend
-        run: npm run build:singlefile
 
       - name: Compile portable binary (Linux)
         if: matrix.kind == 'linux' || matrix.kind == 'linux-static'
@@ -149,43 +186,6 @@ jobs:
           path: release/${{ matrix.artifact }}
           if-no-files-found: error
 
-  build-web:
-    name: Build Launchers & Standalone Web Bundle
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 20
-
-      - name: Install npm dependencies
-        run: npm install --no-audit --no-fund
-
-      - name: Run typecheck & tests
-        run: |
-          npm run lint
-          npm test
-
-      - name: Build single-file HTML & cross-OS launchers
-        run: |
-          npm run build:singlefile
-          npx --no-install tsx scripts/build-launchers.mjs
-          bash -n release/staredit-linux-portable.sh
-          bash release/staredit-linux-portable.sh --mode check --json
-
-      - name: Upload launchers & standalone web bundle
-        uses: actions/upload-artifact@v4
-        with:
-          name: staredit-launchers-and-web
-          path: |
-            release/staredit-linux-portable.sh
-            release/StarEdit-Windows.cmd
-            release/staredit-studio-web.html
-          if-no-files-found: error
-
   publish-release:
     name: Publish All OS Packages to GitHub Releases
     if: github.event_name == 'release' || startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.publish_release)
@@ -204,11 +204,29 @@ jobs:
           path: release-assets
           merge-multiple: true
 
+      - name: Remove intermediate shared bundle & verify all OS packages
+        run: |
+          rm -rf release-assets/dist-singlefile release-assets/dist-portable
+          expected=(
+            staredit-linux-x86_64
+            staredit-linux-static-x86_64
+            staredit-linux-portable.sh
+            StarEdit-Portable.exe
+            StarEdit-Windows.cmd
+            staredit-macos-arm64
+            staredit-macos-x86_64
+            staredit-studio-web.html
+          )
+          for f in "${expected[@]}"; do
+            test -s "release-assets/$f" || { echo "Missing or empty release asset: $f" >&2; exit 1; }
+          done
+          ls -lh release-assets
+
       - name: Generate SHA-256 checksums
         working-directory: release-assets
         run: |
-          sha256sum * > checksums.txt
-          ls -lh
+          find . -maxdepth 1 -type f ! -name 'checksums.txt' -printf '%f\n' | sort | xargs sha256sum > checksums.txt
+          cat checksums.txt
 
       - name: Determine release tag
         id: rel
@@ -217,6 +235,7 @@ jobs:
           INPUT_TAG: ${{ inputs.release_tag }}
           REF_NAME: ${{ github.ref_name }}
           REF_FULL: ${{ github.ref }}
+          SHA: ${{ github.sha }}
         run: |
           if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ -n "$INPUT_TAG" ]; then
             TAG="$INPUT_TAG"
@@ -224,7 +243,28 @@ jobs:
             TAG="$REF_NAME"
           else
             PKG_VER="$(grep -m1 '^version' rust-portable/Cargo.toml | sed -E 's/.*"([^"]+)".*/\1/')"
-            TAG="v${PKG_VER:-2.0.0}"
+            PKG_VER="${PKG_VER:-2.0.1}"
+            REMOTE_TAGS="$(git ls-remote --tags --refs origin 'refs/tags/v*' 2>/dev/null || true)"
+            EXISTING_SHA="$(printf '%s\n' "$REMOTE_TAGS" | awk -v ref="refs/tags/v${PKG_VER}" '$2 == ref { print $1; exit }')"
+            if [ -z "$EXISTING_SHA" ] || [ "$EXISTING_SHA" = "$SHA" ]; then
+              TAG="v${PKG_VER}"
+            else
+              MAJOR="$(echo "$PKG_VER" | cut -d. -f1)"
+              MINOR="$(echo "$PKG_VER" | cut -d. -f2)"
+              BASE_PATCH="$(echo "$PKG_VER" | cut -d. -f3 | grep -oE '^[0-9]+' || echo 0)"
+              MAX_PATCH="$BASE_PATCH"
+              while read -r _rsha rref; do
+                [ -n "$rref" ] || continue
+                rver="${rref#refs/tags/v}"
+                if [[ "$rver" =~ ^${MAJOR}\.${MINOR}\.([0-9]+)$ ]]; then
+                  p="${BASH_REMATCH[1]}"
+                  if [ "$p" -gt "$MAX_PATCH" ]; then
+                    MAX_PATCH="$p"
+                  fi
+                fi
+              done <<< "$REMOTE_TAGS"
+              TAG="v${MAJOR}.${MINOR}.$((MAX_PATCH + 1))"
+            fi
           fi
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "Publishing release tag: $TAG"
@@ -237,15 +277,18 @@ jobs:
           target_commitish: ${{ github.sha }}
           make_latest: 'true'
           generate_release_notes: true
+          fail_on_unmatched_files: true
           files: release-assets/*
           body: |
             ## Cross-Platform Packages (StarEdit Studio ${{ steps.rel.outputs.tag }})
+
+            Every package embeds the **full UI artwork** (all 5 themes, icons, banners, shader & 3D previews), the **complete 7-scene StarEdit Showcase demo project** (scene banners, music, and all 7 voiceovers), and the MCP server.
 
             | Platform | Download | Notes |
             | :--- | :--- | :--- |
             | **Linux (Universal Static)** | `staredit-linux-static-x86_64` | Single binary (musl) — runs on Arch, Ubuntu, Debian, Fedora, Alpine, NixOS & WSL |
             | **Linux x86_64 (glibc)** | `staredit-linux-x86_64` | Standard native Rust binary |
-            | **Linux Single-File Launcher** | `staredit-linux-portable.sh` | Self-contained bash/python launcher with embedded WebUI + MCP |
+            | **Linux Single-File Launcher** | `staredit-linux-portable.sh` | Self-contained bash/python launcher with embedded full UI + demo project + MCP |
             | **Windows x86_64** | `StarEdit-Portable.exe` | Native standalone executable for Windows 10/11 |
             | **Windows Single-File Launcher** | `StarEdit-Windows.cmd` | Self-contained batch/PowerShell launcher |
             | **macOS Apple Silicon** | `staredit-macos-arm64` | Native ARM64 binary (M1/M2/M3/M4) |

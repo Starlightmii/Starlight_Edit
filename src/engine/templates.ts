@@ -469,35 +469,44 @@ export function renderMotionTemplate(
 
       // Left chapter indicator: crisp 12px thin accent tick + calm editorial typography
       ctx.fillStyle = accent;
-      ctx.fillRect(leftX, railY - 4.5 * scale, 2 * scale, 9 * scale);
+      ctx.fillRect(leftX, railY - 5.5 * scale, 2.4 * scale, 11 * scale);
 
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.font = `600 ${Math.round(13.5 * scale)}px "DM Sans", "Plus Jakarta Sans", sans-serif`;
-      ctx.fillStyle = '#F5F3EF';
-      ctx.fillText(chapterLabel, leftX + 11 * scale, railY);
+      ctx.font = `600 ${Math.round(14.5 * scale)}px "DM Sans", "Plus Jakarta Sans", sans-serif`;
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillText(chapterLabel, leftX + 12 * scale, railY);
 
       // Right quiet editorial score/chapter metadata
       ctx.textAlign = 'right';
-      ctx.font = `500 ${Math.round(12.5 * scale)}px "JetBrains Mono", monospace`;
-      ctx.fillStyle = 'rgba(214, 211, 205, 0.72)';
+      ctx.font = `500 ${Math.round(13.5 * scale)}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = 'rgba(232, 228, 220, 0.84)';
       ctx.fillText(rightLabel, rightX, railY);
 
-      // Ultra-refined 1.5px architectural film progress hairline
-      const barY = railY + 15 * scale;
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
-      ctx.fillRect(leftX, barY, railW, 1.5 * scale);
+      // Ultra-refined architectural film progress hairline with subtle leading pip
+      const barY = railY + 16 * scale;
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+      ctx.fillRect(leftX, barY, railW, 2 * scale);
 
       const progW = Math.max(2 * scale, railW * globalRatio);
       ctx.fillStyle = accent;
-      ctx.fillRect(leftX, barY, progW, 1.8 * scale);
+      ctx.fillRect(leftX, barY, progW, 2.2 * scale);
 
-      // Subtle precision chapter division ticks (zero glowing neon dots)
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(leftX + progW, barY + 1.1 * scale, 3 * scale, 0, Math.PI * 2);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.shadowColor = accent;
+      ctx.shadowBlur = 7 * scale;
+      ctx.fill();
+      ctx.restore();
+
+      // Subtle precision chapter division ticks
       const chapterNotches = [0.126, 0.267, 0.424, 0.596, 0.741, 0.88];
       for (const n of chapterNotches) {
         const nx = leftX + railW * n;
-        ctx.fillStyle = n <= globalRatio ? 'rgba(8, 9, 12, 0.8)' : 'rgba(255, 255, 255, 0.24)';
-        ctx.fillRect(nx, barY - 1.5 * scale, 1 * scale, 4.5 * scale);
+        ctx.fillStyle = n <= globalRatio ? 'rgba(8, 9, 12, 0.85)' : 'rgba(255, 255, 255, 0.34)';
+        ctx.fillRect(nx, barY - 2 * scale, 1.2 * scale, 6 * scale);
       }
 
       ctx.restore();
@@ -520,12 +529,25 @@ export function renderMotionTemplate(
 
       // Measured editorial directional scrim: preserves photography brilliance while guaranteeing >14:1 text legibility
       if (isLeftEditorial) {
-        const leftScrim = ctx.createLinearGradient(0, 0, width * 0.66, 0);
-        leftScrim.addColorStop(0, `rgba(6, 7, 9, ${0.86 * env})`);
-        leftScrim.addColorStop(0.62, `rgba(6, 7, 9, ${0.56 * env})`);
+        const leftScrim = ctx.createLinearGradient(0, 0, width * 0.68, 0);
+        leftScrim.addColorStop(0, `rgba(6, 7, 9, ${0.88 * env})`);
+        leftScrim.addColorStop(0.62, `rgba(6, 7, 9, ${0.6 * env})`);
         leftScrim.addColorStop(1, 'rgba(6, 7, 9, 0)');
         ctx.fillStyle = leftScrim;
-        ctx.fillRect(0, 0, width * 0.68, height);
+        ctx.fillRect(0, 0, width, height);
+
+        const halo = ctx.createRadialGradient(
+          sx + sw * 0.18,
+          sy + sh * 0.44,
+          sw * 0.02,
+          sx + sw * 0.18,
+          sy + sh * 0.44,
+          sw * 0.34,
+        );
+        halo.addColorStop(0, `${accent}1A`);
+        halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = halo;
+        ctx.fillRect(0, 0, width, height);
       } else {
         const centerScrim = ctx.createRadialGradient(
           width * 0.5,
@@ -535,10 +557,23 @@ export function renderMotionTemplate(
           height * 0.45,
           sw * 0.62,
         );
-        centerScrim.addColorStop(0, `rgba(6, 7, 9, ${0.74 * env})`);
-        centerScrim.addColorStop(0.55, `rgba(6, 7, 9, ${0.44 * env})`);
+        centerScrim.addColorStop(0, `rgba(6, 7, 9, ${0.76 * env})`);
+        centerScrim.addColorStop(0.55, `rgba(6, 7, 9, ${0.46 * env})`);
         centerScrim.addColorStop(1, 'rgba(6, 7, 9, 0.08)');
         ctx.fillStyle = centerScrim;
+        ctx.fillRect(0, 0, width, height);
+
+        const corona = ctx.createRadialGradient(
+          width * 0.5,
+          sy + sh * 0.44,
+          sw * 0.02,
+          width * 0.5,
+          sy + sh * 0.44,
+          sw * 0.36,
+        );
+        corona.addColorStop(0, `${accent}22`);
+        corona.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = corona;
         ctx.fillRect(0, 0, width, height);
       }
 
@@ -569,11 +604,11 @@ export function renderMotionTemplate(
       const eyeY = sy + sh * (isLeftEditorial ? 0.25 : 0.265);
       ctx.globalAlpha = enter1 * env * 0.94;
       if (isLeftEditorial) {
-        const ruleW = 36 * scale * enter1;
+        const ruleW = 38 * scale * enter1;
         ctx.fillStyle = accent;
-        ctx.fillRect(anchorX, eyeY - 1 * scale, ruleW, 1.8 * scale);
-        ctx.font = `600 ${Math.round(16 * scale)}px "JetBrains Mono", monospace`;
-        ctx.fillStyle = '#D6D3CD';
+        ctx.fillRect(anchorX, eyeY - 1 * scale, ruleW, 2 * scale);
+        ctx.font = `600 ${Math.round(16.5 * scale)}px "JetBrains Mono", monospace`;
+        ctx.fillStyle = '#ECE9E2';
         ctx.fillText(eyebrow, anchorX + ruleW + 14 * scale, eyeY, maxTextW - ruleW - 14 * scale);
       } else {
         ctx.font = `600 ${Math.round(16 * scale)}px "JetBrains Mono", monospace`;
@@ -611,12 +646,26 @@ export function renderMotionTemplate(
       ctx.shadowOffsetY = 6 * scale;
       ctx.fillStyle = tGrad;
       ctx.fillText(line1, anchorX, y1 + revealOffset1, maxTextW);
+
+      // Restrained metallic specular sheen passing once across line1 glyphs after reveal
+      if (localTimeSec > 0.55 && localTimeSec < 2.05) {
+        const glintT = (localTimeSec - 0.55) / 1.5;
+        const gx = (isLeftEditorial ? anchorX - sw * 0.08 : width * 0.2) + glintT * (isLeftEditorial ? sw * 0.62 : sw * 0.6);
+        const glint = ctx.createLinearGradient(gx - 90 * scale, 0, gx + 90 * scale, 0);
+        glint.addColorStop(0, 'rgba(255, 255, 255, 0)');
+        glint.addColorStop(0.5, 'rgba(255, 252, 240, 0.42)');
+        glint.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.shadowBlur = 0;
+        ctx.shadowOffsetY = 0;
+        ctx.fillStyle = glint;
+        ctx.fillText(line1, anchorX, y1 + revealOffset1, maxTextW);
+      }
       ctx.restore();
 
-      // Line 2: Beat-locked champagne reveal with restrained anamorphic warm optical streak
+      // Line 2: Beat-locked accent reveal with restrained anamorphic optical streak (no pre-slam ghost clip)
       const h2Px = Math.round((isLeftEditorial ? 64 : 78) * scale);
       const y2 = sy + sh * (isLeftEditorial ? 0.535 : 0.565);
-      if (localTimeSec >= slamAtSec - 0.04) {
+      if (localTimeSec >= slamAtSec) {
         const sinceSlam = Math.max(0, localTimeSec - slamAtSec);
         if (sinceSlam < 1.1) {
           const flareEnv = Math.sin(clamp(sinceSlam / 1.1, 0, 1) * Math.PI);
@@ -644,8 +693,8 @@ export function renderMotionTemplate(
         ctx.beginPath();
         ctx.rect(0, y2 - h2Px * 0.72, width, h2Px * 1.44);
         ctx.clip();
-        ctx.globalAlpha = clamp((localTimeSec - slamAtSec + 0.04) / 0.24, 0, 1) * env;
-        const revealOffset2 = (1 - enter2) * (h2Px * 0.85);
+        ctx.globalAlpha = clamp(sinceSlam / 0.22, 0, 1) * env;
+        const revealOffset2 = (1 - enter2) * (h2Px * 0.72);
         ctx.font = `700 ${h2Px}px "Plus Jakarta Sans", sans-serif`;
         const l2Grad = ctx.createLinearGradient(
           isLeftEditorial ? anchorX : width * 0.25,
@@ -662,25 +711,46 @@ export function renderMotionTemplate(
         ctx.fillText(line2, anchorX, y2 + revealOffset2, maxTextW);
         ctx.restore();
       } else {
-        // Ultra-minimal precision anticipation hairline expanding smoothly until slam beat
-        const maxBarW = (isLeftEditorial ? sw * 0.16 : sw * 0.18);
-        const barW = maxBarW * evaluateEasing(clamp(localTimeSec / Math.max(0.2, slamAtSec), 0, 1), 'cubic_in_out');
-        ctx.globalAlpha = env * 0.82;
-        ctx.fillStyle = accent;
-        ctx.fillRect(isLeftEditorial ? anchorX : anchorX - barW * 0.5, y2, barW, 2 * scale);
+        // Tapered optical anticipation shimmer confined to the final 0.65s lead-up before slam beat
+        const anticipationWindow = 0.65;
+        const anticipationStart = Math.max(0.45, slamAtSec - anticipationWindow);
+        if (localTimeSec >= anticipationStart) {
+          const preT = clamp((localTimeSec - anticipationStart) / Math.max(0.15, slamAtSec - anticipationStart), 0, 1);
+          const preAlpha = evaluateEasing(preT, 'cubic_in_out') * env * 0.85;
+          const beamW = (isLeftEditorial ? sw * 0.22 : sw * 0.26) * (0.35 + 0.65 * preT);
+          const beamX = isLeftEditorial ? anchorX : anchorX - beamW * 0.5;
+          ctx.save();
+          ctx.globalAlpha = preAlpha;
+          const beamGrad = ctx.createLinearGradient(beamX, y2, beamX + beamW, y2);
+          beamGrad.addColorStop(0, isLeftEditorial ? accent : 'rgba(255, 255, 255, 0)');
+          beamGrad.addColorStop(isLeftEditorial ? 0.55 : 0.5, '#FFF5DF');
+          beamGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+          ctx.fillStyle = beamGrad;
+          ctx.fillRect(beamX, y2 - 1 * scale, beamW, 1.8 * scale);
+          ctx.restore();
+        }
       }
 
       // Quiet, confident 1-line editorial descriptor (zero neon equalizer clutter)
       if (subtitle) {
         const subEnter = evaluateEasing(clamp((localTimeSec - 0.45) / 0.55, 0, 1), 'expo_out');
         ctx.save();
-        ctx.globalAlpha = subEnter * env * 0.92;
-        ctx.font = `400 ${Math.round((isLeftEditorial ? 22 : 23) * scale)}px "DM Sans", sans-serif`;
-        ctx.shadowColor = 'rgba(0, 0, 0, 0.88)';
-        ctx.shadowBlur = 14 * scale;
+        ctx.globalAlpha = subEnter * env * 0.96;
+        ctx.font = `500 ${Math.round((isLeftEditorial ? 23.5 : 25) * scale)}px "DM Sans", sans-serif`;
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.92)';
+        ctx.shadowBlur = 16 * scale;
         ctx.shadowOffsetY = 2 * scale;
-        ctx.fillStyle = '#EAE6DF';
+        ctx.fillStyle = '#F5F3EF';
         ctx.fillText(subtitle, anchorX, sy + sh * (isLeftEditorial ? 0.665 : 0.695), maxTextW);
+        if (!isLeftEditorial) {
+          const codaW = 140 * scale * subEnter;
+          const codaGrad = ctx.createLinearGradient(anchorX - codaW * 0.5, 0, anchorX + codaW * 0.5, 0);
+          codaGrad.addColorStop(0, 'rgba(255, 255, 255, 0)');
+          codaGrad.addColorStop(0.5, `${accent}B0`);
+          codaGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+          ctx.fillStyle = codaGrad;
+          ctx.fillRect(anchorX - codaW * 0.5, sy + sh * 0.745, codaW, 1.8 * scale);
+        }
         ctx.restore();
       }
       ctx.restore();
@@ -944,6 +1014,7 @@ export function renderMotionTemplate(
 
     case 'kpi_benchmark_cards':
     case 'kpi_metric_cards': {
+      const eyebrow = String(props.eyebrow ?? 'Performance Architecture');
       const headline = String(props.headline ?? props.line1 ?? 'Engineered for Zero Lag.');
       const subheadline = String(props.subheadline ?? props.line2 ?? 'Real-time GPU compositing, automatic sidechain ducking, and one-click mixed export.');
       const metrics = Array.isArray(props.metrics)
@@ -952,11 +1023,11 @@ export function renderMotionTemplate(
       const env = computeClipEnvelope(localTimeSec, durationSec, 0.28, 0.24);
       const enter = evaluateEasing(clamp(localTimeSec / 0.48, 0, 1), 'expo_out');
 
-      // Measured lower-half cinema scrim so the Crystal Prism refraction breathes freely above
-      const scrim = ctx.createLinearGradient(0, height * 0.08, 0, height);
-      scrim.addColorStop(0, `rgba(6, 7, 9, ${0.42 * env})`);
-      scrim.addColorStop(0.55, `rgba(6, 7, 9, ${0.68 * env})`);
-      scrim.addColorStop(1, `rgba(6, 7, 9, ${0.86 * env})`);
+      // Measured lower-half cinema scrim so the golden soundstage beam breathes clearly above
+      const scrim = ctx.createLinearGradient(0, height * 0.06, 0, height);
+      scrim.addColorStop(0, `rgba(6, 7, 9, ${0.26 * env})`);
+      scrim.addColorStop(0.55, `rgba(6, 7, 9, ${0.56 * env})`);
+      scrim.addColorStop(1, `rgba(6, 7, 9, ${0.82 * env})`);
       ctx.fillStyle = scrim;
       ctx.fillRect(0, 0, width, height);
 
@@ -970,35 +1041,39 @@ export function renderMotionTemplate(
       ctx.textBaseline = 'top';
       ctx.fillStyle = accent;
       ctx.fillRect(gridStartX, sy + sh * 0.085, 34 * scale * enter, 1.8 * scale);
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.72)';
+      ctx.shadowBlur = 10 * scale;
       ctx.font = `600 ${Math.round(14.5 * scale)}px "JetBrains Mono", monospace`;
-      ctx.fillStyle = '#D6D3CD';
-      ctx.fillText('Performance Architecture', gridStartX + 46 * scale, sy + sh * 0.076);
+      ctx.fillStyle = '#EAE6DF';
+      ctx.fillText(eyebrow, gridStartX + 46 * scale, sy + sh * 0.076);
 
       ctx.font = `800 ${Math.round(62 * scale)}px "Plus Jakarta Sans", sans-serif`;
       ctx.fillStyle = '#FFFFFF';
-      ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.68)';
       ctx.shadowBlur = 16 * scale;
       ctx.fillText(headline, gridStartX, sy + sh * 0.125 + (1 - enter) * 14 * scale, gridW);
-      ctx.shadowBlur = 0;
 
-      ctx.font = `400 ${Math.round(21 * scale)}px "DM Sans", sans-serif`;
-      ctx.fillStyle = '#D6D3CD';
+      ctx.font = `500 ${Math.round(21 * scale)}px "DM Sans", sans-serif`;
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.78)';
+      ctx.shadowBlur = 12 * scale;
+      ctx.fillStyle = '#F3F1EC';
       ctx.fillText(subheadline, gridStartX, sy + sh * 0.235, gridW * 0.88);
+      ctx.shadowBlur = 0;
       ctx.restore();
 
       // Zone 2: Unified Swiss Architectural Monolith Bar divided by razor-thin 1px vertical titanium hairlines
       const cols = aspect === '9:16' ? 2 : Math.min(4, Math.max(1, metrics.length));
       const rows = Math.ceil(metrics.length / cols);
-      const topY = sy + sh * 0.34 + (1 - enter) * 18 * scale;
-      const monoH = sh * (aspect === '9:16' ? 0.48 : 0.41);
+      const topY = sy + sh * 0.36 + (1 - enter) * 18 * scale;
+      const monoH = sh * (aspect === '9:16' ? 0.46 : 0.39);
 
       ctx.save();
       ctx.globalAlpha = enter * env;
       drawStudioGlassCard(ctx, gridStartX, topY, gridW, monoH, 16 * scale, scale, {
         accent,
         active: false,
-        fillTop: 'rgba(13, 14, 18, 0.88)',
-        fillBottom: 'rgba(7, 8, 11, 0.94)',
+        fillTop: 'rgba(13, 15, 20, 0.76)',
+        fillBottom: 'rgba(7, 8, 12, 0.86)',
       });
 
       // Subtle top-edge warm specular light sweep gliding cleanly across the monolith rim
@@ -1054,30 +1129,46 @@ export function renderMotionTemplate(
 
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
-        ctx.font = `500 ${Math.round(14 * scale)}px "JetBrains Mono", monospace`;
-        ctx.fillStyle = 'rgba(214, 211, 205, 0.78)';
-        ctx.fillText(`0${i + 1} · ${m.label}`, cx + padX, cy + padY, innerW);
+        ctx.font = `600 ${Math.round(15.5 * scale)}px "JetBrains Mono", monospace`;
+        ctx.fillStyle = 'rgba(241, 245, 249, 0.92)';
+        ctx.fillText(`0${i + 1} · ${m.label}`, cx + padX, cy + padY, innerW - (i === 0 ? 18 * scale : 0));
+        if (i === 0) {
+          const pulse = 0.55 + 0.45 * Math.sin(localTimeSec * 5.2);
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(cx + cellW - padX - 4 * scale, cy + padY + 8 * scale, 4 * scale, 0, Math.PI * 2);
+          ctx.fillStyle = '#34D399';
+          ctx.globalAlpha = pulse * mEnter * env;
+          ctx.shadowColor = '#34D399';
+          ctx.shadowBlur = 8 * scale;
+          ctx.fill();
+          ctx.restore();
+        }
 
         // Oversized editorial tabular numeral
         const displayVal = formatAnimatedMetric(m.value, countProg);
-        ctx.font = `800 ${Math.round(52 * scale)}px "JetBrains Mono", monospace`;
+        ctx.font = `800 ${Math.round(54 * scale)}px "JetBrains Mono", monospace`;
         ctx.fillStyle = '#FFFFFF';
-        ctx.fillText(displayVal, cx + padX, cy + cellH * 0.29, innerW);
+        ctx.fillText(displayVal, cx + padX, cy + cellH * 0.28, innerW);
 
         // Minimalist precision telemetry bar per column
         const vizY = cy + cellH * 0.61;
         const vizH = 22 * scale;
         if (i === 0) {
+          ctx.save();
           ctx.strokeStyle = accent;
-          ctx.lineWidth = 1.8 * scale;
+          ctx.shadowColor = accent;
+          ctx.shadowBlur = 7 * scale;
+          ctx.lineWidth = 2.0 * scale;
           ctx.beginPath();
           for (let s = 0; s <= 24; s++) {
             const sxPt = cx + padX + (s / 24) * innerW;
-            const syPt = vizY + vizH * 0.5 + Math.sin(s * 0.75 + localTimeSec * 7.5) * 2.2 * scale - beatPulse * 2.2 * scale;
+            const syPt = vizY + vizH * 0.5 + Math.sin(s * 0.75 + localTimeSec * 7.5) * 2.6 * scale - beatPulse * 2.4 * scale;
             if (s === 0) ctx.moveTo(sxPt, syPt);
             else ctx.lineTo(sxPt, syPt);
           }
           ctx.stroke();
+          ctx.restore();
         } else if (i === 1) {
           const pGap = 6 * scale;
           const pW = (innerW - pGap * 4) / 5;
@@ -1102,19 +1193,35 @@ export function renderMotionTemplate(
           ctx.fillStyle = '#FFFFFF';
           ctx.fillRect(cx + padX + innerW * 0.82, vizY + 2 * scale, 1.5 * scale, 18 * scale);
         } else {
-          const prog = clamp(0.35 + ((localTimeSec * 0.25) % 0.65), 0.35, 1);
+          const prog = clamp(0.45 + ((localTimeSec * 0.24) % 0.55), 0.45, 0.98);
+          const barY = vizY + 7 * scale;
+          const barH = 5.5 * scale;
           ctx.fillStyle = 'rgba(255, 255, 255, 0.1)';
-          drawRoundedRect(ctx, cx + padX, vizY + 8 * scale, innerW, 4.5 * scale, 2.2 * scale);
+          drawRoundedRect(ctx, cx + padX, barY, innerW, barH, 2.75 * scale);
           ctx.fill();
           ctx.fillStyle = accent;
-          drawRoundedRect(ctx, cx + padX, vizY + 8 * scale, innerW * prog, 4.5 * scale, 2.2 * scale);
+          drawRoundedRect(ctx, cx + padX, barY, innerW * prog, barH, 2.75 * scale);
           ctx.fill();
+          // Glowing progress head dot + subtle format milestone ticks (WebM / TSX / WAV)
+          [0.33, 0.66, 1.0].forEach((stop) => {
+            const tx = cx + padX + innerW * stop;
+            ctx.fillStyle = stop <= prog ? '#FFFFFF' : 'rgba(255, 255, 255, 0.24)';
+            ctx.fillRect(tx - 0.75 * scale, barY - 3.5 * scale, 1.5 * scale, barH + 7 * scale);
+          });
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(cx + padX + innerW * prog, barY + barH * 0.5, 4.2 * scale, 0, Math.PI * 2);
+          ctx.fillStyle = '#FFFFFF';
+          ctx.shadowColor = accent;
+          ctx.shadowBlur = 9 * scale;
+          ctx.fill();
+          ctx.restore();
         }
 
-        // Clean quiet detail caption at bottom of column
-        ctx.font = `500 ${Math.round(16 * scale)}px "DM Sans", sans-serif`;
-        ctx.fillStyle = accent;
-        ctx.fillText(m.delta, cx + padX, cy + cellH - padY - 14 * scale, innerW);
+        // Clean crisp detail caption at bottom of column
+        ctx.font = `600 ${Math.round(17.5 * scale)}px "DM Sans", sans-serif`;
+        ctx.fillStyle = '#F3D19C';
+        ctx.fillText(m.delta, cx + padX, cy + cellH - padY - 16 * scale, innerW);
         ctx.restore();
       });
       ctx.restore();
@@ -1136,1063 +1243,6 @@ export function renderMotionTemplate(
         accent,
         props,
       });
-      break;
-      const mode = String(props.mode ?? 'workspace_tour');
-      const eyebrow = String(props.eyebrow ?? '01 · STUDIO WORKSPACE');
-      const title = String(props.title ?? 'Import, Preview, and Refine Live');
-      const env = computeClipEnvelope(localTimeSec, durationSec, 0.3, 0.24);
-      const enter = evaluateEasing(clamp(localTimeSec / 0.44, 0, 1), 'expo_out');
-      const progress = clamp(localTimeSec / Math.max(0.2, durationSec), 0, 1);
-
-      // Measured obsidian architectural scrim: preserves warm photography at perimeter while giving crisp UI contrast
-      const veil = ctx.createRadialGradient(
-        width * 0.5,
-        height * 0.5,
-        sw * 0.08,
-        width * 0.5,
-        height * 0.5,
-        sw * 0.72,
-      );
-      veil.addColorStop(0, `rgba(7, 8, 11, ${0.72 * env})`);
-      veil.addColorStop(0.68, `rgba(7, 8, 11, ${0.56 * env})`);
-      veil.addColorStop(1, `rgba(7, 8, 11, ${0.28 * env})`);
-      ctx.fillStyle = veil;
-      ctx.fillRect(0, 0, width, height);
-
-      // Zone 1: Editorial Left-Aligned Header Band (clean Swiss hierarchy, aligned with UI deck)
-      const frameW = sw * 0.92;
-      const frameH = sh * 0.55;
-      const fx = width * 0.5 - frameW * 0.5;
-      const fy = sy + sh * 0.23 + (1 - enter) * 14 * scale;
-
-      ctx.save();
-      ctx.globalAlpha = enter * env;
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'top';
-      ctx.fillStyle = accent;
-      ctx.fillRect(fx, sy + sh * 0.072, 32 * scale * enter, 1.8 * scale);
-      ctx.font = `600 ${Math.round(14.5 * scale)}px "JetBrains Mono", monospace`;
-      ctx.fillStyle = '#D6D3CD';
-      ctx.fillText(eyebrow, fx + 44 * scale, sy + sh * 0.064, frameW - 44 * scale);
-
-      ctx.font = `800 ${Math.round(48 * scale)}px "Plus Jakarta Sans", sans-serif`;
-      ctx.fillStyle = '#FFFFFF';
-      ctx.shadowColor = 'rgba(0, 0, 0, 0.5)';
-      ctx.shadowBlur = 12 * scale;
-      ctx.fillText(title, fx, sy + sh * 0.112 + (1 - enter) * 12 * scale, frameW);
-      ctx.shadowBlur = 0;
-
-      if (mode === 'workspace_tour') {
-        // Asymmetric 3-Column Bento Studio Showcase (Left 27% | Center 46% | Right 27%) + Slim Timeline Rail
-        const gap = 18 * scale;
-        const topRowH = frameH * 0.76;
-        const tlRowY = fy + topRowH + 14 * scale;
-        const tlRowH = frameH - topRowH - 14 * scale;
-
-        const leftW = (frameW - gap * 2) * 0.27;
-        const rightW = (frameW - gap * 2) * 0.27;
-        const midW = frameW - leftW - rightW - gap * 2;
-        const leftX = fx;
-        const midX = leftX + leftW + gap;
-        const rightX = midX + midW + gap;
-
-        const activeStep = progress < 0.34 ? 0 : progress < 0.68 ? 1 : 2;
-        // Live bloom slider driven directly by the animated cursor in step 3
-        const bloomDrag = activeStep === 2 ? evaluateEasing(clamp((progress - 0.72) / 0.24, 0, 1), 'cubic_in_out') : 0;
-        const liveBloomVal = 0.42 + bloomDrag * 0.46;
-
-        // 1. Left Card: Media, Shaders & AI Create with animated live preview thumbnails
-        drawStudioGlassCard(ctx, leftX, fy, leftW, topRowH, 18 * scale, scale, {
-          accent,
-          active: activeStep === 0,
-        });
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'top';
-        ctx.font = `700 ${Math.round(14 * scale)}px "JetBrains Mono", monospace`;
-        ctx.fillStyle = activeStep === 0 ? accent : '#94A3B8';
-        ctx.fillText('01 · MEDIA & SHADERS', leftX + 22 * scale, fy + 20 * scale);
-
-        const items = [
-          { name: 'Jade_Horizon.mp3', badge: 'BGM', col: '#34D399' },
-          { name: 'Liquid_Glass.glsl', badge: 'GPU', col: '#38BDF8' },
-          { name: 'Orbital_Torus.glb', badge: '3D', col: '#A78BFA' },
-          { name: 'VO_01_Welcome.mp3', badge: 'VO', col: '#F43F5E' },
-        ];
-        const rowStep = (topRowH - 68 * scale) / items.length;
-        let shaderRowCenter = { x: leftX + leftW * 0.55, y: fy + 100 * scale };
-        items.forEach((it, idx) => {
-          const ry = fy + 54 * scale + idx * rowStep;
-          const rh = rowStep - 10 * scale;
-          const isHl = activeStep === 0 && idx === 1;
-          if (idx === 1) {
-            shaderRowCenter = { x: leftX + leftW * 0.56, y: ry + rh * 0.5 };
-          }
-          drawRoundedRect(ctx, leftX + 18 * scale, ry, leftW - 36 * scale, rh, 10 * scale);
-          ctx.fillStyle = isHl ? 'rgba(56, 189, 248, 0.16)' : 'rgba(255, 255, 255, 0.04)';
-          ctx.fill();
-          if (isHl) {
-            ctx.strokeStyle = `${accent}88`;
-            ctx.lineWidth = 1.2 * scale;
-            ctx.stroke();
-          }
-
-          // Live animated miniature preview swatch for each media item
-          const swX = leftX + 26 * scale;
-          const swY = ry + rh * 0.2;
-          const swS = rh * 0.6;
-          drawRoundedRect(ctx, swX, swY, swS, swS, 6 * scale);
-          ctx.fillStyle = `${it.col}22`;
-          ctx.fill();
-          ctx.strokeStyle = `${it.col}88`;
-          ctx.lineWidth = 1 * scale;
-          ctx.stroke();
-
-          if (idx === 0 || idx === 3) {
-            // Animated mini waveform bars inside audio/VO swatch
-            for (let b = 0; b < 4; b++) {
-              const bh = (0.28 + Math.abs(Math.sin(localTimeSec * 6.5 + b * 1.1 + idx)) * 0.5) * swS;
-              ctx.fillStyle = it.col;
-              ctx.fillRect(swX + swS * (0.16 + b * 0.2), swY + (swS - bh) * 0.5, swS * 0.12, bh);
-            }
-          } else if (idx === 1) {
-            // Animated shader caustic wave inside GPU swatch
-            const g = ctx.createRadialGradient(
-              swX + swS * (0.5 + Math.sin(localTimeSec * 2.5) * 0.2),
-              swY + swS * 0.5,
-              1,
-              swX + swS * 0.5,
-              swY + swS * 0.5,
-              swS * 0.6,
-            );
-            g.addColorStop(0, '#E0F2FE');
-            g.addColorStop(0.6, it.col);
-            g.addColorStop(1, 'rgba(15, 23, 42, 0.2)');
-            ctx.fillStyle = g;
-            ctx.beginPath();
-            ctx.arc(swX + swS * 0.5, swY + swS * 0.5, swS * 0.34, 0, Math.PI * 2);
-            ctx.fill();
-          } else {
-            // Rotating 3D wireframe ellipse inside GLB swatch
-            ctx.save();
-            ctx.translate(swX + swS * 0.5, swY + swS * 0.5);
-            ctx.rotate(localTimeSec * 1.4);
-            ctx.strokeStyle = it.col;
-            ctx.lineWidth = 1.4 * scale;
-            ctx.beginPath();
-            ctx.ellipse(0, 0, swS * 0.34, swS * 0.16, 0, 0, Math.PI * 2);
-            ctx.stroke();
-            ctx.restore();
-          }
-
-          ctx.textAlign = 'left';
-          ctx.textBaseline = 'middle';
-          ctx.font = `600 ${Math.round(15.5 * scale)}px "DM Sans", sans-serif`;
-          ctx.fillStyle = '#F8FAFC';
-          ctx.fillText(it.name, swX + swS + 12 * scale, ry + rh * 0.5, leftW - swS - 110 * scale);
-
-          ctx.textAlign = 'right';
-          ctx.font = `700 ${Math.round(12 * scale)}px "JetBrains Mono", monospace`;
-          ctx.fillStyle = it.col;
-          ctx.fillText(it.badge, leftX + leftW - 28 * scale, ry + rh * 0.5);
-        });
-
-        // 2. Center Hero Card: Live 60 FPS Cinema Monitor with Stereo dB VU Meters
-        drawStudioGlassCard(ctx, midX, fy, midW, topRowH, 18 * scale, scale, {
-          accent,
-          active: activeStep === 1,
-        });
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'top';
-        ctx.font = `700 ${Math.round(14 * scale)}px "JetBrains Mono", monospace`;
-        ctx.fillStyle = activeStep === 1 ? accent : '#94A3B8';
-        ctx.fillText('02 · LIVE 60 FPS MONITOR', midX + 24 * scale, fy + 20 * scale);
-
-        const monSec = 4.5 + progress * 5.5;
-        ctx.textAlign = 'right';
-        ctx.fillStyle = '#34D399';
-        ctx.fillText(`00:${monSec.toFixed(2).padStart(5, '0')} · REC.709`, midX + midW - 24 * scale, fy + 20 * scale);
-
-        // Sleek cinema viewport well inside center card
-        const vwX = midX + 22 * scale;
-        const vwY = fy + 50 * scale;
-        const vwW = midW - 44 * scale;
-        const vwH = topRowH - 72 * scale;
-        drawRoundedRect(ctx, vwX, vwY, vwW, vwH, 12 * scale);
-        const vpBg = ctx.createRadialGradient(
-          vwX + vwW * 0.5,
-          vwY + vwH * 0.48,
-          10 * scale,
-          vwX + vwW * 0.5,
-          vwY + vwH * 0.5,
-          vwW * 0.58,
-        );
-        vpBg.addColorStop(0, '#13284A');
-        vpBg.addColorStop(0.55, '#0A1324');
-        vpBg.addColorStop(1, '#050810');
-        ctx.fillStyle = vpBg;
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
-        ctx.lineWidth = 1 * scale;
-        ctx.stroke();
-
-        // Sculpted refractive crystal orb preview inside monitor (reacts live to Inspector bloom drag!)
-        const mcx = vwX + vwW * 0.48;
-        const mcy = vwY + vwH * 0.48;
-        const orbR = Math.min(vwW, vwH) * (0.28 + beatPulse * 0.025 + bloomDrag * 0.035);
-        const orbHalo = ctx.createRadialGradient(mcx, mcy, orbR * 0.1, mcx, mcy, orbR * (1.85 + bloomDrag * 0.45));
-        orbHalo.addColorStop(0, `rgba(56, 189, 248, ${0.32 + bloomDrag * 0.24})`);
-        orbHalo.addColorStop(0.5, `rgba(129, 140, 248, ${0.14 + bloomDrag * 0.14})`);
-        orbHalo.addColorStop(1, 'rgba(0, 0, 0, 0)');
-        ctx.fillStyle = orbHalo;
-        ctx.beginPath();
-        ctx.arc(mcx, mcy, orbR * (1.85 + bloomDrag * 0.45), 0, Math.PI * 2);
-        ctx.fill();
-
-        // Rotating precision glass rings inside monitor
-        for (let r = 0; r < 3; r++) {
-          ctx.save();
-          ctx.translate(mcx, mcy);
-          ctx.rotate(localTimeSec * (0.6 + r * 0.32) * (r % 2 === 0 ? 1 : -1));
-          ctx.scale(1, 0.44 + r * 0.16);
-          ctx.strokeStyle =
-            r === 0 ? 'rgba(224, 242, 254, 0.88)' : r === 1 ? 'rgba(56, 189, 248, 0.65)' : 'rgba(52, 211, 153, 0.5)';
-          ctx.lineWidth = (2.4 - r * 0.4) * scale;
-          ctx.beginPath();
-          ctx.arc(0, 0, orbR * (0.72 + r * 0.32), 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.restore();
-        }
-
-        // Core specular sphere
-        const sphereGrad = ctx.createRadialGradient(
-          mcx - orbR * 0.25,
-          mcy - orbR * 0.25,
-          orbR * 0.08,
-          mcx,
-          mcy,
-          orbR * 0.56,
-        );
-        sphereGrad.addColorStop(0, '#FFFFFF');
-        sphereGrad.addColorStop(0.35, '#7DD3FC');
-        sphereGrad.addColorStop(0.78, '#1E3A8A');
-        sphereGrad.addColorStop(1, '#090F1E');
-        ctx.fillStyle = sphereGrad;
-        ctx.beginPath();
-        ctx.arc(mcx, mcy, orbR * 0.56, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Live Stereo L/R dB VU Meter docked cleanly on right interior edge of Monitor
-        const vuX = vwX + vwW - 26 * scale;
-        const vuTop = vwY + 22 * scale;
-        const vuH = vwH - 54 * scale;
-        const vuSegs = 10;
-        const segGap = 3 * scale;
-        const segH = (vuH - segGap * (vuSegs - 1)) / vuSegs;
-        for (let ch = 0; ch < 2; ch++) {
-          const level = clamp(0.55 + Math.sin(localTimeSec * (7.2 + ch * 1.7)) * 0.18 + beatPulse * 0.22, 0.2, 0.96);
-          const litCount = Math.round(level * vuSegs);
-          for (let s = 0; s < vuSegs; s++) {
-            const idxFromBot = vuSegs - 1 - s;
-            const isLit = idxFromBot < litCount;
-            ctx.fillStyle = !isLit
-              ? 'rgba(255, 255, 255, 0.08)'
-              : idxFromBot >= 8
-                ? '#F43F5E'
-                : idxFromBot >= 6
-                  ? '#F59E0B'
-                  : '#34D399';
-            drawRoundedRect(ctx, vuX + ch * 8 * scale, vuTop + s * (segH + segGap), 5 * scale, segH, 1.5 * scale);
-            ctx.fill();
-          }
-        }
-
-        // Minimal playhead scrubber bar at bottom of mini monitor
-        const scY = vwY + vwH - 18 * scale;
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
-        drawRoundedRect(ctx, vwX + 20 * scale, scY, vwW - 40 * scale, 4 * scale, 2 * scale);
-        ctx.fill();
-        ctx.fillStyle = accent;
-        drawRoundedRect(ctx, vwX + 20 * scale, scY, (vwW - 40 * scale) * progress, 4 * scale, 2 * scale);
-        ctx.fill();
-
-        // 3. Right Card: Live Inspector & Keyframes (Optical Bloom slider visibly moves with cursor!)
-        drawStudioGlassCard(ctx, rightX, fy, rightW, topRowH, 18 * scale, scale, {
-          accent,
-          active: activeStep === 2,
-        });
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'top';
-        ctx.font = `700 ${Math.round(14 * scale)}px "JetBrains Mono", monospace`;
-        ctx.fillStyle = activeStep === 2 ? accent : '#94A3B8';
-        ctx.fillText('03 · INSPECTOR & FX', rightX + 22 * scale, fy + 20 * scale);
-
-        const scaleAnim = 1.0 + Math.sin(localTimeSec * 1.9) * 0.08;
-        const sliders = [
-          { name: 'Transform Scale', val: 0.56 + Math.sin(localTimeSec * 1.9) * 0.14, txt: `${scaleAnim.toFixed(2)}×` },
-          { name: 'Optical Bloom', val: liveBloomVal, txt: liveBloomVal.toFixed(2) },
-          { name: '3D Orbit FOV', val: 0.54, txt: '50°' },
-          { name: 'Sidechain Duck', val: 0.72, txt: '-8.0 dB' },
-        ];
-        const slStep = (topRowH - 70 * scale) / sliders.length;
-        let bloomThumbPos = { x: rightX + rightW * 0.6, y: fy + 130 * scale };
-        sliders.forEach((sl, idx) => {
-          const syRow = fy + 58 * scale + idx * slStep;
-          ctx.textAlign = 'left';
-          ctx.textBaseline = 'top';
-          ctx.font = `600 ${Math.round(15 * scale)}px "DM Sans", sans-serif`;
-          ctx.fillStyle = '#E2E8F0';
-          ctx.fillText(sl.name, rightX + 22 * scale, syRow);
-
-          ctx.textAlign = 'right';
-          ctx.font = `700 ${Math.round(14 * scale)}px "JetBrains Mono", monospace`;
-          ctx.fillStyle = accent;
-          ctx.fillText(sl.txt, rightX + rightW - 22 * scale, syRow);
-
-          const trY = syRow + 26 * scale;
-          const trW = rightW - 44 * scale;
-          const fillW = trW * clamp(sl.val, 0.12, 0.96);
-          if (idx === 1) {
-            bloomThumbPos = { x: rightX + 22 * scale + fillW, y: trY + 3 * scale };
-          }
-          drawRoundedRect(ctx, rightX + 22 * scale, trY, trW, 6 * scale, 3 * scale);
-          ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
-          ctx.fill();
-          drawRoundedRect(ctx, rightX + 22 * scale, trY, fillW, 6 * scale, 3 * scale);
-          ctx.fillStyle = accent;
-          ctx.fill();
-
-          // Crisp tactile thumb dot
-          ctx.fillStyle = '#FFFFFF';
-          ctx.beginPath();
-          ctx.arc(rightX + 22 * scale + fillW, trY + 3 * scale, (idx === 1 && activeStep === 2 ? 7.5 : 6) * scale, 0, Math.PI * 2);
-          ctx.fill();
-        });
-
-        // 4. Unified Slim Multi-Track Timeline Bar beneath the 3 panels
-        drawStudioGlassCard(ctx, fx, tlRowY, frameW, tlRowH, 14 * scale, scale, { accent, active: false });
-        const lanes = [
-          { code: 'V1', col: '#38BDF8', segs: [[0.0, 0.28], [0.295, 0.62], [0.635, 0.98]] },
-          { code: '3D', col: '#A78BFA', segs: [[0.0, 0.48], [0.5, 0.96]] },
-          { code: 'VO', col: '#F43F5E', segs: [[0.04, 0.34], [0.38, 0.68], [0.72, 0.95]] },
-        ];
-        const lStart = fx + 78 * scale;
-        const lWidth = frameW - 104 * scale;
-        const lStep = (tlRowH - 20 * scale) / lanes.length;
-        lanes.forEach((ln, li) => {
-          const ly = tlRowY + 12 * scale + li * lStep;
-          const lh = Math.max(10 * scale, lStep - 7 * scale);
-          ctx.textAlign = 'left';
-          ctx.textBaseline = 'middle';
-          ctx.font = `700 ${Math.round(13 * scale)}px "JetBrains Mono", monospace`;
-          ctx.fillStyle = ln.col;
-          ctx.fillText(ln.code, fx + 24 * scale, ly + lh * 0.5);
-
-          ln.segs.forEach(([a, b]) => {
-            drawRoundedRect(ctx, lStart + a * lWidth, ly, (b - a) * lWidth, lh, 5 * scale);
-            ctx.fillStyle = `${ln.col}2C`;
-            ctx.fill();
-            ctx.strokeStyle = `${ln.col}99`;
-            ctx.lineWidth = 1.1 * scale;
-            ctx.stroke();
-          });
-        });
-
-        // Sleek moving playhead across bottom timeline
-        const phX = lStart + progress * lWidth;
-        ctx.strokeStyle = '#FFFFFF';
-        ctx.lineWidth = 2 * scale;
-        ctx.beginPath();
-        ctx.moveTo(phX, tlRowY + 6 * scale);
-        ctx.lineTo(phX, tlRowY + tlRowH - 6 * scale);
-        ctx.stroke();
-
-        // Live Interactive Studio Cursor guiding the viewer through Media -> Monitor -> Optical Bloom Slider
-        let curX = shaderRowCenter.x;
-        let curY = shaderRowCenter.y;
-        let clickProg = 0;
-        if (progress < 0.34) {
-          const t = evaluateEasing(clamp(progress / 0.16, 0, 1), 'expo_out');
-          curX = leftX + 20 * scale + (shaderRowCenter.x - (leftX + 20 * scale)) * t;
-          curY = fy + topRowH * 0.8 + (shaderRowCenter.y - (fy + topRowH * 0.8)) * t;
-          clickProg = clamp((progress - 0.15) / 0.14, 0, 1);
-        } else if (progress < 0.68) {
-          const t = evaluateEasing(clamp((progress - 0.34) / 0.16, 0, 1), 'cubic_in_out');
-          curX = shaderRowCenter.x + (mcx + 36 * scale - shaderRowCenter.x) * t;
-          curY = shaderRowCenter.y + (mcy + 22 * scale - shaderRowCenter.y) * t;
-          clickProg = clamp((progress - 0.48) / 0.14, 0, 1);
-        } else {
-          const t = evaluateEasing(clamp((progress - 0.68) / 0.1, 0, 1), 'cubic_in_out');
-          curX = (mcx + 36 * scale) + (bloomThumbPos.x - (mcx + 36 * scale)) * t;
-          curY = (mcy + 22 * scale) + (bloomThumbPos.y - (mcy + 22 * scale)) * t;
-          clickProg = clamp((progress - 0.72) / 0.12, 0, 1);
-        }
-        drawStudioCursor(ctx, curX, curY, scale, clickProg, accent);
-      } else if (mode === 'timeline_tools') {
-        // Cinema Macro Multi-Track Timeline inside Liquid Glass Deck
-        drawStudioGlassCard(ctx, fx, fy, frameW, frameH, 20 * scale, scale, { accent, active: true });
-
-        // Top Tool Strip: Clean keycaps with subtle active highlight
-        const tools = [
-          { key: 'V', label: 'Select', col: '#38BDF8' },
-          { key: 'B', label: 'Ripple Trim', col: '#F59E0B' },
-          { key: 'R', label: 'Rate Stretch', col: '#A78BFA' },
-          { key: 'C', label: 'Razor Blade', col: '#F43F5E' },
-        ];
-        const activeToolIdx = progress < 0.2 ? 0 : progress < 0.56 ? 3 : progress < 0.78 ? 1 : 2;
-        const barY = fy + 20 * scale;
-        const toolGap = 14 * scale;
-        const toolW = 198 * scale;
-        const toolStartX = fx + 28 * scale;
-
-        tools.forEach((t, i) => {
-          const tx = toolStartX + i * (toolW + toolGap);
-          const isAct = i === activeToolIdx;
-          drawRoundedRect(ctx, tx, barY, toolW, 42 * scale, 10 * scale);
-          ctx.fillStyle = isAct ? `${t.col}22` : 'rgba(255, 255, 255, 0.04)';
-          ctx.fill();
-          ctx.strokeStyle = isAct ? `${t.col}CC` : 'rgba(255, 255, 255, 0.09)';
-          ctx.lineWidth = (isAct ? 1.6 : 1) * scale;
-          ctx.stroke();
-
-          // Keycap
-          drawRoundedRect(ctx, tx + 10 * scale, barY + 8 * scale, 26 * scale, 26 * scale, 6 * scale);
-          ctx.fillStyle = isAct ? t.col : 'rgba(255, 255, 255, 0.12)';
-          ctx.fill();
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.font = `800 ${Math.round(14 * scale)}px "JetBrains Mono", monospace`;
-          ctx.fillStyle = isAct ? '#07090F' : '#F8FAFC';
-          ctx.fillText(t.key, tx + 23 * scale, barY + 21 * scale);
-
-          ctx.textAlign = 'left';
-          ctx.font = `600 ${Math.round(15 * scale)}px "Plus Jakarta Sans", sans-serif`;
-          ctx.fillStyle = isAct ? '#FFFFFF' : '#94A3B8';
-          ctx.fillText(t.label, tx + 46 * scale, barY + 21 * scale);
-        });
-
-        // Right-aligned live timecode readout
-        const tcSec = 10.0 + progress * 5.5;
-        ctx.textAlign = 'right';
-        ctx.textBaseline = 'middle';
-        ctx.font = `600 ${Math.round(16 * scale)}px "JetBrains Mono", monospace`;
-        ctx.fillStyle = '#CBD5E1';
-        ctx.fillText(`00:${tcSec.toFixed(2).padStart(5, '0')} · 124 BPM SNAP`, fx + frameW - 28 * scale, barY + 21 * scale);
-
-        // 4 Macro Tracks
-        const tlTop = fy + 82 * scale;
-        const trackH = (frameH - 102 * scale) / 4;
-        const headerW = 152 * scale;
-        const laneX = fx + headerW + 24 * scale;
-        const laneW = frameW - headerW - 52 * scale;
-
-        const cutHappened = progress >= 0.34;
-        const splitGap = cutHappened ? evaluateEasing(clamp((progress - 0.34) / 0.14, 0, 1), 'expo_out') * 16 * scale : 0;
-        const rippleActive = progress >= 0.58;
-        const rippleShift = rippleActive ? evaluateEasing(clamp((progress - 0.58) / 0.22, 0, 1), 'cubic_in_out') * (laneW * 0.11) : 0;
-        const phX = laneX + progress * (laneW * 0.98);
-        const phOverVo =
-          (progress > 0.04 && progress < 0.31) ||
-          (progress > 0.35 && progress < 0.63) ||
-          (progress > 0.67 && progress < 0.94);
-
-        const proTracks = [
-          { code: 'V1', name: 'Video Plates', col: '#38BDF8', bg: 'rgba(20, 34, 54, 0.88)' },
-          { code: 'V2', name: 'Motion GFX', col: '#F59E0B', bg: 'rgba(42, 30, 18, 0.88)' },
-          { code: 'A1', name: 'Jade Horizon', col: '#34D399', bg: 'rgba(14, 38, 32, 0.88)' },
-          { code: 'VO', name: 'Studio MP3 VO', col: '#F43F5E', bg: 'rgba(44, 18, 30, 0.88)' },
-        ];
-
-        proTracks.forEach((tr, ti) => {
-          const ty = tlTop + ti * trackH;
-          const ch = trackH - 14 * scale;
-          const cy = ty + 6 * scale;
-
-          // Subtle track row divider
-          ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
-          ctx.lineWidth = 1;
-          ctx.beginPath();
-          ctx.moveTo(fx + 24 * scale, ty);
-          ctx.lineTo(fx + frameW - 24 * scale, ty);
-          ctx.stroke();
-
-          // Track badge + title
-          drawRoundedRect(ctx, fx + 26 * scale, cy + ch * 0.5 - 14 * scale, 40 * scale, 28 * scale, 6 * scale);
-          ctx.fillStyle = `${tr.col}22`;
-          ctx.fill();
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.font = `700 ${Math.round(13 * scale)}px "JetBrains Mono", monospace`;
-          ctx.fillStyle = tr.col;
-          ctx.fillText(tr.code, fx + 46 * scale, cy + ch * 0.5);
-
-          ctx.textAlign = 'left';
-          ctx.font = `600 ${Math.round(15 * scale)}px "DM Sans", sans-serif`;
-          ctx.fillStyle = '#CBD5E1';
-          ctx.fillText(tr.name, fx + 76 * scale, cy + ch * 0.5, headerW - 56 * scale);
-
-          if (ti === 0) {
-            const cutX = laneW * 0.44;
-            const drawVClip = (x: number, w: number, label: string, highlightRightEdge = false) => {
-              drawRoundedRect(ctx, laneX + x, cy, w, ch, 8 * scale);
-              ctx.fillStyle = tr.bg;
-              ctx.fill();
-              ctx.strokeStyle = highlightRightEdge ? '#F59E0B' : `${tr.col}77`;
-              ctx.lineWidth = (highlightRightEdge ? 1.8 : 1.4) * scale;
-              ctx.stroke();
-              ctx.fillStyle = highlightRightEdge ? '#F59E0B' : tr.col;
-              ctx.fillRect(laneX + x + 6 * scale, cy, w - 12 * scale, 2.5 * scale);
-              if (highlightRightEdge) {
-                // Amber Ripple-Trim [B] bracket handle on trimmed right edge
-                drawRoundedRect(ctx, laneX + x + w - 7 * scale, cy + 8 * scale, 4 * scale, ch - 16 * scale, 2 * scale);
-                ctx.fillStyle = '#F59E0B';
-                ctx.fill();
-              }
-              ctx.textAlign = 'left';
-              ctx.textBaseline = 'middle';
-              ctx.font = `600 ${Math.round(16 * scale)}px "Plus Jakarta Sans", sans-serif`;
-              ctx.fillStyle = '#F8FAFC';
-              ctx.fillText(label, laneX + x + 18 * scale, cy + ch * 0.52, w - 34 * scale);
-            };
-            if (!cutHappened) {
-              drawVClip(0, laneW * 0.98, '01 Optical Prism Sequence · 4K 60fps');
-            } else {
-              const partAW = Math.max(laneW * 0.24, cutX - splitGap * 0.5 - rippleShift);
-              const partBX = partAW + (rippleActive ? 6 * scale : splitGap);
-              const partBW = Math.max(laneW * 0.25, laneW * 0.98 - partBX - (rippleActive ? rippleShift * 0.45 : 0));
-              drawVClip(0, partAW, rippleActive ? '01 Optical Prism · Ripple Trim [B]' : '01 Optical Prism (Part A)', rippleActive);
-              drawVClip(partBX, partBW, '01 Optical Prism (Part B) · Razor [C]');
-            }
-          } else if (ti === 1) {
-            drawRoundedRect(ctx, laneX + laneW * 0.05, cy, laneW * 0.88, ch, 8 * scale);
-            ctx.fillStyle = tr.bg;
-            ctx.fill();
-            ctx.strokeStyle = `${tr.col}77`;
-            ctx.lineWidth = 1.4 * scale;
-            ctx.stroke();
-            ctx.fillStyle = tr.col;
-            ctx.fillRect(laneX + laneW * 0.05 + 6 * scale, cy, laneW * 0.88 - 12 * scale, 2.5 * scale);
-
-            // Smooth animated golden bezier curve + 3 diamonds + live tracking ring & value
-            const kfY0 = cy + ch - 13 * scale;
-            const kfPeakH = 20 * scale;
-            const kf1 = laneX + laneW * 0.14;
-            const kf2 = laneX + laneW * (0.46 + Math.sin(localTimeSec * 1.6) * 0.05);
-            const kf3 = laneX + laneW * 0.84;
-            ctx.strokeStyle = '#FCD34D';
-            ctx.lineWidth = 2.2 * scale;
-            ctx.beginPath();
-            ctx.moveTo(kf1, kfY0);
-            ctx.bezierCurveTo(kf1 + 80 * scale, kfY0, kf2 - 80 * scale, kfY0 - kfPeakH, kf2, kfY0 - kfPeakH);
-            ctx.bezierCurveTo(kf2 + 80 * scale, kfY0 - kfPeakH, kf3 - 80 * scale, kfY0, kf3, kfY0);
-            ctx.stroke();
-
-            // Live Bezier value tracer directly at playhead X
-            const bzT = clamp((phX - kf1) / Math.max(1, kf3 - kf1), 0, 1);
-            const bzBell = Math.sin(bzT * Math.PI);
-            const liveScaleVal = 1.0 + bzBell * 0.18;
-            if (phX >= kf1 && phX <= kf3) {
-              const traceY = kfY0 - bzBell * kfPeakH;
-              ctx.fillStyle = '#FFFFFF';
-              ctx.shadowColor = '#F59E0B';
-              ctx.shadowBlur = 10 * scale;
-              ctx.beginPath();
-              ctx.arc(phX, traceY, 4.8 * scale, 0, Math.PI * 2);
-              ctx.fill();
-              ctx.shadowBlur = 0;
-            }
-
-            ctx.textAlign = 'left';
-            ctx.textBaseline = 'top';
-            ctx.font = `600 ${Math.round(15 * scale)}px "Plus Jakarta Sans", sans-serif`;
-            ctx.fillStyle = '#F8FAFC';
-            ctx.fillText('Keyframe Bezier Curve · Scale & Opacity', laneX + laneW * 0.05 + 18 * scale, cy + 9 * scale);
-
-            ctx.textAlign = 'right';
-            ctx.font = `700 ${Math.round(13.5 * scale)}px "JetBrains Mono", monospace`;
-            ctx.fillStyle = '#FDE68A';
-            ctx.fillText(`SCALE ${liveScaleVal.toFixed(2)}×`, laneX + laneW * 0.93 - 16 * scale, cy + 10 * scale);
-
-            [
-              { x: kf1, y: kfY0 },
-              { x: kf2, y: kfY0 - kfPeakH },
-              { x: kf3, y: kfY0 },
-            ].forEach((kp) => {
-              ctx.save();
-              ctx.translate(kp.x, kp.y);
-              ctx.rotate(Math.PI / 4);
-              ctx.fillStyle = '#FDE68A';
-              ctx.fillRect(-5.5 * scale, -5.5 * scale, 11 * scale, 11 * scale);
-              ctx.restore();
-            });
-          } else if (ti === 2) {
-            drawRoundedRect(ctx, laneX, cy, laneW * 0.98, ch, 8 * scale);
-            ctx.fillStyle = tr.bg;
-            ctx.fill();
-            ctx.strokeStyle = `${tr.col}77`;
-            ctx.lineWidth = 1.4 * scale;
-            ctx.stroke();
-            ctx.fillStyle = tr.col;
-            ctx.fillRect(laneX + 6 * scale, cy, laneW * 0.98 - 12 * scale, 2.5 * scale);
-
-            // Clean stereo waveform bars (illuminated bright behind playhead)
-            const bars = 76;
-            const bStep = (laneW * 0.94) / bars;
-            for (let b = 0; b < bars; b++) {
-              const norm = b / bars;
-              const bx = laneX + 16 * scale + b * bStep;
-              const passed = bx <= phX;
-              const ducked = (norm > 0.05 && norm < 0.3) || (norm > 0.36 && norm < 0.62) || (norm > 0.68 && norm < 0.92);
-              const amp = ducked ? 0.44 : 0.92;
-              const bh = (6 + Math.abs(Math.sin(b * 0.72 + localTimeSec * 2.4)) * (ch * 0.46) * amp + beatPulse * 6) * scale;
-              ctx.fillStyle = ducked
-                ? passed
-                  ? 'rgba(52, 211, 153, 0.54)'
-                  : 'rgba(52, 211, 153, 0.3)'
-                : passed
-                  ? 'rgba(52, 211, 153, 0.9)'
-                  : 'rgba(52, 211, 153, 0.5)';
-              drawRoundedRect(ctx, bx, cy + ch * 0.64 - bh * 0.5, Math.max(2, bStep * 0.55), bh, 2 * scale);
-              ctx.fill();
-            }
-
-            // Smooth sidechain auto-ducking rubberband curve visually dipping over dialogue
-            ctx.strokeStyle = '#A7F3D0';
-            ctx.lineWidth = 2.2 * scale;
-            ctx.beginPath();
-            const steps = 60;
-            for (let s = 0; s <= steps; s++) {
-              const n = s / steps;
-              const dip =
-                Math.exp(-Math.pow((n - 0.175) / 0.11, 4)) +
-                Math.exp(-Math.pow((n - 0.49) / 0.11, 4)) +
-                Math.exp(-Math.pow((n - 0.8) / 0.11, 4));
-              const gx = laneX + 12 * scale + n * (laneW * 0.95);
-              const gy = cy + ch * (0.38 + Math.min(1, dip) * 0.34);
-              if (s === 0) ctx.moveTo(gx, gy);
-              else ctx.lineTo(gx, gy);
-            }
-            ctx.stroke();
-
-            ctx.textAlign = 'left';
-            ctx.textBaseline = 'top';
-            ctx.font = `600 ${Math.round(13 * scale)}px "JetBrains Mono", monospace`;
-            ctx.fillStyle = '#A7F3D0';
-            ctx.fillText('Jade Horizon (01:03) · Auto Sidechain', laneX + 16 * scale, cy + 8 * scale);
-
-            // Live Sidechain Gain Reduction readout pulsing down over VO blocks
-            ctx.textAlign = 'right';
-            ctx.fillStyle = phOverVo ? '#34D399' : '#94A3B8';
-            ctx.fillText(phOverVo ? 'DUCKING -8.0 dB' : 'GAIN 0.0 dB', laneX + laneW * 0.98 - 16 * scale, cy + 8 * scale);
-          } else {
-            const voBlocks = [
-              { s: 0.04, w: 0.27, txt: 'VO 01 · Welcome to StarEdit' },
-              { s: 0.35, w: 0.28, txt: 'VO 02 · Razor & Ripple Trim' },
-              { s: 0.67, w: 0.27, txt: 'VO 03 · 60 FPS Mixed Export' },
-            ];
-            voBlocks.forEach((vb) => {
-              const isActiveVo = progress >= vb.s && progress <= vb.s + vb.w;
-              drawRoundedRect(ctx, laneX + laneW * vb.s, cy, laneW * vb.w, ch, 8 * scale);
-              ctx.fillStyle = isActiveVo ? 'rgba(244, 63, 94, 0.24)' : tr.bg;
-              ctx.fill();
-              ctx.strokeStyle = isActiveVo ? '#FDA4AF' : `${tr.col}88`;
-              ctx.lineWidth = (isActiveVo ? 1.8 : 1.4) * scale;
-              ctx.stroke();
-              ctx.fillStyle = tr.col;
-              ctx.fillRect(laneX + laneW * vb.s + 6 * scale, cy, laneW * vb.w - 12 * scale, 2.5 * scale);
-              ctx.textAlign = 'left';
-              ctx.textBaseline = 'middle';
-              ctx.font = `600 ${Math.round(15 * scale)}px "DM Sans", sans-serif`;
-              ctx.fillStyle = '#FFE4E6';
-              ctx.fillText(vb.txt, laneX + laneW * vb.s + 16 * scale, cy + ch * 0.52, laneW * vb.w - 28 * scale);
-            });
-          }
-        });
-
-        // Crimson Razor Blade Laser + Optical Cut Flash Spark on V1 slice moment
-        if (progress >= 0.2 && progress <= 0.58) {
-          const rx = laneX + laneW * 0.44;
-          const flashWindow = clamp(1 - Math.abs(progress - 0.36) / 0.1, 0, 1);
-          ctx.save();
-          ctx.strokeStyle = '#F43F5E';
-          ctx.lineWidth = (2.6 + flashWindow * 2.2) * scale;
-          ctx.shadowColor = '#F43F5E';
-          ctx.shadowBlur = (14 + flashWindow * 18) * scale;
-          ctx.beginPath();
-          ctx.moveTo(rx, tlTop - 4 * scale);
-          ctx.lineTo(rx, tlTop + trackH * 1.12);
-          ctx.stroke();
-
-          if (flashWindow > 0.05) {
-            const spGrad = ctx.createRadialGradient(rx, tlTop + trackH * 0.5, 0, rx, tlTop + trackH * 0.5, 34 * scale);
-            spGrad.addColorStop(0, `rgba(255, 255, 255, ${0.95 * flashWindow})`);
-            spGrad.addColorStop(0.4, `rgba(244, 63, 94, ${0.65 * flashWindow})`);
-            spGrad.addColorStop(1, 'rgba(244, 63, 94, 0)');
-            ctx.fillStyle = spGrad;
-            ctx.beginPath();
-            ctx.arc(rx, tlTop + trackH * 0.5, 34 * scale, 0, Math.PI * 2);
-            ctx.fill();
-          }
-          ctx.restore();
-        }
-
-        // Clean sweeping studio playhead
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.88)';
-        ctx.lineWidth = 2 * scale;
-        ctx.beginPath();
-        ctx.moveTo(phX, tlTop - 4 * scale);
-        ctx.lineTo(phX, tlTop + trackH * 4 - 8 * scale);
-        ctx.stroke();
-
-        // Subtle interactive cursor guiding the Razor cut on V1
-        if (progress >= 0.12 && progress <= 0.56) {
-          const rx = laneX + laneW * 0.44;
-          const moveT = evaluateEasing(clamp((progress - 0.12) / 0.18, 0, 1), 'expo_out');
-          const cStartX = toolStartX + 3 * (toolW + toolGap) + toolW * 0.5;
-          const cStartY = barY + 22 * scale;
-          const cx = cStartX + (rx + 6 * scale - cStartX) * moveT;
-          const cy = cStartY + (tlTop + trackH * 0.52 - cStartY) * moveT;
-          const cClick = clamp((progress - 0.34) / 0.12, 0, 1);
-          drawStudioCursor(ctx, cx, cy, scale, cClick, '#F43F5E');
-        }
-      } else if (mode === 'themes_and_fx') {
-        // Top Row: All 5 Authentic StarEdit Studio Themes (including Daylight Light!)
-        const themes = [
-          { name: 'Pitch Black', accent: '#38BDF8', surface: '#070A12', chrome: '#111827', tag: 'OLED True Contrast', isLight: false },
-          { name: 'Daylight', accent: '#0284C7', surface: '#F1F5F9', chrome: '#FFFFFF', tag: 'Porcelain Studio', isLight: true },
-          { name: 'Liquid Glass', accent: '#60A5FA', surface: '#12223C', chrome: '#1E3459', tag: 'Specular Fluid UI', isLight: false },
-          { name: 'Neo-Tokyo', accent: '#F43F5E', surface: '#190E24', chrome: '#2A163B', tag: 'High-Energy Editorial', isLight: false },
-          { name: 'Custom RGB', accent: '#34D399', surface: '#0B1E1A', chrome: '#14332C', tag: 'Any Accent & SFX', isLight: false },
-        ];
-        const activeTheme = Math.floor(progress * themes.length) % themes.length;
-        const cardGap = 16 * scale;
-        const cardW = (frameW - cardGap * (themes.length - 1)) / themes.length;
-        const topRowH = frameH * 0.47;
-
-        themes.forEach((th, i) => {
-          const cx = fx + i * (cardW + cardGap);
-          const isAct = i === activeTheme;
-          const lift = isAct ? -8 * scale : 0;
-
-          drawStudioGlassCard(ctx, cx, fy + lift, cardW, topRowH, 16 * scale, scale, {
-            accent: th.accent,
-            active: isAct,
-            fillTop: th.chrome,
-            fillBottom: th.surface,
-          });
-
-          // Authentic miniature NLE silhouette inside each theme card
-          const pX = cx + 14 * scale;
-          const pY = fy + lift + 14 * scale;
-          const pW = cardW - 28 * scale;
-          const pH = topRowH * 0.45;
-          drawRoundedRect(ctx, pX, pY, pW, pH, 9 * scale);
-          ctx.fillStyle = th.isLight ? '#E2E8F0' : th.surface;
-          ctx.fill();
-          ctx.strokeStyle = th.isLight ? 'rgba(15, 23, 42, 0.14)' : `${th.accent}55`;
-          ctx.lineWidth = 1 * scale;
-          ctx.stroke();
-
-          // Mini sidebar + monitor + timeline blocks inside preview
-          ctx.fillStyle = th.isLight ? 'rgba(255, 255, 255, 0.9)' : `${th.accent}24`;
-          drawRoundedRect(ctx, pX + 7 * scale, pY + 7 * scale, pW * 0.24, pH - 14 * scale, 4 * scale);
-          ctx.fill();
-          ctx.fillStyle = th.isLight ? '#0F172A' : `${th.accent}44`;
-          drawRoundedRect(ctx, pX + pW * 0.24 + 12 * scale, pY + 7 * scale, pW * 0.76 - 19 * scale, pH * 0.56 - 7 * scale, 4 * scale);
-          ctx.fill();
-          ctx.fillStyle = th.accent;
-          drawRoundedRect(ctx, pX + pW * 0.24 + 12 * scale, pY + pH * 0.65, pW * 0.46, pH * 0.22, 3.5 * scale);
-          ctx.fill();
-
-          ctx.textAlign = 'left';
-          ctx.textBaseline = 'top';
-          ctx.font = `700 ${Math.round(20 * scale)}px "Plus Jakarta Sans", sans-serif`;
-          ctx.fillStyle = th.isLight ? '#0F172A' : '#FFFFFF';
-          ctx.fillText(th.name, cx + 16 * scale, fy + lift + topRowH * 0.59, cardW - 32 * scale);
-
-          ctx.font = `600 ${Math.round(13.5 * scale)}px "JetBrains Mono", monospace`;
-          ctx.fillStyle = th.accent;
-          ctx.fillText(th.tag, cx + 16 * scale, fy + lift + topRowH * 0.78, cardW - 32 * scale);
-        });
-
-        // Bottom Deck: Broadcast 3-Way Color Wheels + Live Animated RGB Parade Scope + Specs
-        const botY = fy + topRowH + 22 * scale;
-        const botH = frameH - topRowH - 22 * scale;
-        const curAccent = themes[activeTheme].accent;
-        drawStudioGlassCard(ctx, fx, botY, frameW, botH, 20 * scale, scale, {
-          accent: curAccent,
-          active: true,
-        });
-
-        const wheelR = Math.min(botH * 0.31, 54 * scale);
-        const wheels = [
-          { label: 'LIFT', col: '#38BDF8', angle: localTimeSec * 1.15, dist: 0.38 },
-          { label: 'GAMMA', col: '#A78BFA', angle: localTimeSec * 0.9 + 2.1, dist: 0.32 },
-          { label: 'GAIN', col: '#34D399', angle: localTimeSec * 1.25 + 4.0, dist: 0.44 },
-        ];
-        wheels.forEach((w, idx) => {
-          const wcx = fx + (116 + idx * 168) * scale;
-          const wcy = botY + botH * 0.4;
-          drawBroadcastColorWheel(ctx, wcx, wcy, wheelR, w.angle, w.dist, w.label, w.col, scale);
-        });
-
-        // Vertical hairline divider 1 (between Wheels and Live RGB Parade Scope)
-        const divX1 = fx + 556 * scale;
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.1)';
-        ctx.fillRect(divX1, botY + 24 * scale, 1.2 * scale, botH - 48 * scale);
-
-        // Live Broadcast 3-Channel RGB Parade Scope reacting to wheel vectors
-        const scopeX = divX1 + 26 * scale;
-        const scopeY = botY + 24 * scale;
-        const scopeW = 310 * scale;
-        const scopeH = botH - 48 * scale;
-        drawRoundedRect(ctx, scopeX, scopeY, scopeW, scopeH, 12 * scale);
-        ctx.fillStyle = 'rgba(5, 8, 16, 0.92)';
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
-        ctx.lineWidth = 1 * scale;
-        ctx.stroke();
-
-        // Scope IRE horizontal graticules (25 / 50 / 75 IRE)
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
-        for (let g = 1; g <= 3; g++) {
-          const gy = scopeY + (scopeH * g) / 4;
-          ctx.beginPath();
-          ctx.moveTo(scopeX + 8 * scale, gy);
-          ctx.lineTo(scopeX + scopeW - 8 * scale, gy);
-          ctx.stroke();
-        }
-
-        const rgbChannels = [
-          { col: 'rgba(248, 113, 113, 0.85)', fill: 'rgba(248, 113, 113, 0.18)', phase: wheels[0].angle, label: 'R' },
-          { col: 'rgba(74, 222, 128, 0.85)', fill: 'rgba(74, 222, 128, 0.18)', phase: wheels[1].angle, label: 'G' },
-          { col: 'rgba(96, 165, 250, 0.9)', fill: 'rgba(96, 165, 250, 0.2)', phase: wheels[2].angle, label: 'B' },
-        ];
-        const chW = (scopeW - 28 * scale) / 3;
-        rgbChannels.forEach((ch, ci) => {
-          const bx = scopeX + 10 * scale + ci * (chW + 4 * scale);
-          ctx.save();
-          ctx.beginPath();
-          const pts = 22;
-          for (let p = 0; p <= pts; p++) {
-            const t = p / pts;
-            const px = bx + t * chW;
-            const wave =
-              0.46 +
-              Math.sin(t * Math.PI * 2.5 + ch.phase) * 0.18 +
-              Math.cos(t * Math.PI * 5 + localTimeSec * 2.2 + ci) * 0.1 +
-              beatPulse * 0.06;
-            const py = scopeY + scopeH * clamp(1 - wave, 0.16, 0.86);
-            if (p === 0) ctx.moveTo(px, py);
-            else ctx.lineTo(px, py);
-          }
-          ctx.strokeStyle = ch.col;
-          ctx.lineWidth = 2 * scale;
-          ctx.stroke();
-          ctx.lineTo(bx + chW, scopeY + scopeH - 8 * scale);
-          ctx.lineTo(bx, scopeY + scopeH - 8 * scale);
-          ctx.closePath();
-          ctx.fillStyle = ch.fill;
-          ctx.fill();
-          ctx.restore();
-
-          ctx.textAlign = 'left';
-          ctx.textBaseline = 'top';
-          ctx.font = `700 ${Math.round(11 * scale)}px "JetBrains Mono", monospace`;
-          ctx.fillStyle = ch.col;
-          ctx.fillText(ch.label, bx + 4 * scale, scopeY + 8 * scale);
-        });
-
-        ctx.textAlign = 'right';
-        ctx.textBaseline = 'top';
-        ctx.font = `600 ${Math.round(11 * scale)}px "JetBrains Mono", monospace`;
-        ctx.fillStyle = 'rgba(203, 213, 225, 0.72)';
-        ctx.fillText('RGB PARADE · LIVE', scopeX + scopeW - 10 * scale, scopeY + 8 * scale);
-
-        // Right editorial spec block neatly positioned beside RGB Parade
-        const specX = scopeX + scopeW + 28 * scale;
-        const specW = fx + frameW - specX - 28 * scale;
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'top';
-        ctx.font = `600 ${Math.round(13.5 * scale)}px "JetBrains Mono", monospace`;
-        ctx.fillStyle = curAccent;
-        ctx.fillText('COLOR GRADE · SHADERS · 3D', specX, botY + botH * 0.17, specW);
-
-        ctx.font = `700 ${Math.round(25 * scale)}px "Plus Jakarta Sans", sans-serif`;
-        ctx.fillStyle = '#FFFFFF';
-        ctx.fillText('WebGL2, 3D & .cube LUTs', specX, botY + botH * 0.35, specW);
-
-        ctx.font = `500 ${Math.round(17.5 * scale)}px "DM Sans", sans-serif`;
-        ctx.fillStyle = '#CBD5E1';
-        ctx.fillText('Real-time scopes & live theme palettes synced at 60 FPS.', specX, botY + botH * 0.62, specW);
-      } else {
-        // 'workflow_pipeline' — Architectural 4-Stage GPU Pipeline with Cascading Glow + Micro-Visuals
-        const stages = [
-          { num: '01', title: 'Ingest & Voice', sub: 'MP3 · Plates · AI TTS', col: '#38BDF8' },
-          { num: '02', title: 'Multi-Track', sub: 'Razor · Keyframes · Duck', col: '#F59E0B' },
-          { num: '03', title: '5-Pass GPU', sub: 'WebGL2 · 3D · Color Grade', col: '#A78BFA' },
-          { num: '04', title: 'Export & MCP', sub: '60 FPS Mix · 44 AI Tools', col: '#34D399' },
-        ];
-        const gap = 36 * scale;
-        const nodeW = (frameW - gap * 3) / 4;
-        const nodeH = frameH * 0.62;
-        const ny = fy + 8 * scale;
-        const activeStageIdx = Math.min(3, Math.floor(progress * 4));
-
-        // Clean optical fiber-optic signal beams between monolith cards
-        for (let i = 0; i < 3; i++) {
-          const x1 = fx + i * (nodeW + gap) + nodeW;
-          const x2 = x1 + gap;
-          const my = ny + nodeH * 0.5;
-
-          const beamGrad = ctx.createLinearGradient(x1, my, x2, my);
-          beamGrad.addColorStop(0, `${stages[i].col}66`);
-          beamGrad.addColorStop(1, `${stages[i + 1].col}66`);
-          ctx.strokeStyle = beamGrad;
-          ctx.lineWidth = 2.2 * scale;
-          ctx.beginPath();
-          ctx.moveTo(x1, my);
-          ctx.lineTo(x2, my);
-          ctx.stroke();
-
-          // Dual traveling light packets per bridge
-          for (let pk = 0; pk < 2; pk++) {
-            const pulseT = (((localTimeSec * 1.45 - i * 0.22 + pk * 0.5) % 1) + 1) % 1;
-            const px = x1 + pulseT * gap;
-            ctx.save();
-            ctx.fillStyle = pk === 0 ? '#FFFFFF' : stages[i].col;
-            ctx.shadowColor = stages[i].col;
-            ctx.shadowBlur = 12 * scale;
-            ctx.beginPath();
-            ctx.arc(px, my, (pk === 0 ? 4.5 : 3.2) * scale, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.restore();
-          }
-        }
-
-        stages.forEach((st, i) => {
-          const nx = fx + i * (nodeW + gap);
-          const sEnter = evaluateEasing(clamp((localTimeSec - i * 0.08) / 0.34, 0, 1), 'expo_out');
-          const isAct = i === activeStageIdx;
-          ctx.save();
-          ctx.globalAlpha = sEnter * env;
-          const liftY = (1 - sEnter) * 18 * scale + (isAct ? -5 * scale : 0);
-          drawStudioGlassCard(ctx, nx, ny + liftY, nodeW, nodeH, 20 * scale, scale, {
-            accent: st.col,
-            active: isAct,
-          });
-
-          ctx.textAlign = 'left';
-          ctx.textBaseline = 'top';
-          ctx.font = `800 ${Math.round(44 * scale)}px "JetBrains Mono", monospace`;
-          ctx.fillStyle = st.col;
-          ctx.fillText(st.num, nx + 26 * scale, ny + liftY + 24 * scale);
-
-          // Bespoke animated micro-visual icon in top-right corner of each monolith card
-          const vx = nx + nodeW - 76 * scale;
-          const vy = ny + liftY + 26 * scale;
-          if (i === 0) {
-            // Audio/voice equalizer bars
-            for (let b = 0; b < 5; b++) {
-              const bh = (8 + Math.abs(Math.sin(localTimeSec * 6.5 + b * 0.9)) * 24) * scale;
-              ctx.fillStyle = st.col;
-              drawRoundedRect(ctx, vx + b * 10 * scale, vy + (34 * scale - bh) * 0.5, 5.5 * scale, bh, 2.5 * scale);
-              ctx.fill();
-            }
-          } else if (i === 1) {
-            // Miniature staggered multi-track bars + sweeping playhead
-            const barSpecs = [
-              { x: 0, w: 32, y: 4 },
-              { x: 10, w: 38, y: 15 },
-              { x: 4, w: 28, y: 26 },
-            ];
-            barSpecs.forEach((bs) => {
-              drawRoundedRect(ctx, vx + bs.x * scale, vy + bs.y * scale, bs.w * scale, 7 * scale, 3 * scale);
-              ctx.fillStyle = `${st.col}66`;
-              ctx.fill();
-            });
-            const mpX = vx + (((localTimeSec * 0.9) % 1) * 48) * scale;
-            ctx.fillStyle = '#FFFFFF';
-            ctx.fillRect(mpX, vy + 1 * scale, 1.8 * scale, 34 * scale);
-          } else if (i === 2) {
-            // 5 stacked isometric translucent GPU shader planes breathing vertically
-            for (let pl = 4; pl >= 0; pl--) {
-              const py = vy + 6 * scale + pl * 6.2 * scale + Math.sin(localTimeSec * 3.2 + pl * 0.5) * 1.4 * scale;
-              ctx.beginPath();
-              ctx.moveTo(vx + 24 * scale, py);
-              ctx.lineTo(vx + 46 * scale, py + 6 * scale);
-              ctx.lineTo(vx + 24 * scale, py + 12 * scale);
-              ctx.lineTo(vx + 2 * scale, py + 6 * scale);
-              ctx.closePath();
-              ctx.fillStyle = pl === 0 ? `${st.col}AA` : `${st.col}33`;
-              ctx.fill();
-              ctx.strokeStyle = `${st.col}CC`;
-              ctx.lineWidth = 1 * scale;
-              ctx.stroke();
-            }
-          } else {
-            // Animated 60fps circular radial export ring
-            const rcx = vx + 24 * scale;
-            const rcy = vy + 18 * scale;
-            const rr = 16 * scale;
-            ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
-            ctx.lineWidth = 3.2 * scale;
-            ctx.beginPath();
-            ctx.arc(rcx, rcy, rr, 0, Math.PI * 2);
-            ctx.stroke();
-
-            ctx.strokeStyle = st.col;
-            ctx.lineWidth = 3.2 * scale;
-            ctx.beginPath();
-            ctx.arc(rcx, rcy, rr, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * clamp(0.25 + progress * 0.75, 0.25, 1));
-            ctx.stroke();
-
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.font = `700 ${Math.round(10 * scale)}px "JetBrains Mono", monospace`;
-            ctx.fillStyle = '#FFFFFF';
-            ctx.fillText('60', rcx, rcy);
-          }
-
-          ctx.textAlign = 'left';
-          ctx.textBaseline = 'top';
-          ctx.font = `800 ${Math.round(28 * scale)}px "Plus Jakarta Sans", sans-serif`;
-          ctx.fillStyle = '#FFFFFF';
-          ctx.fillText(st.title, nx + 26 * scale, ny + liftY + nodeH * 0.44, nodeW - 52 * scale);
-
-          ctx.font = `500 ${Math.round(19 * scale)}px "DM Sans", sans-serif`;
-          ctx.fillStyle = '#E2E8F0';
-          ctx.fillText(st.sub, nx + 26 * scale, ny + liftY + nodeH - 54 * scale, nodeW - 52 * scale);
-          ctx.restore();
-        });
-
-        // Clean UNBOXED editorial ecosystem strip below (hairline dividers only — zero visual clutter!)
-        const stripY = ny + nodeH + 34 * scale;
-        const caps = [
-          { tag: 'AI SKILLS & DSP', label: 'Auto-Reframe · PCM Beats', col: '#38BDF8' },
-          { tag: 'SCRIPT EDITING', label: 'Text-Synced Voice & Subs', col: '#A78BFA' },
-          { tag: 'PRO COLOR & 3D', label: '3-Way Wheels · RGB Parade', col: '#F59E0B' },
-          { tag: 'CODE & VIDEO', label: '60 FPS WebM · TypeScript .tsx', col: '#34D399' },
-        ];
-        const colW = frameW / 4;
-        caps.forEach((cap, idx) => {
-          const cx = fx + idx * colW;
-          if (idx > 0) {
-            ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
-            ctx.fillRect(cx, stripY + 4 * scale, 1.2 * scale, 46 * scale);
-          }
-          const padX = idx === 0 ? 6 * scale : 24 * scale;
-          ctx.textAlign = 'left';
-          ctx.textBaseline = 'top';
-          ctx.font = `700 ${Math.round(13 * scale)}px "JetBrains Mono", monospace`;
-          ctx.fillStyle = cap.col;
-          ctx.fillText(cap.tag, cx + padX, stripY + 2 * scale, colW - 34 * scale);
-
-          ctx.font = `600 ${Math.round(18 * scale)}px "Plus Jakarta Sans", sans-serif`;
-          ctx.fillStyle = '#F1F5F9';
-          ctx.fillText(cap.label, cx + padX, stripY + 24 * scale, colW - 34 * scale);
-        });
-      }
-      ctx.restore();
       break;
     }
 
@@ -2413,9 +1463,13 @@ export function renderMotionTemplate(
       const isTwoLine = layout.lines.length > 1;
       const drawWordsW = Math.max(...layout.lineWidths, 120 * scale);
 
+      const scaledSpaceW = spaceW * layout.fitRatio;
+      const fittedFontPx = Math.round(fontPx * layout.fitRatio);
+      const pillPadX = Math.min(4.8 * scale, scaledSpaceW * 0.36);
+      const pillClearance = 3.5 * scale;
       const lineH = fontPx * layout.fitRatio * 1.36;
       const barH = isTwoLine ? Math.max(88 * scale, lineH * 2 + 24 * scale) : 62 * scale;
-      const barW = Math.min(sw * 0.96, badgeW + drawWordsW + 58 * scale);
+      const barW = Math.min(sw * 0.96, badgeW + drawWordsW + 64 * scale);
       const barX = width * 0.5 - barW * 0.5;
       const barY = anchorBottomY - barH + (1 - enter) * 10 * scale;
 
@@ -2423,9 +1477,16 @@ export function renderMotionTemplate(
       drawStudioGlassCard(ctx, barX, barY, barW, barH, 13 * scale, scale, {
         accent,
         active: false,
-        fillTop: 'rgba(13, 14, 18, 0.90)',
-        fillBottom: 'rgba(7, 8, 11, 0.95)',
+        fillTop: 'rgba(13, 14, 18, 0.92)',
+        fillBottom: 'rgba(7, 8, 11, 0.96)',
       });
+      // Delicate specular top rim hairline tinted with current chapter accent
+      const topRim = ctx.createLinearGradient(barX + 18 * scale, barY, barX + barW - 18 * scale, barY);
+      topRim.addColorStop(0, 'rgba(255, 255, 255, 0)');
+      topRim.addColorStop(0.5, `${accent}70`);
+      topRim.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = topRim;
+      ctx.fillRect(barX + 18 * scale, barY + 0.6 * scale, barW - 36 * scale, 1.2 * scale);
 
       // Live 5-bar organic voice activity meter + crisp speaker badge
       const eqX = barX + 18 * scale;
@@ -2445,7 +1506,7 @@ export function renderMotionTemplate(
       ctx.fillText(shortSpeaker, eqX + 30 * scale, eqMidY, badgeW - 38 * scale);
 
       // Subtle vertical hairline divider
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.18)';
       ctx.fillRect(barX + badgeW, barY + 14 * scale, 1.2 * scale, barH - 28 * scale);
 
       // Phrase-locked word-by-word karaoke highlight across 1 or 2 balanced broadcast lines
@@ -2456,44 +1517,52 @@ export function renderMotionTemplate(
       layout.lines.forEach((wordIndices, lineIdx) => {
         const lineY = firstLineCenterY + lineIdx * lineH;
         let cursorX = textAreaX;
-        wordIndices.forEach((idx) => {
+        wordIndices.forEach((idx, posInLine) => {
           const word = words[idx];
           const wScaled = wordWidths[idx] * layout.fitRatio;
           const isActive = idx === activeIdx;
 
+          if (isActive && posInLine > 0) {
+            cursorX += pillClearance;
+          }
+
           if (isActive) {
-            const pillPadX = 4.5 * scale;
-            const pillH = fontPx * layout.fitRatio * 1.16;
+            const pillH = fittedFontPx * 1.24;
+            ctx.save();
             drawRoundedRect(
               ctx,
               cursorX - pillPadX,
               lineY - pillH * 0.5,
               wScaled + pillPadX * 2,
               pillH,
-              5.5 * scale,
+              6.5 * scale,
             );
-            ctx.fillStyle = `${accent}26`;
+            ctx.fillStyle = `${accent}2E`;
             ctx.fill();
             ctx.strokeStyle = `${accent}88`;
             ctx.lineWidth = 1.0 * scale;
+            ctx.shadowColor = `${accent}55`;
+            ctx.shadowBlur = 8 * scale;
             ctx.stroke();
+            ctx.restore();
 
-            ctx.font = `700 ${fontPx}px "Plus Jakarta Sans", sans-serif`;
+            ctx.font = `700 ${fittedFontPx}px "Plus Jakarta Sans", sans-serif`;
             ctx.fillStyle = '#FFFFFF';
           } else {
-            ctx.font = `600 ${fontPx}px "Plus Jakarta Sans", sans-serif`;
-            ctx.fillStyle = idx < activeIdx ? '#F8FAFC' : 'rgba(203, 213, 225, 0.66)';
+            ctx.font = `600 ${fittedFontPx}px "Plus Jakarta Sans", sans-serif`;
+            ctx.fillStyle = idx < activeIdx ? '#FFFFFF' : 'rgba(220, 226, 236, 0.78)';
           }
           ctx.fillText(word, cursorX, lineY, wScaled);
-          cursorX += wScaled + spaceW * layout.fitRatio;
+          cursorX += wScaled + scaledSpaceW + (isActive ? pillClearance : 0);
         });
       });
 
       // Subtle spoken progress hairline along inner bottom rim of subtitle bar
       const spokenProg = clamp(localTimeSec / Math.max(0.2, durationSec), 0, 1);
       const rimPad = 16 * scale;
-      ctx.fillStyle = `${accent}88`;
-      drawRoundedRect(ctx, barX + rimPad, barY + barH - 3 * scale, (barW - rimPad * 2) * spokenProg, 2 * scale, 1 * scale);
+      const rimW = (barW - rimPad * 2) * spokenProg;
+      ctx.fillStyle = `${accent}AA`;
+      drawRoundedRect(ctx, barX + rimPad, barY + barH - 3.2 * scale, rimW, 2.2 * scale, 1.1 * scale);
       ctx.fill();
 
       ctx.restore();

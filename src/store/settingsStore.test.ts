@@ -135,7 +135,14 @@ describe('settingsStore 5-theme 2026 UI/UX architecture', () => {
     assert.equal(customVars['--studio-accent'], '#10b981');
   });
 
-  it('getLayoutPresetPatch toggles expected studio panels for agent-dev and cinema-focus', () => {
+  it('getLayoutPresetPatch toggles expected studio panels for editing, agent-dev, and cinema-focus', () => {
+    assert.equal(DEFAULT_STUDIO_PREFERENCES.showTerminal, false);
+
+    const editing = getLayoutPresetPatch('editing');
+    assert.equal(editing.showLeftLibrary, true);
+    assert.equal(editing.showRightInspector, true);
+    assert.equal(editing.showTerminal, false);
+
     const agent = getLayoutPresetPatch('agent-dev');
     assert.equal(agent.showTerminal, true);
     assert.equal(agent.showRightInspector, false);

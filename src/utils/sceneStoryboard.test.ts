@@ -8,6 +8,7 @@ import {
   buildProjectStoryboardScenes,
   computeMonitorScrubTime,
   computeStoryboardSeekSec,
+  resolveActiveClipAtPlayhead,
   resolveActiveStoryboardSceneId,
 } from './sceneStoryboard';
 
@@ -57,4 +58,12 @@ test('sceneStoryboard — resolves active scene, post-transition seek frame, and
 
 test('monitor defaults — Transform gizmo starts disabled so the opening cinema preview is unobstructed', () => {
   assert.equal(DEFAULT_SHOW_CANVAS_TRANSFORM, false);
+});
+
+test('resolveActiveClipAtPlayhead — resolves foreground hero template clip across every chapter', () => {
+  const project = createStarEditIntroProject();
+  assert.equal(resolveActiveClipAtPlayhead(project, 2.0)?.clipId, 'intro_title_1');
+  assert.equal(resolveActiveClipAtPlayhead(project, 11.4)?.clipId, 'intro_ui_workspace_2');
+  assert.equal(resolveActiveClipAtPlayhead(project, 21.5)?.clipId, 'intro_ui_timeline_3');
+  assert.equal(resolveActiveClipAtPlayhead(project, 62.2)?.clipId, 'intro_finale_7');
 });

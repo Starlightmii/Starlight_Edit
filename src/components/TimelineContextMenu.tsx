@@ -12,6 +12,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import type { Clip, TransitionType } from '../schema/projectSchema';
+import { clampContextMenuCoords } from '../utils/contextMenuUtils';
 
 export interface TimelineContextMenuState {
   x: number;
@@ -89,25 +90,31 @@ export const TimelineContextMenu: React.FC<TimelineContextMenuProps> = ({
   const menuRef = useRef<HTMLDivElement | null>(null);
   const [coords, setCoords] = useState<{ left: number; top: number }>(() => {
     if (typeof window === 'undefined') return { left: menu.x, top: menu.y };
-    const pad = 8;
-    return {
-      left: Math.max(pad, Math.min(menu.x, window.innerWidth - 244)),
-      top: Math.max(pad, Math.min(menu.y, window.innerHeight - 360)),
-    };
+    return clampContextMenuCoords({
+      x: menu.x,
+      y: menu.y,
+      menuWidth: 236,
+      menuHeight: 360,
+      viewportWidth: window.innerWidth,
+      viewportHeight: window.innerHeight,
+    });
   });
 
   useLayoutEffect(() => {
     const updatePosition = () => {
       const el = menuRef.current;
       if (!el || typeof window === 'undefined') return;
-      const pad = 8;
       const rect = el.getBoundingClientRect();
-      const maxLeft = Math.max(pad, window.innerWidth - rect.width - pad);
-      const maxTop = Math.max(pad, window.innerHeight - rect.height - pad);
-      setCoords({
-        left: Math.max(pad, Math.min(menu.x, maxLeft)),
-        top: Math.max(pad, Math.min(menu.y, maxTop)),
-      });
+      setCoords(
+        clampContextMenuCoords({
+          x: menu.x,
+          y: menu.y,
+          menuWidth: rect.width,
+          menuHeight: rect.height,
+          viewportWidth: window.innerWidth,
+          viewportHeight: window.innerHeight,
+        }),
+      );
     };
     updatePosition();
     window.addEventListener('resize', updatePosition);
@@ -129,6 +136,13 @@ export const TimelineContextMenu: React.FC<TimelineContextMenuProps> = ({
       ref={menuRef}
       data-testid="clip-context-menu"
       onPointerDown={(e) => e.stopPropagation()}
+      onPointerUp={(e) => e.stopPropagation()}
+      onMouseDown={(e) => e.stopPropagation()}
+      onMouseUp={(e) => e.stopPropagation()}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+      }}
       style={{ position: 'fixed', left: `${coords.left}px`, top: `${coords.top}px` }}
       className="z-[9999] w-[236px] max-w-[calc(100vw-16px)] max-h-[calc(100vh-16px)] overflow-y-auto overscroll-contain glass-island shadow-2xl border studio-border py-1 text-[11px] select-none"
     >

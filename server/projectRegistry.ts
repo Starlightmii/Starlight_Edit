@@ -1,8 +1,9 @@
+import fs from 'node:fs/promises';
 import path from 'node:path';
 import type express from 'express';
 import { createNeurostarDemoProject } from '../src/presets/neurostarDemo';
 import { createStarEditIntroProject } from '../src/presets/stareditIntroProject';
-import type { StarEditProject } from '../src/schema/projectSchema';
+import { parseProjectDocument, type StarEditProject } from '../src/schema/projectSchema';
 import type { ProjectHistoryStore } from '../src/mcp/mcpTools';
 import { ProjectWorkspaceManager } from './workspaceManager';
 
@@ -253,7 +254,36 @@ export class MultiProjectRegistry {
     this.basePort = basePort;
   }
 
+  private async tryLoadProjectFromDisk(id: string): Promise<StarEditProject | null> {
+    const projectPath = path.join(this.baseProjectsDir, id, 'project.staredit.json');
+    try {
+      const raw = await fs.readFile(projectPath, 'utf8');
+      const parsed = JSON.parse(raw.replace(/^\uFEFF/, ''));
+      const checked = parseProjectDocument(parsed);
+      if (!checked.ok || !checked.data) return null;
+      return {
+        ...checked.data,
+        project: {
+          ...checked.data.project,
+          id,
+        },
+      };
+    } catch {
+      return null;
+    }
+  }
+
   public async bootstrapDefaults(): Promise<void> {
+    const entries = await fs.readdir(this.baseProjectsDir, { withFileTypes: true }).catch(() => []);
+    for (const entry of entries) {
+      if (!entry.isDirectory()) continue;
+      if (sanitizeProjectId(entry.name, '') !== entry.name) continue;
+      const onDisk = await this.tryLoadProjectFromDisk(entry.name);
+      if (onDisk) {
+        await this.ensureSession(entry.name, onDisk.project.title);
+      }
+    }
+
     await this.ensureSession('staredit-intro', 'StarEdit Studio Intro', 'intro');
     await this.ensureSession('neurostar-showcase', 'Neurostar Showcase', 'neurostar');
     await this.ensureSession('vertical-reel', 'Neon Launch Reel', 'vertical');
@@ -268,10 +298,11 @@ export class MultiProjectRegistry {
     const existing = this.sessions.get(id);
     if (existing) return existing;
 
-    const project = createStarterProject(id, title || id, template);
+    const diskProject = await this.tryLoadProjectFromDisk(id);
+    const project = diskProject ?? createStarterProject(id, title || id, template);
     const mcpUrl = `http://localhost:${this.basePort}/mcp?project=${encodeURIComponent(id)}`;
     const workspace = new ProjectWorkspaceManager(this.baseProjectsDir, id, mcpUrl);
-    await workspace.initialize(project);
+    await workspace.initialize(project, { preserveExisting: Boolean(diskProject) });
 
     const session: ProjectSession = {
       id,

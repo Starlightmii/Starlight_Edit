@@ -40,6 +40,8 @@ import {
   extractClipAttributes,
   type CopiedClipAttributes,
 } from '../utils/clipAttributes';
+import { resolveActiveClipAtPlayhead } from '../utils/sceneStoryboard';
+import { formatEffectDisplayName, formatTemplatePropLabel } from '../utils/inspectorLabels';
 
 type InspectorTab = 'clip' | 'curves' | 'color' | 'audio';
 
@@ -248,6 +250,7 @@ export const RightInspector: React.FC<{ isFloating?: boolean }> = ({ isFloating 
   const currentTimeSec = useEditorStore((s) => s.currentTimeSec);
   const selectedClipId = useEditorStore((s) => s.selectedClipId);
   const selectedClipIds = useEditorStore((s) => s.selectedClipIds);
+  const selectClip = useEditorStore((s) => s.selectClip);
   const selectTrackClips = useEditorStore((s) => s.selectTrackClips);
   const engine = useEditorStore((s) => s.engine);
   const updateClip = useEditorStore((s) => s.updateClip);
@@ -271,6 +274,14 @@ export const RightInspector: React.FC<{ isFloating?: boolean }> = ({ isFloating 
   }, [project.tracks, selectedClipId]);
 
   const clip: Clip | null = selectedContext?.clip ?? null;
+  const activeAtPlayhead = useMemo(
+    () => resolveActiveClipAtPlayhead(project, currentTimeSec),
+    [project, currentTimeSec],
+  );
+  const selectedIsOffPlayhead = Boolean(
+    clip &&
+      (currentTimeSec < clip.startSec - 0.02 || currentTimeSec >= clip.startSec + clip.durationSec),
+  );
   const lutAssets = useMemo(
     () => project.assets.filter((a) => a.type === 'lut3d'),
     [project.assets],
@@ -411,11 +422,45 @@ export const RightInspector: React.FC<{ isFloating?: boolean }> = ({ isFloating 
               </div>
             ) : (
               <>
+                {selectedIsOffPlayhead &&
+                  activeAtPlayhead &&
+                  activeAtPlayhead.clipId !== clip.id && (
+                    <div
+                      data-testid="inspector-playhead-sync"
+                      className="flex items-center justify-between gap-2 px-2 py-1.5 rounded-md glass-well border studio-border text-[10.5px]"
+                    >
+                      <span className="truncate studio-text-muted" title={activeAtPlayhead.clipName}>
+                        At playhead:{' '}
+                        <strong className="studio-text font-medium">{activeAtPlayhead.clipName}</strong>
+                      </span>
+                      <button
+                        type="button"
+                        data-testid="inspector-sync-playhead-btn"
+                        onClick={() => selectClip(activeAtPlayhead.trackId, activeAtPlayhead.clipId)}
+                        className="h-5 px-2 rounded studio-accent-active text-[10px] font-medium whitespace-nowrap shrink-0"
+                      >
+                        Inspect
+                      </button>
+                    </div>
+                  )}
+
                 {/* Clip Identity & Timing */}
                 <section className="space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-display text-xs font-semibold studio-text capitalize truncate">
-                      {clip.kind} Properties
+                    <span className="font-display text-xs font-semibold studio-text whitespace-nowrap">
+                      {clip.kind === 'template'
+                        ? 'Template'
+                        : clip.kind === 'scene3d'
+                          ? '3D Stage'
+                          : clip.kind === 'shader'
+                            ? 'Shader'
+                            : clip.kind === 'audio'
+                              ? 'Audio'
+                              : clip.kind === 'video'
+                                ? 'Video'
+                                : clip.kind === 'image'
+                                  ? 'Image'
+                                  : 'Clip'}
                     </span>
                     <div className="flex items-center gap-1 shrink-0">
                       {selectedContext && selectedContext.track.clips.length > 1 && (
@@ -663,12 +708,13 @@ export const RightInspector: React.FC<{ isFloating?: boolean }> = ({ isFloating 
                         return null;
                       }
                       return (
-                        <div key={field} className="grid grid-cols-[62px_1fr] items-center gap-2">
+                        <div key={field} className="grid grid-cols-[68px_1fr] items-center gap-2">
                           <label
                             htmlFor={`prop-${field}`}
-                            className="text-[11px] studio-text-muted capitalize truncate"
+                            className="text-[11px] studio-text-muted truncate"
+                            title={formatTemplatePropLabel(field)}
                           >
-                            {field}
+                            {formatTemplatePropLabel(field)}
                           </label>
                           <input
                             id={`prop-${field}`}
@@ -1564,8 +1610,8 @@ export const RightInspector: React.FC<{ isFloating?: boolean }> = ({ isFloating 
                                   onChange={() => toggleClipEffect(clip.id, idx)}
                                   style={{ accentColor: 'var(--studio-accent)' }}
                                 />
-                                <span className="font-mono text-[11px] studio-text">
-                                  {ef.type}
+                                <span className="font-sans text-[11px] font-medium studio-text">
+                                  {formatEffectDisplayName(ef.type)}
                                 </span>
                               </label>
                               <button
