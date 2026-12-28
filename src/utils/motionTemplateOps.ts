@@ -6,7 +6,8 @@ export type MotionCategoryFilter =
   | 'Typography'
   | 'Glass & UI'
   | 'Data & 3D'
-  | 'Audio & Captions';
+  | 'Audio & Captions'
+  | 'Framing';
 
 export const MOTION_DURATION_OPTIONS = [3, 5, 8, 10] as const;
 
@@ -35,6 +36,7 @@ export function filterMotionTemplates(
     'Glass & UI': 0,
     'Data & 3D': 0,
     'Audio & Captions': 0,
+    Framing: 0,
   };
 
   const query = rawQuery.trim().toLowerCase();

@@ -39,20 +39,10 @@ import {
   computeContactSheetTimestamps,
 } from '../utils/contactSheetOps';
 import { analyzeFrameExposure } from '../utils/scopeStats';
-import { resolveBrowserAssetUrl } from '../utils/runtimeEnv';
+import { resolveProjectMediaUrl } from '../utils/runtimeEnv';
 
-function resolvePlayableMediaUrl(rawPath: string): string | null {
-  if (
-    rawPath.startsWith('data:image/') ||
-    rawPath.startsWith('data:video/') ||
-    rawPath.startsWith('blob:') ||
-    rawPath.startsWith('/api/assets/file/') ||
-    rawPath.startsWith('/src/assets/') ||
-    rawPath.startsWith('/assets/')
-  ) {
-    return resolveBrowserAssetUrl(rawPath);
-  }
-  return null;
+function resolvePlayableMediaUrl(rawPath: string, projectId?: string): string | null {
+  return resolveProjectMediaUrl(rawPath, projectId);
 }
 
 export interface WebEngineAdapterOptions {
@@ -81,21 +71,41 @@ export class WebEngineAdapter implements EngineAdapter {
   private offscreenCanvas: HTMLCanvasElement;
   private chromaBuffer: HTMLCanvasElement;
   private bloomBuffer: HTMLCanvasElement;
+  private bloomBuffer2: HTMLCanvasElement;
+  private blurBuffer: HTMLCanvasElement;
+  private glitchBuffer: HTMLCanvasElement;
+  private vignetteCanvas: HTMLCanvasElement;
+  private vignetteKey = '';
+  private grainPatternCanvas: HTMLCanvasElement | null = null;
+  private grainPatternFastCanvas: HTMLCanvasElement | null = null;
+  private grainPattern: CanvasPattern | null = null;
+  private grainPatternCtx: CanvasRenderingContext2D | null = null;
+  private grainPatternFast: CanvasPattern | null = null;
+  private grainPatternFastCtx: CanvasRenderingContext2D | null = null;
+  private currentDrsScale = 1.0;
+  private lastDrsChangeMs = 0;
   private imageCache = new Map<string, HTMLImageElement>();
   private videoCache = new Map<string, HTMLVideoElement>();
+  private externalLutCache = new Map<string, string | 'loading' | 'error'>();
+  private activeVideoUrlsThisFrame = new Set<string>();
+  private emaFrameMs = 8.0;
 
   constructor(options: WebEngineAdapterOptions = {}) {
     this.preferWebGpu = options.preferWebGpu ?? true;
     this.adapterName = this.preferWebGpu
       ? 'WebEngineAdapter (WebGPU WGSL + WebGL2 + Canvas2D)'
       : 'WebEngineAdapter (WebGL2 GLSL + Canvas2D)';
-    this.webgpuRenderer = new WebGpuShaderRenderer(960, 540);
-    this.shaderRenderer = new WebGLShaderRenderer(960, 540);
+    this.webgpuRenderer = new WebGpuShaderRenderer(1920, 1080);
+    this.shaderRenderer = new WebGLShaderRenderer(1920, 1080);
     this.audioEngine = new StudioAudioEngine();
     this.incomingBuffer = document.createElement('canvas');
     this.offscreenCanvas = document.createElement('canvas');
     this.chromaBuffer = document.createElement('canvas');
     this.bloomBuffer = document.createElement('canvas');
+    this.bloomBuffer2 = document.createElement('canvas');
+    this.blurBuffer = document.createElement('canvas');
+    this.glitchBuffer = document.createElement('canvas');
+    this.vignetteCanvas = document.createElement('canvas');
   }
 
   getCapabilities(): EngineCapabilities {
@@ -152,8 +162,44 @@ export class WebEngineAdapter implements EngineAdapter {
     this.audioEngine.preloadProjectAudio(project);
   }
 
+  preloadShaders(project: StarEditProject): void {
+    const seenCustom = new Set<string>();
+    const seenPresets = new Set<string>();
+    for (const track of project.tracks) {
+      if (track.kind !== 'visual') continue;
+      for (const clip of track.clips) {
+        if (clip.disabled) continue;
+        if (clip.kind !== 'shader' && clip.kind !== 'video') continue;
+        if (clip.customGlsl && clip.customGlsl.trim().length > 0) {
+          if (!seenCustom.has(clip.customGlsl)) {
+            seenCustom.add(clip.customGlsl);
+            this.shaderRenderer.compileCustomGlsl(clip.customGlsl);
+          }
+        } else if (clip.kind === 'shader') {
+          const presetId = clip.preset ?? 'obsidian_void';
+          if (!seenPresets.has(presetId)) {
+            seenPresets.add(presetId);
+            this.shaderRenderer.preloadPreset(presetId);
+          }
+        }
+        if (
+          clip.customWgsl &&
+          clip.customWgsl.trim().length > 0 &&
+          this.preferWebGpu &&
+          this.webgpuRenderer.isAvailable
+        ) {
+          this.webgpuRenderer.compileWgsl(clip.customWgsl);
+        }
+      }
+    }
+  }
+
   syncAudioPlayback(project: StarEditProject, timeSec: number, isPlaying: boolean): void {
     this.audioEngine.syncPlayback(project, timeSec, isPlaying);
+  }
+
+  getAudioClockSec(): number | null {
+    return this.audioEngine.getPlaybackClockSec();
   }
 
   stopAudio(): void {
@@ -181,7 +227,13 @@ export class WebEngineAdapter implements EngineAdapter {
     return null;
   }
 
-  private getOrLoadVideo(url: string, localTimeSec: number): HTMLVideoElement | null {
+  private getOrLoadVideo(
+    url: string,
+    localTimeSec: number,
+    isPlaying = false,
+    playbackRate = 1.0,
+  ): HTMLVideoElement | null {
+    this.activeVideoUrlsThisFrame.add(url);
     let vid = this.videoCache.get(url);
     if (!vid) {
       vid = document.createElement('video');
@@ -190,11 +242,13 @@ export class WebEngineAdapter implements EngineAdapter {
       vid.playsInline = true;
       vid.loop = true;
       vid.preload = 'auto';
-      vid.onloadeddata = () => {
+      const notify = () => {
         if (typeof window !== 'undefined') {
           window.dispatchEvent(new CustomEvent('staredit:media-loaded'));
         }
       };
+      vid.onloadeddata = notify;
+      vid.onseeked = notify;
       vid.src = url;
       this.videoCache.set(url, vid);
       return null;
@@ -202,16 +256,117 @@ export class WebEngineAdapter implements EngineAdapter {
     if (vid.readyState >= 2) {
       const dur = Number.isFinite(vid.duration) && vid.duration > 0.1 ? vid.duration : 10;
       const targetTime = ((localTimeSec % dur) + dur) % dur;
-      if (Math.abs(vid.currentTime - targetTime) > 0.08 && !vid.seeking) {
-        try {
-          vid.currentTime = targetTime;
-        } catch {
-          // Ignore seek errors on unbuffered streams
+      const clampedRate = Math.max(0.25, Math.min(4.0, playbackRate || 1.0));
+      let desiredRate = clampedRate;
+
+      if (isPlaying) {
+        // Hardware-paced continuous playback: avoid mid-clip hard seeks (crucial for Zen/Firefox smoothness!)
+        const drift = targetTime - vid.currentTime;
+        const absDrift = Math.abs(drift);
+        const wrapDist = Math.min(absDrift, dur - absDrift);
+        if (wrapDist > 0.9 && !vid.seeking) {
+          try {
+            vid.currentTime = targetTime;
+          } catch {
+            // Ignore seek errors on unbuffered streams
+          }
+        } else if (absDrift > 0.08 && dur - absDrift > 0.15) {
+          // Gentle rate micro-nudge eliminates hard seek jitter while locking video to timeline clock
+          desiredRate = Math.max(0.92, Math.min(1.08, clampedRate * (drift > 0 ? 1.05 : 0.95)));
+        }
+        if (Math.abs(vid.playbackRate - desiredRate) > 0.015) {
+          vid.playbackRate = desiredRate;
+        }
+        if (vid.paused) {
+          vid.play().catch(() => {
+            // Ignore autoplay restriction errors until user gesture
+          });
+        }
+      } else {
+        if (Math.abs(vid.playbackRate - desiredRate) > 0.02) {
+          vid.playbackRate = desiredRate;
+        }
+        if (!vid.paused) {
+          vid.pause();
+        }
+        if (Math.abs(vid.currentTime - targetTime) > 0.03 && !vid.seeking) {
+          try {
+            vid.currentTime = targetTime;
+          } catch {
+            // Ignore seek errors on unbuffered streams
+          }
         }
       }
       return vid;
     }
     return null;
+  }
+
+  private preloadUpcomingVideos(project: StarEditProject, timeSec: number): void {
+    // Keep current + next ~4.0s of upcoming V1 video clips warm so cuts & transitions never stall on cold decode
+    const primary = findPrimaryVisualTrack(project);
+    if (!primary) return;
+    let warmed = 0;
+    for (const clip of primary.clips) {
+      if (clip.disabled || clip.kind !== 'video' || !clip.assetId) continue;
+      const inLookahead =
+        timeSec >= clip.startSec - 4.0 && timeSec < clip.startSec + clip.durationSec + 0.5;
+      if (!inLookahead) continue;
+      const asset = project.assets.find((a) => a.id === clip.assetId && a.type === 'video');
+      if (!asset) continue;
+      const url = resolvePlayableMediaUrl(asset.path, project.project.id);
+      if (!url) continue;
+      let vid = this.videoCache.get(url);
+      if (!vid) {
+        vid = document.createElement('video');
+        vid.crossOrigin = 'anonymous';
+        vid.muted = true;
+        vid.playsInline = true;
+        vid.loop = true;
+        vid.preload = 'auto';
+        const notify = () => {
+          if (typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent('staredit:media-loaded'));
+          }
+        };
+        vid.onloadeddata = notify;
+        vid.onseeked = notify;
+        vid.src = url;
+        vid.load();
+        this.videoCache.set(url, vid);
+      }
+      warmed++;
+      if (warmed >= 3) break;
+    }
+  }
+
+  private pauseInactiveVideos(isPlaying: boolean): void {
+    for (const [url, vid] of this.videoCache.entries()) {
+      if ((!isPlaying || !this.activeVideoUrlsThisFrame.has(url)) && !vid.paused) {
+        vid.pause();
+      }
+    }
+  }
+
+  private updateStickyDrs(isPlaying: boolean): number {
+    if (!isPlaying) {
+      this.currentDrsScale = 1.0;
+      return 1.0;
+    }
+    const nowMs = performance.now();
+    const targetScale =
+      this.emaFrameMs > 28
+        ? 0.6
+        : this.emaFrameMs > 19
+          ? 0.78
+          : this.emaFrameMs < 13
+            ? 1.0
+            : this.currentDrsScale;
+    if (targetScale !== this.currentDrsScale && nowMs - this.lastDrsChangeMs >= 600) {
+      this.currentDrsScale = targetScale;
+      this.lastDrsChangeMs = nowMs;
+    }
+    return this.currentDrsScale;
   }
 
   renderFrame(
@@ -222,16 +377,26 @@ export class WebEngineAdapter implements EngineAdapter {
     const startPerf = performance.now();
     const quality = options.quality ?? 'preview';
     const canvas = options.targetCanvas ?? this.offscreenCanvas;
+    const isPlaying = Boolean(options.isPlaying);
     const scaleFactor = quality === 'thumbnail' ? 0.25 : quality === 'preview' ? 0.5 : 1.0;
-    const renderW = Math.max(320, Math.round(project.project.width * scaleFactor));
-    const renderH = Math.max(180, Math.round(project.project.height * scaleFactor));
+    let renderW = Math.max(320, Math.round(project.project.width * scaleFactor));
+    let renderH = Math.max(180, Math.round(project.project.height * scaleFactor));
+
+    // Cap live playback to max 1280x720 so Zen/Firefox stays smooth; keep full res when paused/inspect/export
+    if (isPlaying && (renderW > 1280 || renderH > 720)) {
+      const cap = Math.min(1280 / renderW, 720 / renderH);
+      renderW = Math.max(320, Math.round(renderW * cap));
+      renderH = Math.max(180, Math.round(renderH * cap));
+    }
+    const drsScale = this.updateStickyDrs(isPlaying);
 
     if (canvas.width !== renderW || canvas.height !== renderH) {
       canvas.width = renderW;
       canvas.height = renderH;
     }
 
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    // CRITICAL: Keep hardware GPU Canvas2D enabled (willReadFrequently: true forces CPU software mode in Zen/Firefox & Chrome!)
+    const ctx = canvas.getContext('2d', { alpha: false });
     const quantizedFrame = quantizeSecondsToFrame(timeSec, project.project.fps);
     const audioState = computeBeatReactiveState(timeSec, project.project.bpm);
 
@@ -245,6 +410,9 @@ export class WebEngineAdapter implements EngineAdapter {
       };
     }
 
+    this.activeVideoUrlsThisFrame.clear();
+    this.preloadUpcomingVideos(project, timeSec);
+
     const primary = findPrimaryVisualTrack(project);
     const activeTransition = primary ? this.findActiveTransition(primary.clips, timeSec) : null;
 
@@ -253,6 +421,8 @@ export class WebEngineAdapter implements EngineAdapter {
 
     if (activeTransition) {
       const { outgoing, incoming, progress } = activeTransition;
+      // Render ONLY the primary track for outgoing & incoming buffers, then draw V2/V3/V4/V5 overlays ONCE!
+      // Eliminates 2x WebGL2 shader execution & double-flashed lyrics during every transition.
       const outRender = this.renderSceneComposite(
         ctx,
         renderW,
@@ -260,6 +430,9 @@ export class WebEngineAdapter implements EngineAdapter {
         project,
         Math.min(timeSec, outgoing.startSec + outgoing.durationSec - 0.001),
         outgoing.id,
+        isPlaying,
+        drsScale,
+        'primary',
       );
       usedBackend = outRender.backend;
       activeClips = outRender.activeClips;
@@ -277,6 +450,9 @@ export class WebEngineAdapter implements EngineAdapter {
           project,
           Math.max(timeSec, incoming.startSec + 0.001),
           incoming.id,
+          isPlaying,
+          drsScale,
+          'primary',
         );
         if (inRender.backend === 'webgpu') usedBackend = 'webgpu';
         else if (inRender.backend === 'webgl2' && usedBackend === 'canvas2d') usedBackend = 'webgl2';
@@ -291,21 +467,50 @@ export class WebEngineAdapter implements EngineAdapter {
           this.incomingBuffer,
         );
       }
+
+      const ovRender = this.renderSceneComposite(
+        ctx,
+        renderW,
+        renderH,
+        project,
+        timeSec,
+        null,
+        isPlaying,
+        drsScale,
+        'overlays',
+      );
+      if (ovRender.backend === 'webgpu') usedBackend = 'webgpu';
+      else if (ovRender.backend === 'webgl2' && usedBackend === 'canvas2d') usedBackend = 'webgl2';
+      activeClips += ovRender.activeClips;
     } else {
-      const res = this.renderSceneComposite(ctx, renderW, renderH, project, timeSec, null);
+      const res = this.renderSceneComposite(ctx, renderW, renderH, project, timeSec, null, isPlaying, drsScale, 'all');
       usedBackend = res.backend;
       activeClips = res.activeClips;
     }
 
+    this.pauseInactiveVideos(isPlaying);
+
     // Pass 5: Post-FX, Primary Wheels & Real 3D .cube LUT Color Grade
-    this.applyPostFxAndColorGrade(ctx, renderW, renderH, project, timeSec, audioState.beatPulse);
+    this.applyPostFxAndColorGrade(
+      ctx,
+      renderW,
+      renderH,
+      project,
+      timeSec,
+      audioState.beatPulse,
+      Boolean(options.useDomColorFilter),
+      isPlaying,
+    );
 
     if (options.showSafeZones) {
       this.drawSafeZoneOverlay(ctx, renderW, renderH, project);
     }
 
+    const renderTimeMs = Number((performance.now() - startPerf).toFixed(2));
+    this.emaFrameMs = this.emaFrameMs * 0.82 + renderTimeMs * 0.18;
+
     return {
-      renderTimeMs: Number((performance.now() - startPerf).toFixed(2)),
+      renderTimeMs,
       backend: usedBackend,
       activeClips,
       quantizedFrame,
@@ -314,7 +519,14 @@ export class WebEngineAdapter implements EngineAdapter {
   }
 
   private findActiveTransition(clips: Clip[], timeSec: number) {
-    const sorted = [...clips].sort((a, b) => a.startSec - b.startSec);
+    let isSorted = true;
+    for (let i = 1; i < clips.length; i++) {
+      if (clips[i].startSec < clips[i - 1].startSec) {
+        isSorted = false;
+        break;
+      }
+    }
+    const sorted = isSorted ? clips : [...clips].sort((a, b) => a.startSec - b.startSec);
     for (let i = 0; i < sorted.length - 1; i++) {
       const outgoing = sorted[i];
       const incoming = sorted[i + 1];
@@ -339,10 +551,15 @@ export class WebEngineAdapter implements EngineAdapter {
     project: StarEditProject,
     timeSec: number,
     forcedPrimaryClipId: string | null,
+    isPlaying = false,
+    drsScale = 1.0,
+    layerPass: 'all' | 'primary' | 'overlays' = 'all',
   ): { backend: RenderBackend; activeClips: number } {
-    ctx.clearRect(0, 0, width, height);
-    ctx.fillStyle = '#07090F';
-    ctx.fillRect(0, 0, width, height);
+    if (layerPass !== 'overlays') {
+      ctx.clearRect(0, 0, width, height);
+      ctx.fillStyle = '#07090F';
+      ctx.fillRect(0, 0, width, height);
+    }
 
     const aspect = inferAspectRatio(project.project.width, project.project.height);
     const audioState = computeBeatReactiveState(timeSec, project.project.bpm);
@@ -358,6 +575,9 @@ export class WebEngineAdapter implements EngineAdapter {
     let activeClips = 0;
 
     for (const track of activeTracks) {
+      const isPrimaryTrack = Boolean(primary && track.id === primary.id);
+      if (layerPass === 'primary' && !isPrimaryTrack) continue;
+      if (layerPass === 'overlays' && isPrimaryTrack) continue;
       for (const clip of track.clips) {
         if (clip.disabled) continue;
         const isForcedPrimary = forcedPrimaryClipId && primary && track.id === primary.id;
@@ -464,12 +684,12 @@ export class WebEngineAdapter implements EngineAdapter {
             : undefined;
           let renderedMedia = false;
 
-          const resolvedMediaUrl = asset ? resolvePlayableMediaUrl(asset.path) : null;
+          const resolvedMediaUrl = asset ? resolvePlayableMediaUrl(asset.path, project.project.id) : null;
           if (asset && resolvedMediaUrl && (asset.type === 'image' || asset.type === 'video')) {
             const mediaSource =
               asset.type === 'image'
                 ? this.getOrLoadImage(resolvedMediaUrl)
-                : this.getOrLoadVideo(resolvedMediaUrl, localTimeSec);
+                : this.getOrLoadVideo(resolvedMediaUrl, localTimeSec, isPlaying, effectiveSpeedMul);
 
             if (mediaSource) {
               const natW =
@@ -487,10 +707,13 @@ export class WebEngineAdapter implements EngineAdapter {
                 const drawW = imgRatio > canvasRatio ? height * imgRatio : width;
                 const drawH = imgRatio > canvasRatio ? height : width / imgRatio;
 
-                // Subtle Ken Burns motion on image plates when user hasn't keyframed explicit scale
+                // Subtle Ken Burns motion on image plates only when no explicit keyframes exist (preserves PNG alpha overlays)
                 const progress = Math.max(0, Math.min(1, rawLocal / Math.max(0.1, clip.durationSec)));
+                const hasExplicitKeyframes = Boolean(
+                  clip.keyframes && Object.keys(clip.keyframes).length > 0,
+                );
                 const autoKenBurns =
-                  asset.type === 'image' && !clip.keyframes?.['transform.scale']
+                  asset.type === 'image' && !hasExplicitKeyframes
                     ? 1.0 + progress * 0.065
                     : 1.0;
                 const finalScale = scaleVal * autoKenBurns;
@@ -528,6 +751,9 @@ export class WebEngineAdapter implements EngineAdapter {
             }
 
             if (!okGpu) {
+              // Sticky DRS with 600ms hysteresis caps gl.canvas <= renderW x renderH during live playback
+              const maxShaderW = Math.min(width, Math.round((isPlaying ? 1280 : 1920) * drsScale));
+              const maxShaderH = Math.min(height, Math.round((isPlaying ? 720 : 1080) * drsScale));
               const okGl = this.shaderRenderer.renderToContext(
                 drawCtx,
                 width,
@@ -539,8 +765,13 @@ export class WebEngineAdapter implements EngineAdapter {
                   intensity,
                   beat: beatReactive ? audioState.beatPulse : 0,
                   hue,
+                  localTime: localTimeSec,
+                  duration: clip.durationSec,
+                  progress: Math.max(0, Math.min(1, rawLocal / Math.max(0.05, clip.durationSec))),
                 },
                 clip.customGlsl,
+                maxShaderW,
+                maxShaderH,
               );
               if (okGl && backend !== 'webgpu') {
                 backend = this.preferWebGpu && this.webgpuRenderer.isAvailable ? 'webgpu' : 'webgl2';
@@ -597,12 +828,13 @@ export class WebEngineAdapter implements EngineAdapter {
             durationSec: clip.durationSec,
             beatPulse: audioState.beatPulse,
             bassEnergy: audioState.bassEnergy,
+            isPlaying,
           });
           ctx.restore();
         }
 
         if (clip.effects && clip.effects.length > 0) {
-          this.applyClipEffects(ctx, width, height, clip, localTimeSec);
+          this.applyClipEffects(ctx, width, height, clip, localTimeSec, isPlaying);
         }
       }
     }
@@ -647,6 +879,7 @@ export class WebEngineAdapter implements EngineAdapter {
     height: number,
     clip: Clip,
     localTimeSec: number,
+    isPlaying = false,
   ): void {
     for (const fx of clip.effects ?? []) {
       if (!fx.enabled || fx.intensity <= 0) continue;
@@ -664,14 +897,21 @@ export class WebEngineAdapter implements EngineAdapter {
         }
         if (activePulse > 0.05) {
           const shift = Math.round((fx.intensity * 0.8 + 4) * activePulse);
-          ctx.save();
-          ctx.globalCompositeOperation = 'screen';
-          ctx.globalAlpha = 0.24 * activePulse;
-          ctx.drawImage(ctx.canvas, -shift, 0);
-          ctx.drawImage(ctx.canvas, shift, 0);
-          ctx.fillStyle = `rgba(34, 211, 238, ${0.14 * activePulse})`;
-          ctx.fillRect(0, (localTimeSec * 410) % height, width, 3);
-          ctx.restore();
+          if (this.glitchBuffer.width !== width || this.glitchBuffer.height !== height) {
+            this.glitchBuffer.width = width;
+            this.glitchBuffer.height = height;
+          }
+          const gCtx = this.glitchBuffer.getContext('2d');
+          if (gCtx) {
+            gCtx.clearRect(0, 0, width, height);
+            gCtx.drawImage(ctx.canvas, 0, 0);
+            ctx.save();
+            ctx.globalCompositeOperation = 'screen';
+            ctx.globalAlpha = 0.24 * activePulse;
+            ctx.drawImage(this.glitchBuffer, -shift, 0);
+            ctx.drawImage(this.glitchBuffer, shift, 0);
+            ctx.restore();
+          }
         }
       } else if (fx.type === 'crt_phosphor') {
         ctx.save();
@@ -681,34 +921,216 @@ export class WebEngineAdapter implements EngineAdapter {
         }
         ctx.restore();
       } else if (fx.type === 'optical_bloom') {
-        const bw = Math.max(120, Math.round(width * 0.25));
-        const bh = Math.max(68, Math.round(height * 0.25));
-        if (this.bloomBuffer.width !== bw || this.bloomBuffer.height !== bh) {
-          this.bloomBuffer.width = bw;
-          this.bloomBuffer.height = bh;
+        // Ultra-fast GPU mipmap-pyramid bloom (hardware bilinear 'low' — zero CPU Lanczos/ctx.filter stall!)
+        const threshold = typeof fx.threshold === 'number' ? Math.max(0, Math.min(0.95, fx.threshold)) : 0.35;
+        const thScale = 1.0 - threshold * 0.45;
+        if (isPlaying) {
+          const w1 = Math.max(64, Math.round(width / 10));
+          const h1 = Math.max(36, Math.round(height / 10));
+          if (this.bloomBuffer.width !== w1 || this.bloomBuffer.height !== h1) {
+            this.bloomBuffer.width = w1;
+            this.bloomBuffer.height = h1;
+          }
+          const bCtx = this.bloomBuffer.getContext('2d');
+          if (bCtx) {
+            bCtx.imageSmoothingEnabled = true;
+            bCtx.imageSmoothingQuality = 'low';
+            bCtx.clearRect(0, 0, w1, h1);
+            bCtx.drawImage(ctx.canvas, 0, 0, w1, h1);
+
+            ctx.save();
+            ctx.globalCompositeOperation = 'screen';
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'low';
+            ctx.globalAlpha = Math.min(0.38, fx.intensity * 0.36 * thScale);
+            ctx.drawImage(this.bloomBuffer, 0, 0, width, height);
+            ctx.restore();
+          }
+        } else {
+          const w1 = Math.max(96, Math.round(width / 8));
+          const h1 = Math.max(54, Math.round(height / 8));
+          const w2 = Math.max(48, Math.round(width / 16));
+          const h2 = Math.max(27, Math.round(height / 16));
+          if (this.bloomBuffer.width !== w1 || this.bloomBuffer.height !== h1) {
+            this.bloomBuffer.width = w1;
+            this.bloomBuffer.height = h1;
+          }
+          if (this.bloomBuffer2.width !== w2 || this.bloomBuffer2.height !== h2) {
+            this.bloomBuffer2.width = w2;
+            this.bloomBuffer2.height = h2;
+          }
+          const bCtx = this.bloomBuffer.getContext('2d');
+          const bCtx2 = this.bloomBuffer2.getContext('2d');
+          if (bCtx && bCtx2) {
+            bCtx.imageSmoothingEnabled = true;
+            bCtx.imageSmoothingQuality = 'low';
+            bCtx.clearRect(0, 0, w1, h1);
+            bCtx.drawImage(ctx.canvas, 0, 0, w1, h1);
+            bCtx2.imageSmoothingEnabled = true;
+            bCtx2.imageSmoothingQuality = 'low';
+            bCtx2.clearRect(0, 0, w2, h2);
+            bCtx2.drawImage(this.bloomBuffer, 0, 0, w2, h2);
+
+            ctx.save();
+            ctx.globalCompositeOperation = 'screen';
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'low';
+            ctx.globalAlpha = Math.min(0.36, fx.intensity * 0.32 * thScale);
+            ctx.drawImage(this.bloomBuffer, 0, 0, width, height);
+            ctx.globalAlpha = Math.min(0.24, fx.intensity * 0.22 * thScale);
+            ctx.drawImage(this.bloomBuffer2, 0, 0, width, height);
+            ctx.restore();
+          }
         }
-        const bCtx = this.bloomBuffer.getContext('2d');
-        if (bCtx) {
-          bCtx.clearRect(0, 0, bw, bh);
-          bCtx.imageSmoothingEnabled = true;
-          bCtx.drawImage(ctx.canvas, 0, 0, bw, bh);
+      } else if (fx.type === 'dual_kawase_blur') {
+        // Fast multi-step hardware bilinear Kawase approximation (zero CPU Lanczos/ctx.filter stall!)
+        const div = Math.max(3, Math.min(18, Math.round(2 + fx.intensity * 1.4)));
+        const bw = Math.max(48, Math.round(width / div));
+        const bh = Math.max(27, Math.round(height / div));
+        if (this.blurBuffer.width !== bw || this.blurBuffer.height !== bh) {
+          this.blurBuffer.width = bw;
+          this.blurBuffer.height = bh;
+        }
+        const blCtx = this.blurBuffer.getContext('2d');
+        if (blCtx) {
+          blCtx.clearRect(0, 0, bw, bh);
+          blCtx.imageSmoothingEnabled = true;
+          blCtx.imageSmoothingQuality = 'low';
+          blCtx.drawImage(ctx.canvas, 0, 0, bw, bh);
           ctx.save();
-          ctx.globalCompositeOperation = 'screen';
-          ctx.globalAlpha = Math.min(0.28, fx.intensity * 0.26);
           ctx.imageSmoothingEnabled = true;
-          ctx.drawImage(this.bloomBuffer, 0, 0, width, height);
+          ctx.imageSmoothingQuality = 'low';
+          ctx.drawImage(this.blurBuffer, 0, 0, width, height);
           ctx.restore();
         }
-      } else if (fx.type === 'film_grain') {
-        ctx.save();
-        ctx.globalAlpha = Math.min(0.18, fx.intensity * 0.28);
-        const dots = 120;
-        for (let i = 0; i < dots; i++) {
-          const gx = (((Math.sin(i * 12.9898 + localTimeSec * 78.233) * 43758.5453) % 1) + 1) % 1;
-          const gy = (((Math.sin(i * 93.9898 + localTimeSec * 31.117) * 24634.6345) % 1) + 1) % 1;
-          ctx.fillStyle = i % 2 === 0 ? '#FFFFFF' : '#000000';
-          ctx.fillRect(gx * width, gy * height, 2, 2);
+      } else if (fx.type === 'bayer_dither') {
+        // Subtle 4x4 ordered Bayer matrix anti-banding finish
+        const bayer = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+        const strength = Math.min(0.18, fx.intensity * 0.035);
+        const pw = 4;
+        const img = ctx.getImageData(0, 0, width, height);
+        const d = img.data;
+        const amp = strength * 255;
+        for (let y = 0; y < height; y++) {
+          const row = (y & 3) * pw;
+          const base = y * width * 4;
+          for (let x = 0; x < width; x++) {
+            const m = (bayer[row + (x & 3)] / 15 - 0.5) * amp;
+            const i = base + x * 4;
+            d[i] = Math.max(0, Math.min(255, d[i] + m));
+            d[i + 1] = Math.max(0, Math.min(255, d[i + 1] + m));
+            d[i + 2] = Math.max(0, Math.min(255, d[i + 2] + m));
+          }
         }
+        ctx.putImageData(img, 0, 0);
+      } else if (fx.type === 'film_grain') {
+        this.drawZeroMeanGrain(ctx, width, height, localTimeSec, fx.intensity, isPlaying);
+      }
+    }
+  }
+
+  private drawZeroMeanGrain(
+    ctx: CanvasRenderingContext2D,
+    width: number,
+    height: number,
+    timeSec: number,
+    intensity: number,
+    isPlaying: boolean,
+  ): void {
+    if (intensity <= 0.001) return;
+    if (isPlaying) {
+      if (!this.grainPatternFastCanvas) {
+        const fc = document.createElement('canvas');
+        fc.width = 256;
+        fc.height = 256;
+        const fctx = fc.getContext('2d');
+        if (fctx) {
+          const img = fctx.createImageData(256, 256);
+          const d = img.data;
+          let seed = 13379;
+          for (let i = 0; i < d.length; i += 4) {
+            seed = (seed * 16807) % 2147483647;
+            const r1 = (seed & 0xffff) / 65535;
+            seed = (seed * 16807) % 2147483647;
+            const r2 = (seed & 0xffff) / 65535;
+            // Triangular PDF zero-mean noise in [-1, +1]
+            const tri = r1 + r2 - 1.0;
+            const bright = tri >= 0;
+            d[i] = bright ? 255 : 0;
+            d[i + 1] = bright ? 255 : 0;
+            d[i + 2] = bright ? 255 : 0;
+            d[i + 3] = Math.round(Math.abs(tri) * 28);
+          }
+          fctx.putImageData(img, 0, 0);
+        }
+        this.grainPatternFastCanvas = fc;
+        this.grainPatternFast = null;
+      }
+      if (!this.grainPatternFast || this.grainPatternFastCtx !== ctx) {
+        this.grainPatternFast = ctx.createPattern(this.grainPatternFastCanvas, 'repeat');
+        this.grainPatternFastCtx = ctx;
+      }
+      if (this.grainPatternFast) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.globalAlpha = Math.min(0.24, intensity * 0.34);
+        const ox = Math.floor((Math.sin(timeSec * 41.3) * 0.5 + 0.5) * 256);
+        const oy = Math.floor((Math.cos(timeSec * 29.7) * 0.5 + 0.5) * 256);
+        ctx.translate(-ox, -oy);
+        ctx.fillStyle = this.grainPatternFast;
+        ctx.fillRect(ox, oy, width, height);
+        ctx.restore();
+      }
+    } else {
+      if (!this.grainPatternCanvas) {
+        const gc = document.createElement('canvas');
+        gc.width = 256;
+        gc.height = 256;
+        const gctx = gc.getContext('2d');
+        if (gctx) {
+          const img = gctx.createImageData(256, 256);
+          const d = img.data;
+          let seed = 13379;
+          // Pre-compute zero-mean triangular PDF anti-banding luminance noise centered strictly at 128
+          let sum = 0;
+          const samples = new Int16Array(256 * 256);
+          for (let p = 0; p < samples.length; p++) {
+            seed = (seed * 16807) % 2147483647;
+            const r1 = (seed & 0xffff) / 65535;
+            seed = (seed * 16807) % 2147483647;
+            const r2 = (seed & 0xffff) / 65535;
+            const delta = Math.round((r1 + r2 - 1.0) * 124);
+            samples[p] = delta;
+            sum += delta;
+          }
+          const meanBias = Math.round(sum / samples.length);
+          for (let p = 0; p < samples.length; p++) {
+            const v = Math.max(1, Math.min(255, 128 + samples[p] - meanBias));
+            const i = p * 4;
+            d[i] = v;
+            d[i + 1] = v;
+            d[i + 2] = v;
+            d[i + 3] = 255;
+          }
+          gctx.putImageData(img, 0, 0);
+        }
+        this.grainPatternCanvas = gc;
+        this.grainPattern = null;
+      }
+      if (!this.grainPattern || this.grainPatternCtx !== ctx) {
+        this.grainPattern = ctx.createPattern(this.grainPatternCanvas, 'repeat');
+        this.grainPatternCtx = ctx;
+      }
+      if (this.grainPattern) {
+        ctx.save();
+        // 'overlay' with exact mean 128 keeps pure black at (0,0,0) and adds triangular anti-banding finish
+        ctx.globalCompositeOperation = 'overlay';
+        ctx.globalAlpha = Math.min(0.14, intensity * 0.2);
+        const ox = Math.floor((Math.sin(timeSec * 41.3) * 0.5 + 0.5) * 256);
+        const oy = Math.floor((Math.cos(timeSec * 29.7) * 0.5 + 0.5) * 256);
+        ctx.translate(-ox, -oy);
+        ctx.fillStyle = this.grainPattern;
+        ctx.fillRect(ox, oy, width, height);
         ctx.restore();
       }
     }
@@ -719,8 +1141,10 @@ export class WebEngineAdapter implements EngineAdapter {
     width: number,
     height: number,
     project: StarEditProject,
-    _timeSec: number,
+    timeSec: number,
     _beatPulse: number,
+    useDomColorFilter = false,
+    isPlaying = false,
   ): void {
     const grade = project.masterGrade;
 
@@ -728,9 +1152,10 @@ export class WebEngineAdapter implements EngineAdapter {
     const contrast = Math.max(0.4, grade.contrast);
     const saturate = Math.max(0, grade.saturation);
     if (
-      Math.abs(brightness - 1) > 0.01 ||
-      Math.abs(contrast - 1) > 0.01 ||
-      Math.abs(saturate - 1) > 0.01
+      !useDomColorFilter &&
+      (Math.abs(brightness - 1) > 0.01 ||
+        Math.abs(contrast - 1) > 0.01 ||
+        Math.abs(saturate - 1) > 0.01)
     ) {
       ctx.save();
       ctx.filter = `brightness(${brightness.toFixed(3)}) contrast(${contrast.toFixed(3)}) saturate(${saturate.toFixed(3)})`;
@@ -739,13 +1164,28 @@ export class WebEngineAdapter implements EngineAdapter {
       ctx.restore();
     }
 
+    const temp = typeof grade.temperature === 'number' ? grade.temperature : 0;
+    if (Math.abs(temp) > 0.01) {
+      ctx.save();
+      ctx.globalCompositeOperation = isPlaying ? 'source-over' : 'soft-light';
+      const tempAlpha = isPlaying
+        ? Math.min(0.14, Math.abs(temp) * 0.12)
+        : Math.min(0.32, Math.abs(temp) * 0.28);
+      ctx.fillStyle =
+        temp > 0
+          ? `rgba(255, 198, 138, ${tempAlpha})`
+          : `rgba(148, 198, 255, ${tempAlpha})`;
+      ctx.fillRect(0, 0, width, height);
+      ctx.restore();
+    }
+
     const rBias = (grade.lift.r * 0.4 + grade.gamma.r * 0.5 + grade.gain.r * 0.6) * 90;
     const gBias = (grade.lift.g * 0.4 + grade.gamma.g * 0.5 + grade.gain.g * 0.6) * 90;
     const bBias = (grade.lift.b * 0.4 + grade.gamma.b * 0.5 + grade.gain.b * 0.6) * 90;
     if (Math.abs(rBias) + Math.abs(gBias) + Math.abs(bBias) > 1.5) {
       ctx.save();
-      ctx.globalCompositeOperation = 'soft-light';
-      ctx.fillStyle = `rgba(${Math.round(128 + rBias)}, ${Math.round(128 + gBias)}, ${Math.round(128 + bBias)}, 0.35)`;
+      ctx.globalCompositeOperation = isPlaying ? 'source-over' : 'soft-light';
+      ctx.fillStyle = `rgba(${Math.round(128 + rBias)}, ${Math.round(128 + gBias)}, ${Math.round(128 + bBias)}, ${isPlaying ? 0.14 : 0.35})`;
       ctx.fillRect(0, 0, width, height);
       ctx.restore();
     }
@@ -755,44 +1195,81 @@ export class WebEngineAdapter implements EngineAdapter {
       applyToneCurvesToCanvas(ctx, width, height, grade.curves);
     }
 
-    // Real trilinear 3D .cube LUT grading (supports built-in cinema LUTs + uploaded .cube assets)
+    // Real trilinear 3D .cube LUT grading (supports built-in cinema LUTs + embedded/external .cube assets)
     if (grade.lutAssetId) {
       const builtIn = getBuiltInLut(grade.lutAssetId);
       if (builtIn) {
-        applyLut3DToCanvas(ctx, width, height, builtIn, 0.85);
+        // Skip CPU getImageData readback during live playback to preserve 60+ fps in Zen/Firefox
+        if (!isPlaying) {
+          applyLut3DToCanvas(ctx, width, height, builtIn, 0.85);
+        }
       } else {
         const asset = project.assets.find((a) => a.id === grade.lutAssetId && a.type === 'lut3d');
-        if (asset?.lutData) {
+        let lutText: string | null = asset?.lutData ?? null;
+        if (!lutText && asset?.path) {
+          const lutUrl = resolvePlayableMediaUrl(asset.path, project.project.id);
+          if (lutUrl) {
+            const cached = this.externalLutCache.get(lutUrl);
+            if (cached && cached !== 'loading' && cached !== 'error') {
+              lutText = cached;
+            } else if (!cached && typeof fetch === 'function') {
+              this.externalLutCache.set(lutUrl, 'loading');
+              fetch(lutUrl)
+                .then((res) => (res.ok ? res.text() : Promise.reject(new Error(`HTTP ${res.status}`))))
+                .then((text) => {
+                  this.externalLutCache.set(lutUrl, text);
+                  if (typeof window !== 'undefined') {
+                    window.dispatchEvent(new CustomEvent('staredit:media-loaded'));
+                  }
+                })
+                .catch(() => {
+                  this.externalLutCache.set(lutUrl, 'error');
+                });
+            }
+          }
+        }
+        // Apply exact 33-pt .cube LUT when paused/inspect/export; gracefully skip while loading/error
+        if (asset && lutText && !isPlaying) {
           try {
-            const parsed = getOrParseLut(asset.id, asset.lutData);
+            const parsed = getOrParseLut(asset.id, lutText);
             applyLut3DToCanvas(ctx, width, height, parsed, 0.88);
           } catch {
-            // Fallback to teal-orange preset if uploaded .cube had syntax issues
-            const fallback = getBuiltInLut('builtin_teal_orange');
-            if (fallback) applyLut3DToCanvas(ctx, width, height, fallback, 0.75);
+            // Skip gracefully on invalid .cube syntax rather than falling back to unrelated LUT
           }
-        } else {
-          const fallback = getBuiltInLut('builtin_teal_orange');
-          if (fallback) applyLut3DToCanvas(ctx, width, height, fallback, 0.75);
         }
       }
     }
 
     if (grade.vignette > 0.01) {
-      ctx.save();
-      const vig = ctx.createRadialGradient(
-        width * 0.5,
-        height * 0.5,
-        Math.min(width, height) * 0.32,
-        width * 0.5,
-        height * 0.5,
-        Math.hypot(width, height) * 0.56,
-      );
-      vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
-      vig.addColorStop(1, `rgba(2, 4, 10, ${Math.min(0.88, grade.vignette * 1.15)})`);
-      ctx.fillStyle = vig;
-      ctx.fillRect(0, 0, width, height);
-      ctx.restore();
+      const vigAlpha = Math.min(0.88, grade.vignette * 1.15);
+      const key = `${width}x${height}x${vigAlpha.toFixed(2)}`;
+      if (this.vignetteKey !== key) {
+        this.vignetteKey = key;
+        this.vignetteCanvas.width = width;
+        this.vignetteCanvas.height = height;
+        const vCtx = this.vignetteCanvas.getContext('2d');
+        if (vCtx) {
+          vCtx.clearRect(0, 0, width, height);
+          const vig = vCtx.createRadialGradient(
+            width * 0.5,
+            height * 0.5,
+            Math.min(width, height) * 0.32,
+            width * 0.5,
+            height * 0.5,
+            Math.hypot(width, height) * 0.56,
+          );
+          vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
+          vig.addColorStop(1, `rgba(2, 4, 10, ${vigAlpha})`);
+          vCtx.fillStyle = vig;
+          vCtx.fillRect(0, 0, width, height);
+        }
+      }
+      ctx.drawImage(this.vignetteCanvas, 0, 0);
+    }
+
+    // Final-pass zero-mean triangular anti-banding dither & film grain (mean strictly 128 — never lifts blacks!)
+    if (width >= 640) {
+      this.drawZeroMeanGrain(ctx, width, height, timeSec, isPlaying ? 0.12 : 0.2, isPlaying);
     }
   }
 
@@ -1214,6 +1691,20 @@ export class WebEngineAdapter implements EngineAdapter {
     this.webgpuRenderer.dispose();
     this.shaderRenderer.dispose();
     this.audioEngine.dispose();
+    this.grainPattern = null;
+    this.grainPatternCtx = null;
+    this.grainPatternFast = null;
+    this.grainPatternFastCtx = null;
     this.imageCache.clear();
+    for (const vid of this.videoCache.values()) {
+      try {
+        vid.pause();
+        vid.removeAttribute('src');
+        vid.load();
+      } catch {
+        // Ignore
+      }
+    }
+    this.videoCache.clear();
   }
 }

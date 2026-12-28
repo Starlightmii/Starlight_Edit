@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { resolveBrowserAssetUrl } from '../utils/runtimeEnv';
+import { resolveProjectMediaUrl } from '../utils/runtimeEnv';
+import { subscribeLiveTime } from '../utils/liveClock';
 import {
   clampContextMenuCoords,
   shouldDismissClipContextMenu,
@@ -179,6 +180,11 @@ export const TimelinePanel: React.FC<{ isFloating?: boolean }> = ({ isFloating =
   const lanesScrollRef = useRef<HTMLDivElement | null>(null);
   const lanesContentRef = useRef<HTMLDivElement | null>(null);
   const trackHeadersRef = useRef<HTMLDivElement | null>(null);
+  const playheadHeadRef = useRef<HTMLDivElement | null>(null);
+  const playheadLineRef = useRef<HTMLDivElement | null>(null);
+  const timelineClockRef = useRef<HTMLSpanElement | null>(null);
+  const followPlayheadRef = useRef(true);
+  const scrubbingRef = useRef(false);
   const bpmBtnRef = useRef<HTMLButtonElement | null>(null);
   const markersBtnRef = useRef<HTMLButtonElement | null>(null);
   const searchContainerRef = useRef<HTMLDivElement | null>(null);
@@ -376,6 +382,38 @@ export const TimelinePanel: React.FC<{ isFloating?: boolean }> = ({ isFloating =
 
   const formattedClock = formatClockValue(currentTimeSec);
   const formattedTotalDuration = formatClockValue(project.project.durationSec);
+  followPlayheadRef.current = followPlayhead;
+  scrubbingRef.current = scrubbing;
+
+  // Native 60-144 fps compositor-only playhead tracking (zero React re-renders during playback!)
+  useEffect(() => {
+    return subscribeLiveTime((sec) => {
+      const px = sec * timelineZoom;
+      if (playheadHeadRef.current) {
+        playheadHeadRef.current.style.transform = `translate3d(${px}px, 0, 0) translateX(-50%)`;
+      }
+      if (playheadLineRef.current) {
+        playheadLineRef.current.style.transform = `translate3d(${px}px, 0, 0)`;
+      }
+      if (timelineClockRef.current) {
+        const text =
+          prefs.timecodeFormat === 'seconds'
+            ? `${sec.toFixed(2)}s`
+            : prefs.timecodeFormat === 'frames'
+              ? `f${quantizeSecondsToFrame(sec, fps)}`
+              : formatTimecode(sec, fps);
+        timelineClockRef.current.textContent = `${text} / ${formattedTotalDuration}`;
+      }
+      if (followPlayheadRef.current && !scrubbingRef.current && lanesScrollRef.current) {
+        const el = lanesScrollRef.current;
+        const left = el.scrollLeft;
+        const width = Math.max(200, el.clientWidth);
+        if (px > left + width * 0.85 || px < left + 20) {
+          el.scrollLeft = Math.max(0, Math.round(px - width * 0.18));
+        }
+      }
+    });
+  }, [timelineZoom, prefs.timecodeFormat, fps, formattedTotalDuration]);
 
   const totalWidthPx = Math.max(900, Math.ceil((project.project.durationSec + 2) * timelineZoom));
   const playheadX = currentTimeSec * timelineZoom;
@@ -1581,8 +1619,12 @@ export const TimelinePanel: React.FC<{ isFloating?: boolean }> = ({ isFloating =
               )}
 
               <div
-                style={{ left: `${playheadX}px` }}
-                className="absolute bottom-0 -translate-x-1/2 pointer-events-none z-40"
+                ref={playheadHeadRef}
+                style={{
+                  left: 0,
+                  transform: `translate3d(${playheadX}px, 0, 0) translateX(-50%)`,
+                }}
+                className="absolute bottom-0 pointer-events-none z-40 will-change-transform"
               >
                 <svg width="12" height="10" viewBox="0 0 12 10" fill="none">
                   <path
@@ -1862,7 +1904,7 @@ export const TimelinePanel: React.FC<{ isFloating?: boolean }> = ({ isFloating =
                               }}
                               className="relative shrink-0 h-full overflow-hidden pt-[2.5px] pointer-events-none flex items-stretch"
                             >
-                              {resolveBrowserAssetUrl(visualPreview.thumbnailUrl) ? (
+                              {resolveProjectMediaUrl(visualPreview.thumbnailUrl, project.project.id) ? (
                                 Array.from({ length: filmstripFrameCount }).map((_, fIdx) => (
                                   <div
                                     key={fIdx}
@@ -1873,7 +1915,7 @@ export const TimelinePanel: React.FC<{ isFloating?: boolean }> = ({ isFloating =
                                     className="relative flex-1 h-full overflow-hidden bg-black/30"
                                   >
                                     <img
-                                      src={resolveBrowserAssetUrl(visualPreview.thumbnailUrl)!}
+                                      src={resolveProjectMediaUrl(visualPreview.thumbnailUrl, project.project.id)!}
                                       alt=""
                                       referrerPolicy="no-referrer"
                                       draggable={false}
@@ -2290,8 +2332,13 @@ export const TimelinePanel: React.FC<{ isFloating?: boolean }> = ({ isFloating =
             )}
 
             <div
-              style={{ left: `${playheadX}px`, backgroundColor: 'var(--studio-accent)' }}
-              className="absolute top-9 bottom-0 w-[1.5px] z-30 pointer-events-none"
+              ref={playheadLineRef}
+              style={{
+                left: 0,
+                transform: `translate3d(${playheadX}px, 0, 0)`,
+                backgroundColor: 'var(--studio-accent)',
+              }}
+              className="absolute top-9 bottom-0 w-[1.5px] z-30 pointer-events-none will-change-transform"
             />
           </div>
         </div>
@@ -2372,7 +2419,7 @@ export const TimelinePanel: React.FC<{ isFloating?: boolean }> = ({ isFloating =
           {rulerHoverSec !== null && !scrubbing && (
             <span className="studio-accent-text">Cursor {formatClockValue(rulerHoverSec)}</span>
           )}
-          <span>
+          <span ref={timelineClockRef}>
             {formattedClock} / {formattedTotalDuration}
           </span>
         </div>
@@ -2413,7 +2460,11 @@ export const TimelinePanel: React.FC<{ isFloating?: boolean }> = ({ isFloating =
 
       {/* Pro Quick-Look Hover Preview Popover */}
       {hoverPreview && !contextMenu && !scrubbing && !dragRef.current && timelineTool !== 'razor' && (
-        <TimelineClipPreviewPopover preview={hoverPreview} tokens={timelineTokens} />
+        <TimelineClipPreviewPopover
+          preview={hoverPreview}
+          tokens={timelineTokens}
+          projectId={project.project.id}
+        />
       )}
     </section>
   );

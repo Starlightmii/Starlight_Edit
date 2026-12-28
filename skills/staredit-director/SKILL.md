@@ -1,30 +1,49 @@
 ---
 name: staredit-director
-description: Golden Production Loop for AI agents directing StarEdit Studio v2.0 via the embedded MCP server.
+description: Universal Golden Production Loop for AI agents directing StarEdit Studio v2.0.1 (Rust wgpu Vulkan GPU + WebGL2 + 30 inputSchema-typed MCP tools).
 ---
 
-# StarEdit Director Skill
+# StarEdit Director Skill (Universal Agent Guide)
 
-StarEdit Studio v2.0 exposes a schema-validated `.staredit.json` project store over Streamable HTTP MCP (`POST /mcp` in web preview, `127.0.0.1:3001/mcp` or `--mcp-stdio` in native Tauri/Rust). Never edit UI source code directly—mutate the declarative project store exclusively via MCP tools so human edits and agent edits share Undo/Redo history and strict invariant checks.
+StarEdit Studio **v2.0.1** exposes a schema-validated `.staredit.json` project store over **Streamable HTTP MCP** (`POST /mcp`), **`--mcp-stdio`**, and live disk watch (`--watch` hot-pushes SSE updates). **All 30 MCP tools publish full JSON Schema `inputSchema` definitions** for strict MCP clients (Claude Desktop, Cursor, Gemini CLI, OpenCode, etc.). Project-scoped tools also accept an optional `projectId` argument in `tools/call` `arguments`, so a single `--mcp-stdio` or `/mcp` session can discover, create, and edit multiple isolated projects seamlessly.
 
-## Mandatory Golden Production Loop
+## GPU & Media Architecture
 
-1. **Discover Registry & Playbook**: Call `agent_get_playbook` (or `registry_list_templates` + `registry_list_shaders` + `project_get_summary`) before proposing edits.
-2. **Build Fast with Macros or Precision Tools**:
-   - Use **`scene_build_sequence`** to construct an entire multi-scene video (zero-gap background shaders + bridge transitions + kinetic headlines + optional 3D stages + SFX + 3D LUT + auto-captions) in **one atomic call**.
-   - Or refine frame-accurately using `clip_add`, `clip_update`, `clip_ripple_delete`, `clip_duplicate`, `clip_split`, `clip_trim`, `clip_set_speed_blend`, `clip_set_crop_chroma`, `clip_set_shader_code`, `clip_set_camera_3d`, `keyframe_set`, `keyframe_clear`, `effect_add`, `transition_set`, `transition_apply_all`, and `marker_add`.
-3. **Master Audio & Captions**: Run `audio_detect_beats` for BPM markers, `audio_generate_sfx` for procedural SFX, `audio_clip_fade` for fades/gain, `audio_mix_set` for EBU R128 loudness (`-14 LUFS`, true peak `-1 dBTP`, sidechain ducking), and `captions_import_srt` + `captions_style_update` for CapCut word-highlight subtitles.
-4. **Grade & Assets**: Apply cinema 3D LUTs via `color_apply_lut` (`builtin_kodak_2383`, `builtin_teal_orange`, `builtin_fuji_eterna`, `builtin_noir_mono`), fine-tune lift/gamma/gain via `color_grade_set`, and manage media with `asset_list` / `asset_register`.
-5. **Enforce Zero-Gap & Safe-Zone Invariants**: Run `timeline_validate` (`autoFixGaps: true` when repairing seams). Never proceed to export if errors exist on the primary visual track.
-6. **Visual Self-QA & Export**: Call `render_contact_sheet` (`cols: 3, rows: 3`) or `inspect_frames` at scene starts, midpoints, and exact cut seams. Export via `export_project` (`staredit_json`, `otio`, or `ffmpeg_payload`).
+- **Real Rust GPU Engine (`wgpu 24.0` + Vulkan/DX12/Metal + Naga)**:
+  - `GET /api/gpu/status` — returns discrete/integrated GPU adapter, backend, driver, `maxTextureDimension2d`, `cachedCustomPipelines`, and `availableBrowsers`.
+  - `POST /api/gpu/validate-wgsl` — body `{ "source": "<wgsl>" }`; validates WGSL via Naga with exact `line`/`column` diagnostics.
+  - `POST /api/gpu/render-wgsl` — body `{ "source": "<wgsl>", "width": 640, "height": 360, "timeSec": 0, "bpm": 120 }`; validates vertex+fragment entry points inside a `wgpu` validation error scope (never crashes server, returns HTTP `400` JSON on invalid shaders/bind groups), caches pipeline by BLAKE3, executes on GPU, and returns raw RGBA8 bytes + `x-render-ms`. Note: Rust `wgpu` expects `@vertex fn vs_main`, `@fragment fn fs_main`, and `FrameUniforms { resolution: vec2<f32>, time_sec: f32, beat_pulse: f32, exposure: f32, contrast: f32, saturation: f32, vignette: f32 }` at `@group(0) @binding(0)`.
+  - `GET /api/gpu/frame` — renders cached default WGSL probe frames directly on the GPU.
+  - `POST /api/native/export` — body `{ "projectId", "width", "height", "fps", "durationSec", "encoder", "title" }`; renders native GPU frames using the active project's `bpm` and `masterGrade` (`exposure`, `contrast`, `saturation`, `vignette`), and **automatically muxes real project audio** (the first non-disabled `assets[]` entry with `type: "audio"` whose relative path exists inside the project folder, encoded as AAC 256k via `-shortest`; stays cleanly video-only when no local audio file exists). Response includes `audioMuxed` and `audioAssetPath`.
+- **Range-Capable Asset Streaming**: Place media inside `<workspace>/<projectId>/assets/...` and register relative paths (`"assets/song.mp3"`, `"assets/clip.mp4"`). Rust serves `GET /api/assets/file/<projectId>/<path>` with `Accept-Ranges: bytes` (`206 Partial Content`) — zero base64 bloat.
+- **Hardware-Paced Video & Zero-Lag Monitor**: `<video>` plays continuously while `isPlaying: true` (zero seek-thrashing jitter in Zen/Firefox/Chrome). Monitor canvas uses hardware `{ alpha: false }`, GPU mipmap bloom, DOM CSS color filters during live preview, adaptive WebGL2 DRS, cached uniform locations, and displays real measured `rAF` FPS / `ms`.
+- **Smart GPU-Browser Launcher**: Running `builds/StarEditStudio` auto-launches the fastest installed Chromium-class browser in a dedicated `--app=` window with hardware WebGL2/WebGPU flags (falling back to system default if none exist).
 
-## Complete MCP Tool Surface (44 Tools)
+## Templates, Effects & Shaders
 
-- **Project (7)**: `project_get_summary`, `project_update_settings`, `project_search_clips`, `project_undo`, `project_redo`, `timeline_validate`, `agent_get_playbook`
-- **Timeline (7)**: `track_create`, `track_update`, `track_delete`, `marker_add`, `marker_delete`, `transition_set`, `transition_apply_all`
-- **Video & Clips (9)**: `clip_add`, `clip_update`, `clip_delete`, `clip_ripple_delete`, `clip_duplicate`, `clip_split`, `clip_trim`, `clip_set_speed_blend`, `clip_set_crop_chroma`
-- **Motion, 3D & FX (7)**: `registry_list_templates`, `registry_list_shaders`, `keyframe_set`, `keyframe_clear`, `effect_add`, `clip_set_shader_code`, `clip_set_camera_3d`
-- **Color & Assets (4)**: `color_grade_set`, `color_apply_lut`, `asset_list`, `asset_register`
-- **Audio & Captions (6)**: `audio_detect_beats`, `audio_generate_sfx`, `audio_mix_set`, `audio_clip_fade`, `captions_import_srt`, `captions_style_update`
-- **Macros & QA (4)**: `scene_build_sequence`, `export_project`, `inspect_frames`, `render_contact_sheet`
+- **Prefer clean unboxed cinema templates**:
+  - `cinema_title`: `{ eyebrow, line1, line2, subtitle, creditsLine, sigil, fontStyle: "editorial"|"monumental"|"modern", accentColor, textColor, showDivider, scrimOpacity, yRatio, align, sizeScale }`
+  - `cinema_lyric`: `{ text, wordTimings (clip-local sec[]), ghostWord, eyebrow, fontStyle: "editorial"|"monumental"|"modern", animation: "mask_rise"|"spring_slam"|"tracking_expand"|"split_drift", accentColor, textColor, yRatio, align, sizeScale, showEcho, scrimOpacity }`
+  - `kinetic_headline_slam`: optical beam renders only when `showDivider: true` and strictly below `line2` descenders.
+- **Loaded Fonts**: `Cormorant Garamond`, `Cinzel`, `Plus Jakarta Sans`, `DM Sans`, `Bricolage Grotesque`, `Chakra Petch`, `JetBrains Mono`.
+- **All 6 Working Effects**: `optical_bloom` (honors `threshold`), `dual_kawase_blur`, `chromatic_glitch` (`triggerSecs`), `crt_phosphor`, `bayer_dither`, `film_grain`.
+- **WebGL2 Shader Uniforms**: `u_time`, `u_local_time`, `u_duration`, `u_progress`, `u_resolution`, `u_aspect`, `u_speed`, `u_intensity`, `u_beat`, `u_hue`. **Never use discontinuous `atan(y,x)`** — use continuous unit vectors (`vec2 dir = uv / max(1e-4, length(uv))`).
 
+## 30 Fully-Typed MCP Tools (`tools/list`)
+
+All project-scoped tools below accept an optional `projectId` string argument to override the session's active project (returns `{ ok: false, error }` if unknown).
+
+- **Discovery & Playbook**: `agent_get_playbook`, `registry_list_templates`, `registry_list_shaders`, `gpu_validate_wgsl`, `project_list`, `project_get_summary`, `asset_list`
+- **Project & Tracks**: `project_create` (`title`, optional `template: "landscape"|"vertical"|"square"|"cinema"`, `fps`, `bpm`, `durationSec`), `project_update_settings`, `project_replace`, `track_create`, `track_update`, `track_delete`, `project_undo`, `project_redo`, `export_project`
+- **Clips, Shaders, Motion & FX**: `clip_add`, `clip_update`, `clip_split`, `clip_set_shader_code`, `clip_delete`, `keyframe_set`, `effect_add`, `transition_set`
+- **Audio, Color, Assets & Markers**: `asset_register`, `marker_add`, `marker_delete`, `color_grade_set`, `audio_mix_set`
+- **Validation**: `timeline_validate` (checks clip bounds, `track_bg` gaps/overlaps, `transitionOut` placement, `scene3dPreset`, `atan(` seams, and missing `assetId`s).
+
+## Golden Production Loop
+
+1. Call `agent_get_playbook` + `project_list` (create a fresh project with `project_create` if needed), then `project_get_summary` (optionally passing `projectId`).
+2. Measure audio BPM/phase0/beats/loudness/lyrics before placing cuts.
+3. Build multi-track editable timelines (`track_bg` gapless w/ `transitionOut`, `cinema_title`, `cinema_lyric`, Range-streamed audio).
+4. Validate WGSL via `gpu_validate_wgsl` (or `clip_set_shader_code`) and check GLSL for zero `atan(` seams.
+5. Run `timeline_validate` (`ok: true`, zero errors).
+6. Visually QA rendered frames and test playback (or export via `POST /api/native/export` with automatic audio mux).

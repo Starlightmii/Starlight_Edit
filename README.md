@@ -10,7 +10,7 @@
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4.3-06b6d4?style=flat-square&logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
 [![WebGL2](https://img.shields.io/badge/GPU-WebGL2_%2F_WebGPU-8b5cf6?style=flat-square)](docs/assets/architecture.svg)
 [![MCP Server](https://img.shields.io/badge/MCP_Tools-44_Live-10b981?style=flat-square)](#mcp-server--agent-terminal)
-[![Tests](https://img.shields.io/badge/Tests-224_Passing-22c55e?style=flat-square)](#scripts--verification)
+[![Tests](https://img.shields.io/badge/Tests-237_Passing-22c55e?style=flat-square)](#scripts--verification)
 [![Releases](https://img.shields.io/github/v/release/Starlightmii/Starlight_Edit?style=flat-square&label=Releases&color=f97316)](https://github.com/Starlightmii/Starlight_Edit/releases)
 [![License](https://img.shields.io/badge/License-Apache_2.0-3b82f6?style=flat-square)](LICENSE)
 
@@ -49,7 +49,7 @@
     <td align="center" width="25%"><b>60 fps GPU</b><br /><sub>WebGL2 / WebGPU + 3D Stages</sub></td>
     <td align="center" width="25%"><b>44 MCP Tools</b><br /><sub>Live AI Agent Automation</sub></td>
     <td align="center" width="25%"><b>5 Themes</b><br /><sub>OLED, Graphite, Porcelain, Anime, Glass</sub></td>
-    <td align="center" width="25%"><b>224 Tests</b><br /><sub>Strict TypeScript & Zod v4</sub></td>
+    <td align="center" width="25%"><b>237 Tests</b><br /><sub>Strict TypeScript & Zod v4</sub></td>
   </tr>
 </table>
 </div>

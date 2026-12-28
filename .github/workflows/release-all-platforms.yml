@@ -87,31 +87,36 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - label: Linux x86_64 (glibc)
-            os: ubuntu-latest
+          - label: Linux x86_64 (glibc · wgpu Vulkan)
+            os: ubuntu-22.04
             target: x86_64-unknown-linux-gnu
             artifact: staredit-linux-x86_64
             kind: linux
+            cargo_flags: ''
           - label: Linux x86_64 (Static Universal / musl)
             os: ubuntu-latest
             target: x86_64-unknown-linux-musl
             artifact: staredit-linux-static-x86_64
             kind: linux-static
-          - label: Windows x86_64
+            cargo_flags: '--no-default-features'
+          - label: Windows x86_64 (wgpu DX12/Vulkan)
             os: windows-latest
             target: x86_64-pc-windows-msvc
             artifact: StarEdit-Portable.exe
             kind: windows
-          - label: macOS Apple Silicon (ARM64)
+            cargo_flags: ''
+          - label: macOS Apple Silicon (ARM64 · wgpu Metal)
             os: macos-latest
             target: aarch64-apple-darwin
             artifact: staredit-macos-arm64
             kind: macos
-          - label: macOS Intel (x86_64)
+            cargo_flags: ''
+          - label: macOS Intel (x86_64 · wgpu Metal)
             os: macos-latest
             target: x86_64-apple-darwin
             artifact: staredit-macos-x86_64
             kind: macos
+            cargo_flags: ''
 
     steps:
       - name: Checkout repository
@@ -142,7 +147,7 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             rust-portable/target
-          key: ${{ runner.os }}-cargo-${{ matrix.target }}-${{ hashFiles('rust-portable/Cargo.toml') }}
+          key: ${{ runner.os }}-cargo-${{ matrix.target }}-${{ hashFiles('rust-portable/Cargo.toml', 'rust-portable/Cargo.lock') }}
           restore-keys: |
             ${{ runner.os }}-cargo-${{ matrix.target }}-
 
@@ -151,7 +156,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p release
-          cargo build --release --target ${{ matrix.target }} --manifest-path rust-portable/Cargo.toml
+          cargo build --release ${{ matrix.cargo_flags }} --target ${{ matrix.target }} --manifest-path rust-portable/Cargo.toml
           cp "rust-portable/target/${{ matrix.target }}/release/staredit-portable" "release/${{ matrix.artifact }}"
           chmod +x "release/${{ matrix.artifact }}"
           ./release/${{ matrix.artifact }} --mode check --json
@@ -243,7 +248,7 @@ jobs:
             TAG="$REF_NAME"
           else
             PKG_VER="$(grep -m1 '^version' rust-portable/Cargo.toml | sed -E 's/.*"([^"]+)".*/\1/')"
-            PKG_VER="${PKG_VER:-2.0.1}"
+            PKG_VER="${PKG_VER:-2.0.2}"
             REMOTE_TAGS="$(git ls-remote --tags --refs origin 'refs/tags/v*' 2>/dev/null || true)"
             EXISTING_SHA="$(printf '%s\n' "$REMOTE_TAGS" | awk -v ref="refs/tags/v${PKG_VER}" '$2 == ref { print $1; exit }')"
             if [ -z "$EXISTING_SHA" ] || [ "$EXISTING_SHA" = "$SHA" ]; then
@@ -286,12 +291,12 @@ jobs:
 
             | Platform | Download | Notes |
             | :--- | :--- | :--- |
-            | **Linux (Universal Static)** | `staredit-linux-static-x86_64` | Single binary (musl) — runs on Arch, Ubuntu, Debian, Fedora, Alpine, NixOS & WSL |
-            | **Linux x86_64 (glibc)** | `staredit-linux-x86_64` | Standard native Rust binary |
+            | **Linux x86_64 (glibc · GPU)** | `staredit-linux-x86_64` | Native Rust binary with **hardware `wgpu` Vulkan/GL GPU engine** (Ubuntu 22.04+, Arch, Debian, Fedora) |
+            | **Linux (Universal Static)** | `staredit-linux-static-x86_64` | Static single binary (musl, no `dlopen` deps) — runs anywhere incl. Alpine/NixOS/WSL; uses GPU in browser |
             | **Linux Single-File Launcher** | `staredit-linux-portable.sh` | Self-contained bash/python launcher with embedded full UI + demo project + MCP |
-            | **Windows x86_64** | `StarEdit-Portable.exe` | Native standalone executable for Windows 10/11 |
+            | **Windows x86_64 (GPU)** | `StarEdit-Portable.exe` | Native standalone executable with **hardware `wgpu` DX12/Vulkan GPU engine** for Windows 10/11 |
             | **Windows Single-File Launcher** | `StarEdit-Windows.cmd` | Self-contained batch/PowerShell launcher |
-            | **macOS Apple Silicon** | `staredit-macos-arm64` | Native ARM64 binary (M1/M2/M3/M4) |
-            | **macOS Intel** | `staredit-macos-x86_64` | Native x86_64 binary |
+            | **macOS Apple Silicon (GPU)** | `staredit-macos-arm64` | Native ARM64 binary with **hardware `wgpu` Metal GPU engine** (M1/M2/M3/M4) |
+            | **macOS Intel (GPU)** | `staredit-macos-x86_64` | Native x86_64 binary with **hardware `wgpu` Metal GPU engine** |
             | **All OS (Web Bundle)** | `staredit-studio-web.html` | Zero-install single HTML file — open in any modern browser |
             | **Integrity** | `checksums.txt` | SHA-256 checksums for every package |

@@ -28,6 +28,10 @@ uniform float u_speed;
 uniform float u_intensity;
 uniform float u_beat;
 uniform float u_hue;
+uniform float u_local_time;
+uniform float u_duration;
+uniform float u_progress;
+uniform float u_aspect;
 
 vec3 hsv2rgb(vec3 c) {
   vec4 K = vec4(1.0, 2.0/3.0, 1.0/3.0, 3.0);
@@ -196,19 +200,23 @@ void main() {
   {
     id: 'prism_refract',
     name: 'Prism Refract',
-    description: 'Optical chromatic dispersion rays and warm rose/violet lens prism flares.',
+    description: 'Optical chromatic dispersion rays and warm rose/violet lens prism flares (seam-free).',
     accentHex: '#F43F5E',
     defaultUniforms: { speed: 1.1, intensity: 1.05, beatReactive: true, accentHue: 0.82 },
     fragmentGlsl: `${FRAG_HEADER}
 void main() {
   vec2 uv = (v_uv - 0.5) * vec2(u_resolution.x / max(1.0, u_resolution.y), 1.0);
   float t = u_time * u_speed;
-  float ang = atan(uv.y, uv.x);
   float rad = length(uv);
-  float rays = 0.5 + 0.5 * sin(ang * 7.0 + t * 1.2 + rad * 4.0);
-  float r = exp(-abs(rad - 0.41 - sin(t + ang * 2.0) * 0.045) * 8.5);
-  float g = exp(-abs(rad - 0.435 - sin(t + ang * 2.0) * 0.045) * 8.5);
-  float b = exp(-abs(rad - 0.46 - sin(t + ang * 2.0) * 0.045) * 8.5);
+  vec2 dir = uv / max(1e-4, rad);
+  // Seamless Chebyshev-style angular harmonics from continuous unit vector (zero atan branch cut)
+  float c2 = dir.x * dir.x - dir.y * dir.y;
+  float s2 = 2.0 * dir.x * dir.y;
+  float rays = 0.5 + 0.5 * (c2 * cos(t * 1.1 + rad * 4.0) + s2 * sin(t * 1.1 + rad * 4.0));
+  float wobble = (dir.x * cos(t * 0.9) + dir.y * sin(t * 0.9)) * 0.045;
+  float r = exp(-abs(rad - 0.41 - wobble) * 8.5);
+  float g = exp(-abs(rad - 0.435 - wobble) * 8.5);
+  float b = exp(-abs(rad - 0.46 - wobble) * 8.5);
   vec3 col = vec3(0.022, 0.018, 0.042);
   col += vec3(r * 0.92, g * 0.46, b * 0.85) * (0.52 + u_beat * 0.34) * u_intensity;
   col += hsv2rgb(vec3(fract(u_hue + rad * 0.25), 0.72, 0.9)) * rays * 0.16 * u_intensity;
@@ -268,14 +276,32 @@ export function parseGlslInfoLog(log: string): ShaderCompileDiagnostic[] {
   return diagnostics;
 }
 
+interface CachedProgram {
+  program: WebGLProgram;
+  uniforms: Map<string, WebGLUniformLocation | null>;
+}
+
+const UNIFORM_NAMES = [
+  'u_time',
+  'u_resolution',
+  'u_speed',
+  'u_intensity',
+  'u_beat',
+  'u_hue',
+  'u_local_time',
+  'u_duration',
+  'u_progress',
+  'u_aspect',
+] as const;
+
 export class WebGLShaderRenderer {
   private canvas: HTMLCanvasElement;
   private gl: WebGL2RenderingContext | null = null;
   private quadVao: WebGLVertexArrayObject | null = null;
-  private programs = new Map<string, WebGLProgram>();
-  private customProgramCache = new Map<string, { program: WebGLProgram | null; result: ShaderCompileResult }>();
+  private programs = new Map<string, CachedProgram>();
+  private customProgramCache = new Map<string, { entry: CachedProgram | null; result: ShaderCompileResult }>();
 
-  constructor(width = 960, height = 540) {
+  constructor(width = 1280, height = 720) {
     this.canvas = document.createElement('canvas');
     this.canvas.width = width;
     this.canvas.height = height;
@@ -283,7 +309,9 @@ export class WebGLShaderRenderer {
       this.gl = this.canvas.getContext('webgl2', {
         alpha: false,
         antialias: false,
-        preserveDrawingBuffer: true,
+        depth: false,
+        stencil: false,
+        preserveDrawingBuffer: false,
         powerPreference: 'high-performance',
       });
     } catch {
@@ -292,6 +320,16 @@ export class WebGLShaderRenderer {
     if (this.gl) {
       this.initQuad();
     }
+  }
+
+  private cacheUniforms(program: WebGLProgram): CachedProgram {
+    const uniforms = new Map<string, WebGLUniformLocation | null>();
+    if (this.gl) {
+      for (const name of UNIFORM_NAMES) {
+        uniforms.set(name, this.gl.getUniformLocation(program, name));
+      }
+    }
+    return { program, uniforms };
   }
 
   get isWebGL2Active(): boolean {
@@ -378,8 +416,20 @@ export class WebGLShaderRenderer {
     if (cached) return cached.result;
     const fullSource = source.includes('#version 300 es') ? source : `${FRAG_HEADER}\n${source}`;
     const built = this.buildProgram(fullSource);
-    this.customProgramCache.set(source, built);
+    const entry = built.program ? this.cacheUniforms(built.program) : null;
+    this.customProgramCache.set(source, { entry, result: built.result });
     return built.result;
+  }
+
+  preloadPreset(presetId: string): void {
+    const gl = this.gl;
+    if (!gl || !this.quadVao) return;
+    const preset = SHADER_PRESET_MAP.get(presetId) ?? SHADER_PRESETS[0];
+    if (this.programs.has(preset.id)) return;
+    const built = this.buildProgram(preset.fragmentGlsl);
+    if (built.program) {
+      this.programs.set(preset.id, this.cacheUniforms(built.program));
+    }
   }
 
   renderToContext(
@@ -388,8 +438,18 @@ export class WebGLShaderRenderer {
     height: number,
     presetId: string,
     timeSec: number,
-    uniforms: { speed: number; intensity: number; beat: number; hue: number },
+    uniforms: {
+      speed: number;
+      intensity: number;
+      beat: number;
+      hue: number;
+      localTime?: number;
+      duration?: number;
+      progress?: number;
+    },
     customGlsl?: string,
+    maxWidth = 1920,
+    maxHeight = 1080,
   ): boolean {
     const gl = this.gl;
     if (!gl || !this.quadVao) {
@@ -397,49 +457,54 @@ export class WebGLShaderRenderer {
       return false;
     }
 
-    // Cap internal shader render buffer for crisp 60fps software/hardware performance
-    const targetW = Math.min(960, Math.max(240, Math.round(width)));
-    const targetH = Math.min(540, Math.max(135, Math.round(height)));
+    // Native resolution up to maxWidth x maxHeight (adaptive DRS during live playback keeps 60fps!)
+    const targetW = Math.min(maxWidth, Math.max(240, Math.round(width)));
+    const targetH = Math.min(maxHeight, Math.max(135, Math.round(height)));
     if (this.canvas.width !== targetW || this.canvas.height !== targetH) {
       this.canvas.width = targetW;
       this.canvas.height = targetH;
     }
 
-    let program: WebGLProgram | null = null;
+    let cached: CachedProgram | null = null;
     if (customGlsl && customGlsl.trim().length > 0) {
       this.compileCustomGlsl(customGlsl);
-      program = this.customProgramCache.get(customGlsl)?.program ?? null;
+      cached = this.customProgramCache.get(customGlsl)?.entry ?? null;
     }
 
-    if (!program) {
+    if (!cached) {
       const preset = SHADER_PRESET_MAP.get(presetId) ?? SHADER_PRESETS[0];
-      program = this.programs.get(preset.id) ?? null;
-      if (!program) {
+      cached = this.programs.get(preset.id) ?? null;
+      if (!cached) {
         const built = this.buildProgram(preset.fragmentGlsl);
         if (built.program) {
-          this.programs.set(preset.id, built.program);
-          program = built.program;
+          cached = this.cacheUniforms(built.program);
+          this.programs.set(preset.id, cached);
         }
       }
     }
 
-    if (!program) {
+    if (!cached) {
       this.renderCanvas2DFallback(ctx, width, height, presetId, timeSec, uniforms);
       return false;
     }
 
     gl.viewport(0, 0, targetW, targetH);
-    gl.useProgram(program);
+    gl.useProgram(cached.program);
     gl.bindVertexArray(this.quadVao);
 
+    const loc = cached.uniforms;
     const set1f = (name: string, val: number) => {
-      const loc = gl.getUniformLocation(program, name);
-      if (loc) gl.uniform1f(loc, val);
+      const l = loc.get(name);
+      if (l) gl.uniform1f(l, val);
     };
     const set2f = (name: string, x: number, y: number) => {
-      const loc = gl.getUniformLocation(program, name);
-      if (loc) gl.uniform2f(loc, x, y);
+      const l = loc.get(name);
+      if (l) gl.uniform2f(l, x, y);
     };
+
+    const localT = uniforms.localTime ?? timeSec;
+    const dur = Math.max(0.05, uniforms.duration ?? 1);
+    const prog = uniforms.progress ?? Math.max(0, Math.min(1, localT / dur));
 
     set1f('u_time', timeSec);
     set2f('u_resolution', targetW, targetH);
@@ -447,6 +512,10 @@ export class WebGLShaderRenderer {
     set1f('u_intensity', uniforms.intensity);
     set1f('u_beat', uniforms.beat);
     set1f('u_hue', uniforms.hue);
+    set1f('u_local_time', localT);
+    set1f('u_duration', dur);
+    set1f('u_progress', prog);
+    set1f('u_aspect', targetW / Math.max(1, targetH));
 
     gl.drawArrays(gl.TRIANGLES, 0, 6);
     gl.bindVertexArray(null);
@@ -481,12 +550,12 @@ export class WebGLShaderRenderer {
 
   dispose(): void {
     if (!this.gl) return;
-    for (const prog of this.programs.values()) {
-      this.gl.deleteProgram(prog);
+    for (const item of this.programs.values()) {
+      this.gl.deleteProgram(item.program);
     }
     this.programs.clear();
     for (const item of this.customProgramCache.values()) {
-      if (item.program) this.gl.deleteProgram(item.program);
+      if (item.entry) this.gl.deleteProgram(item.entry.program);
     }
     this.customProgramCache.clear();
   }

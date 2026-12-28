@@ -82,3 +82,38 @@ export function resolveBrowserAssetUrl(
   }
   return rawUrl;
 }
+
+export function resolveProjectMediaUrl(
+  rawUrl: string | null | undefined,
+  projectId: string | null | undefined,
+  protocolOverride?: string,
+  embeddedMapOverride?: Record<string, string>,
+): string | null {
+  if (!rawUrl) return null;
+  if (rawUrl.startsWith('procedural://')) return null;
+  const direct = resolveBrowserAssetUrl(rawUrl, protocolOverride, embeddedMapOverride);
+  if (
+    rawUrl.startsWith('data:') ||
+    rawUrl.startsWith('blob:') ||
+    rawUrl.startsWith('http://') ||
+    rawUrl.startsWith('https://') ||
+    rawUrl.startsWith('/api/assets/file/') ||
+    rawUrl.startsWith('/src/assets/') ||
+    rawUrl.startsWith('/assets/')
+  ) {
+    return direct;
+  }
+  // Map relative project asset paths (e.g. "assets/song.mp3", "renders/clip.mp4")
+  // straight to the Range-capable backend asset streaming route.
+  if (projectId && isLocalServerOrigin(protocolOverride)) {
+    const cleanRel = rawUrl.replace(/\\/g, '/').replace(/^\.\//, '').replace(/^\/+/, '');
+    if (cleanRel && !cleanRel.includes('..')) {
+      const encodedPath = cleanRel
+        .split('/')
+        .map((seg) => encodeURIComponent(seg))
+        .join('/');
+      return `/api/assets/file/${encodeURIComponent(projectId)}/${encodedPath}`;
+    }
+  }
+  return direct;
+}

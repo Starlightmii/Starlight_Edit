@@ -225,32 +225,9 @@ export function sampleLut3D(
   return out;
 }
 
-const fastLut16Cache = new WeakMap<ParsedLut3D, Uint8Array>();
-
-function getFastLut16(lut: ParsedLut3D): Uint8Array {
-  const cached = fastLut16Cache.get(lut);
-  if (cached) return cached;
-  const dim = 16;
-  const table = new Uint8Array(dim * dim * dim * 3);
-  const denom = dim - 1;
-  for (let b = 0; b < dim; b++) {
-    for (let g = 0; g < dim; g++) {
-      for (let r = 0; r < dim; r++) {
-        const [or, og, ob] = sampleLut3D(lut, r / denom, g / denom, b / denom);
-        const offset = ((b << 8) | (g << 4) | r) * 3;
-        table[offset] = Math.round(or * 255);
-        table[offset + 1] = Math.round(og * 255);
-        table[offset + 2] = Math.round(ob * 255);
-      }
-    }
-  }
-  fastLut16Cache.set(lut, table);
-  return table;
-}
-
 /**
- * Applies a parsed 3D LUT directly to a 2D canvas frame buffer using a pre-baked
- * 16^3 O(1) Uint8Array lookup table for smooth 60fps real-time preview.
+ * Applies a parsed 3D LUT directly to a 2D canvas frame buffer with inlined,
+ * zero-allocation trilinear Float32Array indexing over the full .cube table.
  */
 export function applyLut3DToCanvas(
   ctx: CanvasRenderingContext2D,
@@ -263,18 +240,86 @@ export function applyLut3DToCanvas(
   try {
     const img = ctx.getImageData(0, 0, width, height);
     const data = img.data;
-    const fast = getFastLut16(lut);
+    const table = lut.table;
+    const size = lut.size;
+    const sizeM1 = size - 1;
+    const strideG = size * 3;
+    const strideB = size * size * 3;
+    const minR = lut.domainMin[0];
+    const minG = lut.domainMin[1];
+    const minB = lut.domainMin[2];
+    const invRangeR = sizeM1 / Math.max(1e-5, lut.domainMax[0] - minR);
+    const invRangeG = sizeM1 / Math.max(1e-5, lut.domainMax[1] - minG);
+    const invRangeB = sizeM1 / Math.max(1e-5, lut.domainMax[2] - minB);
+    const inv255 = 1 / 255;
     const mix = clamp01(strength);
-    const inv = 1 - mix;
+    const invMix = 1 - mix;
+    const mix255 = mix * 255;
 
     for (let i = 0; i < data.length; i += 4) {
-      const r = data[i];
-      const g = data[i + 1];
-      const b = data[i + 2];
-      const offset = (((b >> 4) << 8) | ((g >> 4) << 4) | (r >> 4)) * 3;
-      data[i] = (r * inv + fast[offset] * mix) | 0;
-      data[i + 1] = (g * inv + fast[offset + 1] * mix) | 0;
-      data[i + 2] = (b * inv + fast[offset + 2] * mix) | 0;
+      const rIn = data[i];
+      const gIn = data[i + 1];
+      const bIn = data[i + 2];
+
+      let rn = (rIn * inv255 - minR) * invRangeR;
+      if (rn < 0) rn = 0;
+      else if (rn > sizeM1) rn = sizeM1;
+      let gn = (gIn * inv255 - minG) * invRangeG;
+      if (gn < 0) gn = 0;
+      else if (gn > sizeM1) gn = sizeM1;
+      let bn = (bIn * inv255 - minB) * invRangeB;
+      if (bn < 0) bn = 0;
+      else if (bn > sizeM1) bn = sizeM1;
+
+      const r0 = rn | 0;
+      const g0 = gn | 0;
+      const b0 = bn | 0;
+      const dr = r0 < sizeM1 ? 3 : 0;
+      const dg = g0 < sizeM1 ? strideG : 0;
+      const db = b0 < sizeM1 ? strideB : 0;
+
+      const fr = rn - r0;
+      const fg = gn - g0;
+      const fb = bn - b0;
+      const ifr = 1 - fr;
+      const ifg = 1 - fg;
+      const ifb = 1 - fb;
+
+      const i000 = b0 * strideB + g0 * strideG + r0 * 3;
+      const i100 = i000 + dr;
+      const i010 = i000 + dg;
+      const i110 = i010 + dr;
+      const i001 = i000 + db;
+      const i101 = i001 + dr;
+      const i011 = i001 + dg;
+      const i111 = i011 + dr;
+
+      let c00 = table[i000] * ifr + table[i100] * fr;
+      let c10 = table[i010] * ifr + table[i110] * fr;
+      let c01 = table[i001] * ifr + table[i101] * fr;
+      let c11 = table[i011] * ifr + table[i111] * fr;
+      let out = (c00 * ifg + c10 * fg) * ifb + (c01 * ifg + c11 * fg) * fb;
+      if (out < 0) out = 0;
+      else if (out > 1) out = 1;
+      data[i] = (rIn * invMix + out * mix255 + 0.5) | 0;
+
+      c00 = table[i000 + 1] * ifr + table[i100 + 1] * fr;
+      c10 = table[i010 + 1] * ifr + table[i110 + 1] * fr;
+      c01 = table[i001 + 1] * ifr + table[i101 + 1] * fr;
+      c11 = table[i011 + 1] * ifr + table[i111 + 1] * fr;
+      out = (c00 * ifg + c10 * fg) * ifb + (c01 * ifg + c11 * fg) * fb;
+      if (out < 0) out = 0;
+      else if (out > 1) out = 1;
+      data[i + 1] = (gIn * invMix + out * mix255 + 0.5) | 0;
+
+      c00 = table[i000 + 2] * ifr + table[i100 + 2] * fr;
+      c10 = table[i010 + 2] * ifr + table[i110 + 2] * fr;
+      c01 = table[i001 + 2] * ifr + table[i101 + 2] * fr;
+      c11 = table[i011 + 2] * ifr + table[i111 + 2] * fr;
+      out = (c00 * ifg + c10 * fg) * ifb + (c01 * ifg + c11 * fg) * fb;
+      if (out < 0) out = 0;
+      else if (out > 1) out = 1;
+      data[i + 2] = (bIn * invMix + out * mix255 + 0.5) | 0;
     }
     ctx.putImageData(img, 0, 0);
   } catch {

@@ -20,3 +20,6 @@ docs/.vitepress/cache/
 release/
 release-assets/
 dist-portable/
+builds/
+rust-portable/target/
+src-tauri/target/

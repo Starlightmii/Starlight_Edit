@@ -72,6 +72,7 @@ import {
   swapStoryboardScenes,
 } from '../utils/storyboardOps';
 import { buildPixelSample, type PixelColorSample } from '../utils/pixelSampler';
+import { publishLiveTime } from '../utils/liveClock';
 import { buildWipeClipPath } from '../utils/referenceStills';
 import {
   computeLoopButtonMeta,
@@ -161,6 +162,11 @@ export const PreviewViewport: React.FC<{ isFloating?: boolean }> = ({ isFloating
   const eyedropperCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const [mediaTick, setMediaTick] = useState(0);
   const scrubBarRef = useRef<HTMLDivElement | null>(null);
+  const scrubFillRef = useRef<HTMLDivElement | null>(null);
+  const timecodeSpanRef = useRef<HTMLSpanElement | null>(null);
+  const frameCounterSpanRef = useRef<HTMLSpanElement | null>(null);
+  const compareModeRef = useRef<boolean>(false);
+  compareModeRef.current = compareMode;
   const [dragGuides, setDragGuides] = useState<{
     active: boolean;
     snapCenterX: boolean;
@@ -269,24 +275,61 @@ export const PreviewViewport: React.FC<{ isFloating?: boolean }> = ({ isFloating
     return () => cancelAnimationFrame(id);
   }, [eyedropperActive, eyedropperNormPos.x, eyedropperNormPos.y, currentTimeSec, project, sampleCanvasAtNorm]);
 
-  // Eagerly fetch & warm all project MP3 audio buffers before Play is clicked so vocals start on frame 0
+  // Eagerly fetch & warm all project MP3 audio buffers AND pre-compile GLSL shaders before Play is clicked
   useEffect(() => {
     engine.preloadAudio?.(project);
+    engine.preloadShaders?.(project);
   }, [engine, project]);
 
-  // Wall-clock anchored playback loop supporting Premiere Pro J/K/L shuttle + frame-accurate audio/caption sync
+  const [liveFps, setLiveFps] = useState<number>(0);
+  const rafSampleRef = useRef<{ frames: number; sinceMs: number }>({ frames: 0, sinceMs: 0 });
+  const lastMetricsPushRef = useRef<number>(0);
+
+  // Wall-clock anchored playback loop completely decoupled from React commits (60-144 fps in Zen/Firefox & Chrome)
   useEffect(() => {
-    if (!isPlaying) return;
+    if (!isPlaying) {
+      setLiveFps(0);
+      rafSampleRef.current = { frames: 0, sinceMs: 0 };
+      return;
+    }
     let rafId = 0;
     const initialState = useEditorStore.getState();
     let anchorPerfMs = performance.now();
     let anchorTimeSec = initialState.currentTimeSec;
-    let lastWrittenTimeSec = initialState.currentTimeSec;
+    let lastStoreWrittenTimeSec = initialState.currentTimeSec;
+    let lastRenderedTimeSec = initialState.currentTimeSec;
+    let lastStorePushMs = anchorPerfMs;
     let lastRate = initialState.playbackRate || 1;
+    rafSampleRef.current = { frames: 0, sinceMs: anchorPerfMs };
+
+    const updatePlayheadDom = (
+      sec: number,
+      proj: typeof initialState.project,
+      tcFmt: 'smpte' | 'seconds' | 'frames',
+    ) => {
+      const frame = quantizeSecondsToFrame(sec, proj.project.fps);
+      const total = quantizeSecondsToFrame(proj.project.durationSec, proj.project.fps);
+      if (timecodeSpanRef.current) {
+        timecodeSpanRef.current.textContent =
+          tcFmt === 'seconds'
+            ? `${sec.toFixed(2)}s`
+            : tcFmt === 'frames'
+              ? `f${frame}`
+              : formatTimecode(sec, proj.project.fps);
+      }
+      if (frameCounterSpanRef.current) {
+        frameCounterSpanRef.current.textContent = `f${frame}/${total}`;
+      }
+      if (scrubFillRef.current) {
+        const pct = Math.min(100, (sec / Math.max(0.1, proj.project.durationSec)) * 100);
+        scrubFillRef.current.style.width = `${pct}%`;
+      }
+    };
 
     const tick = (now: number) => {
       const state = useEditorStore.getState();
-      const shouldLoop = useSettingsStore.getState().prefs.loopPlayback;
+      const livePrefs = useSettingsStore.getState().prefs;
+      const shouldLoop = livePrefs.loopPlayback;
       const rangeStart = state.workArea ? state.workArea.inSec : 0;
       const rangeEnd = state.workArea
         ? Math.min(state.project.project.durationSec, state.workArea.outSec)
@@ -294,8 +337,9 @@ export const PreviewViewport: React.FC<{ isFloating?: boolean }> = ({ isFloating
 
       const rate = state.playbackRate || 1;
       // Re-anchor cleanly whenever the user manually scrubs, seeks, or changes J/K/L shuttle rate
-      if (Math.abs(state.currentTimeSec - lastWrittenTimeSec) > 0.08 || rate !== lastRate) {
+      if (Math.abs(state.currentTimeSec - lastStoreWrittenTimeSec) > 0.08 || rate !== lastRate) {
         anchorTimeSec = state.currentTimeSec;
+        lastStoreWrittenTimeSec = state.currentTimeSec;
         anchorPerfMs = now;
         lastRate = rate;
       }
@@ -315,8 +359,13 @@ export const PreviewViewport: React.FC<{ isFloating?: boolean }> = ({ isFloating
             anchorTimeSec = rangeStart;
             anchorPerfMs = now;
           } else {
+            const endTime = Math.max(rangeStart, rangeEnd - 0.001);
+            lastRenderedTimeSec = endTime;
+            lastStoreWrittenTimeSec = endTime;
+            updatePlayheadDom(endTime, state.project, livePrefs.timecodeFormat);
+            publishLiveTime(endTime);
+            state.setCurrentTimeSec(endTime);
             state.setIsPlaying(false);
-            state.setCurrentTimeSec(Math.max(rangeStart, rangeEnd - 0.001));
             return;
           }
         }
@@ -328,39 +377,141 @@ export const PreviewViewport: React.FC<{ isFloating?: boolean }> = ({ isFloating
             anchorTimeSec = nextTime;
             anchorPerfMs = now;
           } else {
-            state.setIsPlaying(false);
+            lastRenderedTimeSec = rangeStart;
+            lastStoreWrittenTimeSec = rangeStart;
+            updatePlayheadDom(rangeStart, state.project, livePrefs.timecodeFormat);
+            publishLiveTime(rangeStart);
             state.setCurrentTimeSec(rangeStart);
+            state.setIsPlaying(false);
             return;
           }
         }
       }
 
-      lastWrittenTimeSec = nextTime;
-      state.setCurrentTimeSec(nextTime);
+      lastRenderedTimeSec = nextTime;
+      const canvas = canvasRef.current;
+      if (canvas) {
+        const renderActionTitleZones = state.showSafeZones && livePrefs.safeZoneStyle === 'action-title';
+        const quality =
+          livePrefs.previewScale >= 1 ? 'full' : livePrefs.previewScale >= 0.75 ? 'preview' : 'thumbnail';
+        const grade = state.project.masterGrade;
+        const br = Math.max(0.2, 1 + grade.exposure * 0.45);
+        const ct = Math.max(0.4, grade.contrast);
+        const sat = Math.max(0, grade.saturation);
+        const hasFilter =
+          Math.abs(br - 1) > 0.01 || Math.abs(ct - 1) > 0.01 || Math.abs(sat - 1) > 0.01;
+        canvas.style.filter = hasFilter
+          ? `brightness(${br.toFixed(3)}) contrast(${ct.toFixed(3)}) saturate(${sat.toFixed(3)})`
+          : 'none';
+
+        const metrics = state.engine.renderFrame(state.project, nextTime, {
+          quality,
+          showSafeZones: renderActionTitleZones,
+          targetCanvas: canvas,
+          isPlaying: true,
+          useDomColorFilter: true,
+        });
+
+        if (compareModeRef.current && beforeCanvasRef.current) {
+          const rawRef = buildUnGradedReferenceProject(state.project);
+          state.engine.renderFrame(rawRef, nextTime, {
+            quality,
+            showSafeZones: false,
+            targetCanvas: beforeCanvasRef.current,
+            isPlaying: true,
+          });
+        }
+
+        // Count strictly completed renderFrame() iterations for honest live FPS telemetry
+        const sample = rafSampleRef.current;
+        sample.frames += 1;
+        if (now - sample.sinceMs >= 500) {
+          const measured = Math.round((sample.frames * 1000) / Math.max(1, now - sample.sinceMs));
+          setLiveFps(Math.max(1, Math.min(240, measured)));
+          sample.frames = 0;
+          sample.sinceMs = now;
+        }
+        if (now - lastMetricsPushRef.current >= 240) {
+          lastMetricsPushRef.current = now;
+          setLastRenderMetrics(metrics);
+        }
+        updatePlayheadDom(nextTime, state.project, livePrefs.timecodeFormat);
+      }
+
+      publishLiveTime(nextTime);
       state.engine.syncAudioPlayback(
         state.project,
         nextTime,
         !state.masterMuted && rate > 0,
       );
+      if (!state.masterMuted && rate > 0) {
+        const audioClockSec = (
+          state.engine as { getAudioClockSec?: () => number | null }
+        ).getAudioClockSec?.();
+        if (
+          typeof audioClockSec === 'number' &&
+          Number.isFinite(audioClockSec) &&
+          audioClockSec >= rangeStart &&
+          audioClockSec < rangeEnd
+        ) {
+          const drift = audioClockSec - nextTime;
+          if (Math.abs(drift) > 0.045 && Math.abs(drift) < 0.35) {
+            anchorTimeSec += drift * 0.25;
+          }
+        }
+      }
+
+      // Throttle Zustand store writes to ~4 Hz so TimelinePanel & Inspector never churn at 60 fps
+      if (now - lastStorePushMs >= 240) {
+        lastStorePushMs = now;
+        lastStoreWrittenTimeSec = nextTime;
+        state.setCurrentTimeSec(nextTime);
+      }
+
       rafId = requestAnimationFrame(tick);
     };
 
     rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
-  }, [isPlaying, setCurrentTimeSec, setIsPlaying]);
+    return () => {
+      cancelAnimationFrame(rafId);
+      const latestStoreSec = useEditorStore.getState().currentTimeSec;
+      if (
+        Math.abs(latestStoreSec - lastStoreWrittenTimeSec) <= 0.08 &&
+        Math.abs(lastRenderedTimeSec - lastStoreWrittenTimeSec) > 0.001
+      ) {
+        publishLiveTime(lastRenderedTimeSec);
+        useEditorStore.getState().setCurrentTimeSec(lastRenderedTimeSec);
+      }
+    };
+  }, [isPlaying, setCurrentTimeSec, setIsPlaying, setLastRenderMetrics]);
 
-  // Render exact deterministic frame via EngineAdapter whenever project/time/safeZones/scale change
+  // Render exact deterministic frame when paused / scrubbing / project / settings change (tick() owns playback)
   useEffect(() => {
+    if (isPlaying) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const renderActionTitleZones = showSafeZones && prefs.safeZoneStyle === 'action-title';
     const quality =
       prefs.previewScale >= 1 ? 'full' : prefs.previewScale >= 0.75 ? 'preview' : 'thumbnail';
+    const grade = project.masterGrade;
+    const br = Math.max(0.2, 1 + grade.exposure * 0.45);
+    const ct = Math.max(0.4, grade.contrast);
+    const sat = Math.max(0, grade.saturation);
+    const hasFilter =
+      Math.abs(br - 1) > 0.01 || Math.abs(ct - 1) > 0.01 || Math.abs(sat - 1) > 0.01;
+    // GPU-composited CSS filter avoids full-frame CPU ctx.filter self-copy stalls in Zen/Firefox & Chrome
+    canvas.style.filter = hasFilter
+      ? `brightness(${br.toFixed(3)}) contrast(${ct.toFixed(3)}) saturate(${sat.toFixed(3)})`
+      : 'none';
+
     const metrics = engine.renderFrame(project, currentTimeSec, {
       quality,
       showSafeZones: renderActionTitleZones,
       targetCanvas: canvas,
+      isPlaying: false,
+      useDomColorFilter: true,
     });
+    lastMetricsPushRef.current = performance.now();
     setLastRenderMetrics(metrics);
 
     if (compareMode && beforeCanvasRef.current) {
@@ -369,12 +520,14 @@ export const PreviewViewport: React.FC<{ isFloating?: boolean }> = ({ isFloating
         quality,
         showSafeZones: false,
         targetCanvas: beforeCanvasRef.current,
+        isPlaying: false,
       });
     }
   }, [
     engine,
     project,
     currentTimeSec,
+    isPlaying,
     showSafeZones,
     compareMode,
     prefs.safeZoneStyle,
@@ -552,10 +705,6 @@ export const PreviewViewport: React.FC<{ isFloating?: boolean }> = ({ isFloating
   const aspectRatioCss = `${project.project.width} / ${project.project.height}`;
   const currentFrame = quantizeSecondsToFrame(currentTimeSec, project.project.fps);
   const totalFrames = quantizeSecondsToFrame(project.project.durationSec, project.project.fps);
-  const estimatedFps =
-    lastRenderMetrics && lastRenderMetrics.renderTimeMs > 0
-      ? Math.max(1, Math.min(120, Math.round(1000 / Math.max(8, lastRenderMetrics.renderTimeMs))))
-      : 60;
 
   const formattedClock =
     prefs.timecodeFormat === 'seconds'
@@ -608,6 +757,7 @@ export const PreviewViewport: React.FC<{ isFloating?: boolean }> = ({ isFloating
   );
 
   const jumpToChapter = (timeSec: number) => {
+    publishLiveTime(timeSec);
     setCurrentTimeSec(timeSec);
     if (isPlaying && !masterMuted) {
       engine.syncAudioPlayback(project, timeSec, true);
@@ -667,7 +817,7 @@ export const PreviewViewport: React.FC<{ isFloating?: boolean }> = ({ isFloating
       {(prefs.showMonitorHud || theaterMode) && (
         <div className="h-8 px-2.5 sm:px-3.5 border-b studio-border flex items-center justify-between text-[11px] font-mono tabular-nums studio-text-muted shrink-0 select-none gap-1.5 sm:gap-2">
           <div className="flex items-center gap-1.5 min-w-0 overflow-hidden">
-            <span className="studio-accent-text font-semibold shrink-0" data-testid="timecode-readout">
+            <span ref={timecodeSpanRef} className="studio-accent-text font-semibold shrink-0" data-testid="timecode-readout">
               {formattedClock}
             </span>
             {markers.length > 0 && (
@@ -749,7 +899,7 @@ export const PreviewViewport: React.FC<{ isFloating?: boolean }> = ({ isFloating
               {project.project.width}×{project.project.height}
             </span>
             <span className="opacity-35 hidden sm:inline">·</span>
-            <span className="hidden sm:inline">
+            <span ref={frameCounterSpanRef} className="hidden sm:inline">
               f{currentFrame}/{totalFrames}
             </span>
             <span className="opacity-35">·</span>
@@ -763,7 +913,7 @@ export const PreviewViewport: React.FC<{ isFloating?: boolean }> = ({ isFloating
                         : lastRenderMetrics.backend === 'wgpu-native'
                           ? 'Rust wgpu'
                           : 'Canvas2D'
-                  } ${estimatedFps}fps`
+                  } ${isPlaying && liveFps > 0 ? `${liveFps}fps` : `${lastRenderMetrics.renderTimeMs.toFixed(1)}ms`}`
                 : 'GPU Ready'}
             </span>
             {!isFloating && (
@@ -1044,7 +1194,8 @@ export const PreviewViewport: React.FC<{ isFloating?: boolean }> = ({ isFloating
                 />
               )}
               <div
-                className="relative h-full transition-[width] duration-75"
+                ref={scrubFillRef}
+                className="relative h-full"
                 style={{
                   width: `${Math.min(100, (currentTimeSec / Math.max(0.1, project.project.durationSec)) * 100)}%`,
                   backgroundColor: 'var(--studio-accent)',

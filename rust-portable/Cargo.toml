@@ -1,9 +1,13 @@
 [package]
 name = "staredit-portable"
-version = "2.0.1"
+version = "2.0.2"
 edition = "2021"
 rust-version = "1.82"
-description = "StarEdit Studio v2.0 — Single-Binary Portable Rust Backend + Embedded Single-File HTML Video Editor (Arch Linux & Windows)"
+description = "StarEdit Studio v2.0 — Single-Binary Portable Rust Backend + Embedded Single-File HTML Video Editor (Linux, Windows & macOS)"
+
+[features]
+default = ["gpu"]
+gpu = ["dep:wgpu", "dep:bytemuck", "dep:blake3", "dep:pollster"]
 
 [[bin]]
 name = "staredit-portable"
@@ -17,6 +21,11 @@ serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 open = "5.3"
 dirs = "6.0"
+wgpu = { version = "24.0", optional = true }
+naga = { version = "24.0", features = ["wgsl-in"] }
+bytemuck = { version = "1.21", features = ["derive"], optional = true }
+blake3 = { version = "1.6", optional = true }
+pollster = { version = "0.4", optional = true }
 
 [profile.release]
 opt-level = 3

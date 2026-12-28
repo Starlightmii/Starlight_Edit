@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import {
   AlertTriangle,
   Check,
+  ChevronDown,
   Clapperboard,
   Command,
   Download,
@@ -310,51 +311,65 @@ export const TopBar: React.FC<TopBarProps> = ({
           <label className="sr-only" htmlFor="ui-style-select">
             UI Style
           </label>
-          <select
-            id="ui-style-select"
-            aria-label="UI Style"
-            value={prefs.activeCustomThemeId ? `custom:${prefs.activeCustomThemeId}` : prefs.theme}
-            onChange={(e) => {
-              const val = e.target.value;
-              if (val.startsWith('custom:')) {
-                activateCustomTheme(val.slice('custom:'.length));
-              } else {
-                applyStylePreset(val as StudioThemeId);
-              }
-            }}
-            className="hidden sm:block bg-transparent text-[11.5px] font-medium studio-text focus:outline-none cursor-pointer pr-0.5 max-w-[138px] truncate"
-          >
-            <optgroup
-              label="Studio Themes"
-              className="dark:bg-[#141417] bg-white dark:text-zinc-100 text-zinc-900"
+          <div className="relative hidden sm:inline-flex items-center gap-1.5 h-6 pl-1 pr-1 shrink-0 select-none">
+            <span
+              aria-hidden="true"
+              className="text-[11.5px] font-medium studio-text whitespace-nowrap leading-none pointer-events-none"
             >
-              {(Object.keys(STUDIO_THEMES) as StudioThemeId[]).map((id) => (
-                <option
-                  key={id}
-                  value={id}
-                  className="dark:bg-[#141417] bg-white dark:text-zinc-100 text-zinc-900"
-                >
-                  {STUDIO_THEMES[id].name}
-                </option>
-              ))}
-            </optgroup>
-            {prefs.customThemes.length > 0 && (
+              {prefs.activeCustomThemeId
+                ? `★ ${prefs.customThemes.find((c) => c.id === prefs.activeCustomThemeId)?.name ?? 'Custom'}`
+                : (STUDIO_THEMES[prefs.theme]?.name ?? prefs.theme)}
+            </span>
+            <ChevronDown
+              aria-hidden="true"
+              className="w-3 h-3 studio-text-muted pointer-events-none shrink-0"
+            />
+            <select
+              id="ui-style-select"
+              aria-label="UI Style"
+              value={prefs.activeCustomThemeId ? `custom:${prefs.activeCustomThemeId}` : prefs.theme}
+              onChange={(e) => {
+                const val = e.target.value;
+                if (val.startsWith('custom:')) {
+                  activateCustomTheme(val.slice('custom:'.length));
+                } else {
+                  applyStylePreset(val as StudioThemeId);
+                }
+              }}
+              className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+            >
               <optgroup
-                label="Custom Themes"
+                label="Studio Themes"
                 className="dark:bg-[#141417] bg-white dark:text-zinc-100 text-zinc-900"
               >
-                {prefs.customThemes.map((custom) => (
+                {(Object.keys(STUDIO_THEMES) as StudioThemeId[]).map((id) => (
                   <option
-                    key={custom.id}
-                    value={`custom:${custom.id}`}
+                    key={id}
+                    value={id}
                     className="dark:bg-[#141417] bg-white dark:text-zinc-100 text-zinc-900"
                   >
-                    ★ {custom.name}
+                    {STUDIO_THEMES[id].name}
                   </option>
                 ))}
               </optgroup>
-            )}
-          </select>
+              {prefs.customThemes.length > 0 && (
+                <optgroup
+                  label="Custom Themes"
+                  className="dark:bg-[#141417] bg-white dark:text-zinc-100 text-zinc-900"
+                >
+                  {prefs.customThemes.map((custom) => (
+                    <option
+                      key={custom.id}
+                      value={`custom:${custom.id}`}
+                      className="dark:bg-[#141417] bg-white dark:text-zinc-100 text-zinc-900"
+                    >
+                      ★ {custom.name}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+            </select>
+          </div>
 
           {themeGalleryOpen &&
             typeof document !== 'undefined' &&

@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { createPortal } from 'react-dom';
-import { resolveBrowserAssetUrl } from '../utils/runtimeEnv';
+import { resolveProjectMediaUrl } from '../utils/runtimeEnv';
 import type { Clip, Track } from '../schema/projectSchema';
 import { generateWaveformPeaks } from '../engine/audioEngine';
 import type { ClipDetailSummary } from '../utils/timelineDetails';
@@ -27,11 +27,13 @@ export interface TimelineClipHoverPreviewState {
 interface TimelineClipPreviewPopoverProps {
   preview: TimelineClipHoverPreviewState;
   tokens: TimelineThemeTokens;
+  projectId?: string;
 }
 
 export const TimelineClipPreviewPopover: React.FC<TimelineClipPreviewPopoverProps> = ({
   preview,
   tokens,
+  projectId,
 }) => {
   const { clip, trackCode, summary, visual, palette, anchorX, anchorTopY, hoverProgress, formattedHoverTime } =
     preview;
@@ -88,9 +90,9 @@ export const TimelineClipPreviewPopover: React.FC<TimelineClipPreviewPopoverProp
         style={{ background: visual.fallbackGradient }}
       >
         {/* Artwork / Media Plate / Shader / 3D Preview */}
-        {resolveBrowserAssetUrl(visual.thumbnailUrl) && (
+        {resolveProjectMediaUrl(visual.thumbnailUrl, projectId) && (
           <img
-            src={resolveBrowserAssetUrl(visual.thumbnailUrl)!}
+            src={resolveProjectMediaUrl(visual.thumbnailUrl, projectId)!}
             alt=""
             referrerPolicy="no-referrer"
             draggable={false}

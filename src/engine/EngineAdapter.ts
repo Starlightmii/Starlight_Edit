@@ -15,6 +15,8 @@ export interface RenderFrameOptions {
   quality?: RenderQuality;
   showSafeZones?: boolean;
   targetCanvas?: HTMLCanvasElement;
+  isPlaying?: boolean;
+  useDomColorFilter?: boolean;
 }
 
 export type RenderBackend = 'webgpu' | 'webgl2' | 'canvas2d' | 'wgpu-native';
@@ -148,6 +150,8 @@ export interface EngineAdapter {
   unlockAudioAndSpeech(): void;
 
   preloadAudio?(project: StarEditProject): void;
+
+  preloadShaders?(project: StarEditProject): void;
 
   syncAudioPlayback(project: StarEditProject, timeSec: number, isPlaying: boolean): void;
 

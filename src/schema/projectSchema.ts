@@ -227,6 +227,7 @@ export const MasterGradeSchema = z.object({
   exposure: z.number().min(-2).max(2).default(0),
   contrast: z.number().min(0.5).max(1.8).default(1.04),
   saturation: z.number().min(0).max(2).default(1.05),
+  temperature: z.number().min(-1).max(1).optional(),
   vignette: z.number().min(0).max(1).default(0.18),
   lift: ColorWheelSchema.default({ r: 0, g: 0, b: 0 }),
   gamma: ColorWheelSchema.default({ r: 0, g: 0, b: 0 }),

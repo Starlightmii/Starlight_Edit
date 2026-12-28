@@ -59,6 +59,33 @@ function project(p: Vec3, width: number, height: number, dist: number, fovDeg: n
   };
 }
 
+let bokehSprites: { cool: HTMLCanvasElement; warm: HTMLCanvasElement } | null = null;
+
+function getBokehSprites(): { cool: HTMLCanvasElement; warm: HTMLCanvasElement } | null {
+  if (bokehSprites) return bokehSprites;
+  if (typeof document === 'undefined') return null;
+  const makeSprite = (inner: string, mid: string): HTMLCanvasElement => {
+    const c = document.createElement('canvas');
+    c.width = 64;
+    c.height = 64;
+    const gctx = c.getContext('2d');
+    if (gctx) {
+      const g = gctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+      g.addColorStop(0, inner);
+      g.addColorStop(0.45, mid);
+      g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      gctx.fillStyle = g;
+      gctx.fillRect(0, 0, 64, 64);
+    }
+    return c;
+  };
+  bokehSprites = {
+    cool: makeSprite('rgba(224, 242, 254, 1)', 'rgba(56, 189, 248, 0.42)'),
+    warm: makeSprite('rgba(241, 245, 249, 0.85)', 'rgba(129, 140, 248, 0.35)'),
+  };
+  return bokehSprites;
+}
+
 function drawAmbientHalo(
   ctx: CanvasRenderingContext2D,
   cx: number,
@@ -464,23 +491,37 @@ export function renderScene3DPass(
       }
     }
     pts.sort((a, b) => b.z - a.z);
+    const sprites = getBokehSprites();
+    const baseAlpha = ctx.globalAlpha;
     for (const pt of pts) {
       const depthAlpha = Math.max(0.08, Math.min(0.75, 0.56 - pt.z * 0.13));
       const rad = pt.size * 2.6;
-      const g = ctx.createRadialGradient(pt.x, pt.y, 0, pt.x, pt.y, rad);
-      if (pt.cool) {
-        g.addColorStop(0, `rgba(224, 242, 254, ${depthAlpha})`);
-        g.addColorStop(0.45, `rgba(56, 189, 248, ${depthAlpha * 0.42})`);
+      if (sprites) {
+        ctx.globalAlpha = baseAlpha * depthAlpha;
+        ctx.drawImage(
+          pt.cool ? sprites.cool : sprites.warm,
+          pt.x - rad,
+          pt.y - rad,
+          rad * 2,
+          rad * 2,
+        );
       } else {
-        g.addColorStop(0, `rgba(241, 245, 249, ${depthAlpha * 0.85})`);
-        g.addColorStop(0.45, `rgba(129, 140, 248, ${depthAlpha * 0.35})`);
+        const g = ctx.createRadialGradient(pt.x, pt.y, 0, pt.x, pt.y, rad);
+        if (pt.cool) {
+          g.addColorStop(0, `rgba(224, 242, 254, ${depthAlpha})`);
+          g.addColorStop(0.45, `rgba(56, 189, 248, ${depthAlpha * 0.42})`);
+        } else {
+          g.addColorStop(0, `rgba(241, 245, 249, ${depthAlpha * 0.85})`);
+          g.addColorStop(0.45, `rgba(129, 140, 248, ${depthAlpha * 0.35})`);
+        }
+        g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, rad, 0, Math.PI * 2);
+        ctx.fill();
       }
-      g.addColorStop(1, 'rgba(0, 0, 0, 0)');
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(pt.x, pt.y, rad, 0, Math.PI * 2);
-      ctx.fill();
     }
+    ctx.globalAlpha = baseAlpha;
   } else {
     // extruded_title_3d: precision anodized titanium gyroscopic aperture rings
     drawAmbientHalo(

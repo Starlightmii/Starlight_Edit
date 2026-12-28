@@ -10,7 +10,7 @@ import { renderCinemaShowcaseScene } from './cinemaScenes';
 export interface MotionTemplateMeta {
   id: string;
   name: string;
-  category: 'Typography' | 'Glass & UI' | 'Data & 3D' | 'Audio & Captions';
+  category: 'Typography' | 'Glass & UI' | 'Data & 3D' | 'Audio & Captions' | 'Framing';
   description: string;
   defaultProps: Record<string, unknown>;
 }
@@ -161,6 +161,83 @@ export const MOTION_TEMPLATES: MotionTemplateMeta[] = [
       accentColor: '#38BDF8',
     },
   },
+  {
+    id: 'cinema_title',
+    name: 'Cinema Title Card',
+    category: 'Typography',
+    description: 'Clean unboxed film title card with Cormorant/Cinzel/Plus Jakarta typography, optional sigil, and descender-safe hairline.',
+    defaultProps: {
+      eyebrow: 'A FILM BY',
+      line1: 'starlight',
+      line2: '',
+      subtitle: '',
+      creditsLine: '',
+      sigil: '✦',
+      fontStyle: 'editorial',
+      accentColor: '#D5CEE4',
+      textColor: '#F5F3FF',
+      showDivider: false,
+      scrimOpacity: 0.35,
+      yRatio: 0.5,
+      align: 'center',
+      sizeScale: 1.0,
+    },
+  },
+  {
+    id: 'cinema_lyric',
+    name: 'Cinema Kinetic Lyric',
+    category: 'Audio & Captions',
+    description: 'Unboxed AE-style word-synced lyric choreography (no pill, no waveform) with ghost echo and smooth mask/spring motion.',
+    defaultProps: {
+      eyebrow: '',
+      text: 'I am levitating',
+      wordTimings: [],
+      ghostWord: '',
+      accentColor: '#2DD4BF',
+      textColor: '#F5F3FF',
+      fontStyle: 'editorial',
+      animation: 'mask_rise',
+      yRatio: 0.54,
+      align: 'center',
+      sizeScale: 1.0,
+      showEcho: false,
+      scrimOpacity: 0.25,
+    },
+  },
+  {
+    id: 'amv_kinetic_card',
+    name: 'AMV Kinetic Card',
+    category: 'Typography',
+    description: 'Swiss × anime AMV kinetic card with clip-mask slice reveal, monumental hollow outline echo, optical cyan/lavender snap, optional ring pulse & corner brackets.',
+    defaultProps: {
+      kicker: 'I AM',
+      text: 'LEVITATING',
+      subtext: '',
+      outlineEcho: true,
+      fontStyle: 'monumental',
+      align: 'center',
+      yRatio: 0.5,
+      sizeScale: 1.0,
+      accentColor: '#2DD4BF',
+      textColor: '#F5F3FF',
+      ringPulse: false,
+      showBrackets: false,
+      scrimOpacity: 0.24,
+    },
+  },
+  {
+    id: 'cinema_scope',
+    name: 'Cinema Scope Gate',
+    category: 'Framing',
+    description: 'Anamorphic widescreen letterbox bars with whisper-thin hairline edge that snaps sharply open on the drop.',
+    defaultProps: {
+      barRatio: 0.068,
+      openAtSec: 3.2,
+      openDurSec: 0.26,
+      color: '#04050A',
+      edgeTint: '#D5CEE4',
+    },
+  },
 ];
 
 export const MOTION_TEMPLATE_MAP = new Map(MOTION_TEMPLATES.map((t) => [t.id, t]));
@@ -270,9 +347,16 @@ function drawStudioGlassCard(
  * Clean clip-level entrance/exit envelope so outgoing & incoming motion graphics
  * NEVER double-expose ghost text across transition cuts.
  */
-function computeClipEnvelope(localTimeSec: number, durationSec: number, fadeIn = 0.28, fadeOut = 0.24): number {
-  const inEnv = evaluateEasing(clamp(localTimeSec / Math.max(0.05, fadeIn), 0, 1), 'expo_out');
-  const outEnv = evaluateEasing(clamp((durationSec - localTimeSec) / Math.max(0.05, fadeOut), 0, 1), 'cubic_in_out');
+function computeClipEnvelope(
+  localTimeSec: number,
+  durationSec: number,
+  fadeIn = 0.28,
+  fadeOut = 0.24,
+  enterEasing: 'expo_out' | `cubic-bezier(${string})` = 'expo_out',
+  exitEasing: 'cubic_in_out' | `cubic-bezier(${string})` = 'cubic_in_out',
+): number {
+  const inEnv = evaluateEasing(clamp(localTimeSec / Math.max(0.05, fadeIn), 0, 1), enterEasing);
+  const outEnv = evaluateEasing(clamp((durationSec - localTimeSec) / Math.max(0.05, fadeOut), 0, 1), exitEasing);
   return Math.min(inEnv, outEnv);
 }
 
@@ -416,6 +500,104 @@ function drawStudioCursor(
   ctx.restore();
 }
 
+const TEXT_WIDTH_CACHE = new Map<string, number>();
+
+function measureTextCached(
+  ctx: CanvasRenderingContext2D,
+  fontSpec: string,
+  trackKey: string,
+  text: string,
+): number {
+  const key = `${fontSpec}|${trackKey}|${text}`;
+  const hit = TEXT_WIDTH_CACHE.get(key);
+  if (hit !== undefined) return hit;
+  const w = ctx.measureText(text).width;
+  if (TEXT_WIDTH_CACHE.size > 2048) {
+    TEXT_WIDTH_CACHE.clear();
+  }
+  TEXT_WIDTH_CACHE.set(key, w);
+  return w;
+}
+
+function normalizeWordToken(word: string): string {
+  return word.toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+function drawDiagonalGlintOnText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  centerX: number,
+  y: number,
+  textW: number,
+  fontPx: number,
+  progress01: number,
+  accentHex: string,
+  maxAlpha: number,
+): void {
+  const t = clamp(progress01, 0, 1);
+  if (t <= 0 || t >= 1 || textW <= 1) return;
+  const gEnv = Math.sin(t * Math.PI);
+  const halfBand = Math.max(24, textW * 0.28);
+  const gx = centerX - textW * 0.5 - halfBand + t * (textW + halfBand * 2);
+  const tiltY = fontPx * 0.45;
+  const grad = ctx.createLinearGradient(gx - halfBand, y - tiltY, gx + halfBand, y + tiltY);
+  grad.addColorStop(0, 'rgba(255, 253, 248, 0)');
+  grad.addColorStop(0.38, accentHex);
+  grad.addColorStop(0.5, '#FFFDF8');
+  grad.addColorStop(0.62, accentHex);
+  grad.addColorStop(1, 'rgba(255, 253, 248, 0)');
+  ctx.save();
+  ctx.shadowBlur = 0;
+  ctx.shadowOffsetY = 0;
+  ctx.globalAlpha = ctx.globalAlpha * maxAlpha * gEnv;
+  ctx.fillStyle = grad;
+  ctx.fillText(text, centerX, y);
+  ctx.restore();
+}
+
+function fillTextCrisp(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  y: number,
+  fillStyle: string | CanvasGradient,
+  isPlaying: boolean,
+  shadowColor: string,
+  shadowBlurPx: number,
+  shadowOffsetYPx: number,
+  maxWidth?: number,
+): void {
+  if (isPlaying) {
+    // Fast hardware drop-shadow substitute during live playback (avoids CPU Gaussian shadowBlur stalls in Gecko/Skia)
+    const prevAlpha = ctx.globalAlpha;
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.62)';
+    ctx.globalAlpha = prevAlpha * 0.82;
+    const dy = Math.max(1.5, shadowOffsetYPx);
+    if (maxWidth !== undefined) {
+      ctx.fillText(text, x, y + dy, maxWidth);
+    } else {
+      ctx.fillText(text, x, y + dy);
+    }
+    ctx.globalAlpha = prevAlpha;
+    ctx.fillStyle = fillStyle;
+    if (maxWidth !== undefined) {
+      ctx.fillText(text, x, y, maxWidth);
+    } else {
+      ctx.fillText(text, x, y);
+    }
+  } else {
+    ctx.shadowColor = shadowColor;
+    ctx.shadowBlur = shadowBlurPx;
+    ctx.shadowOffsetY = shadowOffsetYPx;
+    ctx.fillStyle = fillStyle;
+    if (maxWidth !== undefined) {
+      ctx.fillText(text, x, y, maxWidth);
+    } else {
+      ctx.fillText(text, x, y);
+    }
+  }
+}
+
 export interface TemplateRenderContext {
   width: number;
   height: number;
@@ -424,6 +606,7 @@ export interface TemplateRenderContext {
   durationSec: number;
   beatPulse: number;
   bassEnergy: number;
+  isPlaying?: boolean;
 }
 
 export function renderMotionTemplate(
@@ -433,6 +616,7 @@ export function renderMotionTemplate(
   rc: TemplateRenderContext,
 ): void {
   const { width, height, aspect, localTimeSec, durationSec, beatPulse, bassEnergy } = rc;
+  const isPlaying = Boolean(rc.isPlaying);
   const safe = SAFE_ZONE_INSETS[aspect];
   const sx = width * safe.left;
   const sy = height * safe.top;
@@ -667,17 +851,19 @@ export function renderMotionTemplate(
       const y2 = sy + sh * (isLeftEditorial ? 0.535 : 0.565);
       if (localTimeSec >= slamAtSec) {
         const sinceSlam = Math.max(0, localTimeSec - slamAtSec);
-        if (sinceSlam < 1.1) {
+        const showBeam = props.showDivider === true;
+        if (showBeam && sinceSlam < 1.1) {
           const flareEnv = Math.sin(clamp(sinceSlam / 1.1, 0, 1) * Math.PI);
           const flareW = (isLeftEditorial ? sw * 0.48 : sw * 0.62) * (0.6 + sinceSlam * 0.45);
           const flareOriginX = isLeftEditorial ? anchorX + flareW * 0.38 : width * 0.5;
+          const beamY = y2 + h2Px * 0.64; // Strictly below text descenders, never across glyphs!
           ctx.save();
           ctx.globalCompositeOperation = 'screen';
           const flGrad = ctx.createLinearGradient(
             flareOriginX - flareW * 0.5,
-            y2,
+            beamY,
             flareOriginX + flareW * 0.5,
-            y2,
+            beamY,
           );
           flGrad.addColorStop(0, 'rgba(255, 255, 255, 0)');
           flGrad.addColorStop(0.35, `${accent}77`);
@@ -685,7 +871,7 @@ export function renderMotionTemplate(
           flGrad.addColorStop(0.65, `${accent}77`);
           flGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
           ctx.fillStyle = flGrad;
-          ctx.fillRect(flareOriginX - flareW * 0.5, y2 - 1.5 * scale, flareW, 3.0 * scale);
+          ctx.fillRect(flareOriginX - flareW * 0.5, beamY - 1.5 * scale, flareW, 3.0 * scale);
           ctx.restore();
         }
 
@@ -1628,6 +1814,1479 @@ export function renderMotionTemplate(
         ctx.fillText(word, cursorX, textCenterY, wScaled);
         cursorX += wScaled + spaceW * fitRatio;
       });
+      ctx.restore();
+      break;
+    }
+
+    case 'cinema_title': {
+      const eyebrow = String(props.eyebrow ?? '').trim();
+      const line1 = String(props.line1 ?? 'starlight').trim();
+      const line2 = String(props.line2 ?? '').trim();
+      const subtitle = String(props.subtitle ?? '').trim();
+      const creditsLine = String(props.creditsLine ?? '').trim();
+      const sigil = String(props.sigil ?? '').trim();
+      const fontStyle = String(props.fontStyle ?? 'editorial');
+      const textColor = String(props.textColor ?? '#F5F3FF');
+      const showDivider = Boolean(props.showDivider);
+      const scrimOpacity = typeof props.scrimOpacity === 'number' ? clamp(props.scrimOpacity, 0, 0.85) : 0.3;
+      const yRatio = typeof props.yRatio === 'number' ? clamp(props.yRatio, 0.12, 0.9) : 0.5;
+      const align = props.align === 'left' ? 'left' : props.align === 'right' ? 'right' : 'center';
+      const minSizeScale =
+        typeof props.minSizeScale === 'number' && Number.isFinite(props.minSizeScale)
+          ? clamp(props.minSizeScale, 0.2, 1.0)
+          : 0.26;
+      const sz = typeof props.sizeScale === 'number' ? clamp(props.sizeScale, minSizeScale, 2.2) : 1.0;
+
+      const env = computeClipEnvelope(
+        localTimeSec,
+        durationSec,
+        0.55,
+        0.6,
+        'cubic-bezier(0.16, 1, 0.3, 1)',
+        'cubic-bezier(0.7, 0, 0.84, 0)',
+      );
+      const enter = evaluateEasing(
+        clamp(localTimeSec / Math.min(1.1, Math.max(0.4, durationSec * 0.35)), 0, 1),
+        'cubic-bezier(0.16, 1, 0.3, 1)',
+      );
+      const anchorX = align === 'left' ? sx + sw * 0.04 : align === 'right' ? sx + sw * 0.96 : width * 0.5;
+      const centerY = height * yRatio;
+      const displayFamily =
+        fontStyle === 'monumental'
+          ? '"Cinzel", "Cormorant Garamond", Georgia, serif'
+          : fontStyle === 'modern'
+            ? '"Plus Jakarta Sans", "DM Sans", sans-serif'
+            : '"Cormorant Garamond", "Cinzel", Georgia, serif';
+
+      ctx.save();
+      ctx.globalAlpha = env;
+      ctx.textAlign = align;
+      ctx.textBaseline = 'middle';
+
+      // Soft radial legibility feather (never a box or hard edge!)
+      if (scrimOpacity > 0.02) {
+        const sc = ctx.createRadialGradient(
+          anchorX,
+          centerY,
+          Math.min(width, height) * 0.04,
+          anchorX,
+          centerY,
+          Math.max(width, height) * 0.34,
+        );
+        sc.addColorStop(0, `rgba(6, 7, 14, ${scrimOpacity * env})`);
+        sc.addColorStop(1, 'rgba(6, 7, 14, 0)');
+        ctx.fillStyle = sc;
+        ctx.fillRect(0, 0, width, height);
+      }
+
+      const h1Px = Math.round(108 * scale * sz);
+      if (sigil) {
+        const sigY = centerY - h1Px * (eyebrow ? 0.96 : 0.72);
+        const breath = 0.5 + 0.5 * Math.sin(localTimeSec * 2.1);
+        const pulse = 0.86 + 0.14 * breath + beatPulse * 0.22;
+        const haloR = 46 * scale * sz * pulse;
+        ctx.save();
+        const halo = ctx.createRadialGradient(anchorX, sigY, 1, anchorX, sigY, haloR);
+        halo.addColorStop(0, `${accent}94`);
+        halo.addColorStop(0.42, `${accent}26`);
+        halo.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = halo;
+        ctx.beginPath();
+        ctx.arc(anchorX, sigY, haloR, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Delicate diagonal hairline diamond sparkle confined strictly above text
+        const maxSafeRay = Math.min(28 * scale * sz * (0.88 + 0.16 * breath), Math.max(8, h1Px * 0.26));
+        const diagRay = maxSafeRay * 0.82;
+        const innerOff = Math.max(3, 6 * scale * sz);
+        const sparkleAlpha = clamp(env * enter * (0.34 + 0.26 * breath + beatPulse * 0.14), 0, 0.72);
+        ctx.save();
+        ctx.translate(anchorX, sigY);
+        ctx.rotate(Math.sin(localTimeSec * 0.65) * 0.08);
+        ctx.lineCap = 'round';
+        ctx.lineWidth = Math.max(0.75, 1.0 * scale * sz);
+        for (let k = 0; k < 4; k++) {
+          ctx.save();
+          ctx.rotate(Math.PI / 4 + k * (Math.PI / 2));
+          const rayGrad = ctx.createLinearGradient(innerOff, 0, innerOff + diagRay, 0);
+          rayGrad.addColorStop(0, '#FFFDF8');
+          rayGrad.addColorStop(0.48, accent);
+          rayGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+          ctx.globalAlpha = sparkleAlpha;
+          ctx.strokeStyle = rayGrad;
+          ctx.beginPath();
+          ctx.moveTo(innerOff, 0);
+          ctx.lineTo(innerOff + diagRay, 0);
+          ctx.stroke();
+          ctx.restore();
+        }
+        const dRad = (15 + 3.5 * breath) * scale * sz;
+        ctx.globalAlpha = env * enter * (0.18 + 0.14 * breath);
+        ctx.strokeStyle = accent;
+        ctx.lineWidth = Math.max(0.7, 0.85 * scale * sz);
+        ctx.beginPath();
+        ctx.moveTo(0, -dRad);
+        ctx.lineTo(dRad, 0);
+        ctx.lineTo(0, dRad);
+        ctx.lineTo(-dRad, 0);
+        ctx.closePath();
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.font = `400 ${Math.round(30 * scale * sz)}px "Cinzel", "Noto Sans Symbols 2", serif`;
+        ctx.fillStyle = '#FFFFFF';
+        ctx.globalAlpha = env * enter;
+        ctx.fillText(sigil, anchorX, sigY);
+        ctx.restore();
+      }
+
+      if (eyebrow) {
+        ctx.save();
+        ctx.font = `500 ${Math.round(16 * scale * sz)}px "Plus Jakarta Sans", "DM Sans", sans-serif`;
+        ctx.fillStyle = `${accent}E6`;
+        ctx.globalAlpha = env * enter * 0.92;
+        if ('letterSpacing' in ctx) {
+          (ctx as unknown as { letterSpacing: string }).letterSpacing = `${(6 * scale * sz).toFixed(1)}px`;
+        }
+        ctx.fillText(eyebrow.toUpperCase(), anchorX, centerY - h1Px * 0.62 - (1 - enter) * 12 * scale);
+        ctx.restore();
+      }
+
+      if (line1) {
+        const isGoldHero = textColor.trim().toLowerCase() === '#f3ddb5';
+        if (isGoldHero) {
+          ctx.save();
+          ctx.font = `${fontStyle === 'modern' ? '600' : '500'} ${h1Px}px ${displayFamily}`;
+          if ('letterSpacing' in ctx) {
+            const baseTrack = fontStyle === 'monumental' ? 14 : fontStyle === 'modern' ? 6 : 8;
+            (ctx as unknown as { letterSpacing: string }).letterSpacing = `${(baseTrack * scale * sz).toFixed(1)}px`;
+          }
+          const haloW = Math.min(sw * 0.92, ctx.measureText(line1).width);
+          const haloRx = Math.max(120 * scale * sz, haloW * 0.72);
+          const haloAlpha = (isPlaying ? 0.11 : 0.18) * env * enter;
+          ctx.translate(
+            align === 'left'
+              ? anchorX + haloW * 0.5
+              : align === 'right'
+                ? anchorX - haloW * 0.5
+                : anchorX,
+            centerY,
+          );
+          ctx.scale(1, 0.42);
+          const gHalo = ctx.createRadialGradient(0, 0, 1, 0, 0, haloRx);
+          gHalo.addColorStop(0, `rgba(243, 221, 181, ${haloAlpha})`);
+          gHalo.addColorStop(0.5, `rgba(243, 221, 181, ${haloAlpha * 0.42})`);
+          gHalo.addColorStop(1, 'rgba(243, 221, 181, 0)');
+          ctx.fillStyle = gHalo;
+          ctx.beginPath();
+          ctx.arc(0, 0, haloRx, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, centerY - h1Px * 0.78, width, h1Px * 1.62);
+        ctx.clip();
+        ctx.font = `${fontStyle === 'modern' ? '600' : '500'} ${h1Px}px ${displayFamily}`;
+        if ('letterSpacing' in ctx) {
+          const baseTrack = fontStyle === 'monumental' ? 14 : fontStyle === 'modern' ? 6 : 8;
+          const trackSettle = isPlaying ? 1 : evaluateEasing(clamp(localTimeSec / 0.68, 0, 1), 'expo_out');
+          const trackPx = Math.round(baseTrack * scale * sz + h1Px * 0.26 * (1 - trackSettle));
+          (ctx as unknown as { letterSpacing: string }).letterSpacing = `${trackPx}px`;
+        }
+        const slide = (1 - enter) * h1Px * 0.55;
+        fillTextCrisp(
+          ctx,
+          line1,
+          anchorX,
+          centerY + slide,
+          textColor,
+          isPlaying,
+          'rgba(0, 0, 0, 0.72)',
+          24 * scale,
+          Math.max(2, 6 * Math.min(1, sz)) * scale,
+          sw * 0.92,
+        );
+
+        // Restrained metallic specular light-sweep glint across line1 glyphs (0.65s -> 2.15s)
+        if (localTimeSec > 0.65 && localTimeSec < 2.15) {
+          const glintRaw = clamp((localTimeSec - 0.65) / 1.5, 0, 1);
+          const glintT = evaluateEasing(glintRaw, 'cubic_in_out');
+          const glintEnv = Math.sin(glintRaw * Math.PI);
+          const measuredLineW = Math.min(ctx.measureText(line1).width, sw * 0.92);
+          const lineStartX =
+            align === 'left'
+              ? anchorX
+              : align === 'right'
+                ? anchorX - measuredLineW
+                : anchorX - measuredLineW * 0.5;
+          const bandHalfW = Math.max(48 * scale * sz, Math.min(180 * scale, measuredLineW * 0.28));
+          const gx = lineStartX - bandHalfW + glintT * (measuredLineW + bandHalfW * 2);
+          const tiltY = h1Px * 0.45;
+          const glintGrad = ctx.createLinearGradient(
+            gx - bandHalfW,
+            centerY - tiltY,
+            gx + bandHalfW,
+            centerY + tiltY,
+          );
+          glintGrad.addColorStop(0, 'rgba(255, 253, 248, 0)');
+          glintGrad.addColorStop(0.38, accent);
+          glintGrad.addColorStop(0.5, '#FFFDF8');
+          glintGrad.addColorStop(0.62, accent);
+          glintGrad.addColorStop(1, 'rgba(255, 253, 248, 0)');
+          ctx.save();
+          ctx.shadowBlur = 0;
+          ctx.shadowOffsetY = 0;
+          ctx.globalAlpha = env * 0.38 * glintEnv;
+          ctx.fillStyle = glintGrad;
+          ctx.fillText(line1, anchorX, centerY + slide, sw * 0.92);
+          ctx.restore();
+        }
+        ctx.restore();
+      }
+
+      let cursorY = centerY + h1Px * 0.68; // Clears 'g'/'y'/'p' descenders generously!
+      if (line2) {
+        const h2Px = Math.round(52 * scale * sz);
+        ctx.save();
+        ctx.font = `italic 500 ${h2Px}px "Cormorant Garamond", Georgia, serif`;
+        ctx.globalAlpha = env * clamp((localTimeSec - 0.18) / 0.65, 0, 1);
+        fillTextCrisp(
+          ctx,
+          line2,
+          anchorX,
+          cursorY + h2Px * 0.25 + (1 - enter) * 16 * scale,
+          accent,
+          isPlaying,
+          'rgba(0, 0, 0, 0.65)',
+          16 * scale,
+          2 * scale,
+          sw * 0.9,
+        );
+        ctx.restore();
+        cursorY += h2Px * 0.95;
+      }
+
+      if (showDivider) {
+        const divProg = evaluateEasing(
+          clamp((localTimeSec - 0.25) / 0.7, 0, 1),
+          'cubic-bezier(0.16, 1, 0.3, 1)',
+        );
+        const fullW = 200 * scale * sz;
+        const lineW = fullW * divProg;
+        const centerDivX =
+          align === 'left'
+            ? anchorX + fullW * 0.5
+            : align === 'right'
+              ? anchorX - fullW * 0.5
+              : anchorX;
+        const divY = cursorY + 10 * scale;
+        if (lineW > 1) {
+          const lx = centerDivX - lineW * 0.5;
+          const grad = ctx.createLinearGradient(lx, 0, lx + lineW, 0);
+          grad.addColorStop(0, 'rgba(255,255,255,0)');
+          grad.addColorStop(0.5, `${accent}D9`);
+          grad.addColorStop(1, 'rgba(255,255,255,0)');
+          ctx.fillStyle = grad;
+          ctx.fillRect(lx, divY, lineW, Math.max(1, 1.4 * scale));
+
+          // Tiny crisp diamond glint at divider center (strictly below descenders!)
+          const dR = Math.max(2.2, 4.0 * scale * sz) * divProg;
+          const dMidY = divY + Math.max(1, 1.4 * scale) * 0.5;
+          ctx.save();
+          ctx.globalAlpha = env * divProg * 0.92;
+          ctx.fillStyle = '#FFFDF8';
+          ctx.beginPath();
+          ctx.moveTo(centerDivX, dMidY - dR);
+          ctx.lineTo(centerDivX + dR, dMidY);
+          ctx.lineTo(centerDivX, dMidY + dR);
+          ctx.lineTo(centerDivX - dR, dMidY);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
+        cursorY += 28 * scale;
+      }
+
+      if (subtitle) {
+        ctx.save();
+        const subPx = Math.round(Math.max(12 * scale, 18 * scale * sz));
+        ctx.font = `500 ${subPx}px "Plus Jakarta Sans", "DM Sans", sans-serif`;
+        if ('letterSpacing' in ctx) {
+          (ctx as unknown as { letterSpacing: string }).letterSpacing = `${(Math.max(2.2, 5 * sz) * scale).toFixed(1)}px`;
+        }
+        fillTextCrisp(
+          ctx,
+          subtitle.toUpperCase(),
+          anchorX,
+          cursorY + 14 * scale,
+          'rgba(245, 243, 255, 0.94)',
+          isPlaying,
+          'rgba(0, 0, 0, 0.92)',
+          14 * scale,
+          2 * scale,
+          sw * 0.9,
+        );
+        ctx.restore();
+        cursorY += 34 * scale;
+      }
+
+      if (creditsLine) {
+        ctx.save();
+        const credPx = Math.round(Math.max(11 * scale, 13.5 * scale * sz));
+        ctx.font = `400 ${credPx}px "Plus Jakarta Sans", "DM Sans", sans-serif`;
+        if ('letterSpacing' in ctx) {
+          (ctx as unknown as { letterSpacing: string }).letterSpacing = `${(Math.max(2.0, 4.5 * sz) * scale).toFixed(1)}px`;
+        }
+        const creditsFill = /^#[0-9a-fA-F]{6}$/.test(accent)
+          ? `${accent}E6`
+          : 'rgba(245, 243, 255, 0.94)';
+        fillTextCrisp(
+          ctx,
+          creditsLine.toUpperCase(),
+          anchorX,
+          Math.min(height - 34 * scale, cursorY + 14 * scale),
+          creditsFill,
+          isPlaying,
+          'rgba(0, 0, 0, 0.92)',
+          14 * scale,
+          2 * scale,
+          sw * 0.94,
+        );
+        ctx.restore();
+      }
+      ctx.restore();
+      break;
+    }
+
+    case 'cinema_lyric': {
+      const rawText = String(props.text ?? props.line1 ?? '').trim();
+      const eyebrow = String(props.eyebrow ?? '').trim();
+      const ghostWord = String(props.ghostWord ?? '').trim();
+      const fontStyle = String(props.fontStyle ?? 'editorial');
+      const animation = String(props.animation ?? 'mask_rise');
+      const layout =
+        props.layout === 'stacked'
+          ? 'stacked'
+          : props.layout === 'editorial_split'
+            ? 'editorial_split'
+            : 'single';
+      const showUnderline = Boolean(props.showUnderline);
+      const heroSet = new Set<string>(
+        Array.isArray(props.heroWords)
+          ? props.heroWords
+              .map((w) => normalizeWordToken(String(w ?? '')))
+              .filter(Boolean)
+          : [],
+      );
+      const textColor = String(props.textColor ?? '#F5F3FF');
+      const safeAccent = /^#[0-9a-fA-F]{6}$/.test(accent) ? accent : '#2DD4BF';
+      const yRatio = typeof props.yRatio === 'number' ? clamp(props.yRatio, 0.14, 0.92) : 0.54;
+      const align = props.align === 'left' ? 'left' : props.align === 'right' ? 'right' : 'center';
+      const sz = typeof props.sizeScale === 'number' ? clamp(props.sizeScale, 0.4, 2.1) : 1.0;
+      const showEcho = Boolean(props.showEcho);
+      const scrimOpacity = typeof props.scrimOpacity === 'number' ? clamp(props.scrimOpacity, 0, 0.75) : 0.28;
+      if (!rawText) break;
+
+      const explicitLines = rawText
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter(Boolean);
+      const allWords = explicitLines.flatMap((line) => line.split(/\s+/).filter(Boolean));
+      if (allWords.length === 0) break;
+
+      const timings = Array.isArray(props.wordTimings)
+        ? props.wordTimings.map((n) => (typeof n === 'number' && Number.isFinite(n) ? n : 0))
+        : [];
+      const env = computeClipEnvelope(
+        localTimeSec,
+        durationSec,
+        0.22,
+        0.28,
+        'cubic-bezier(0.16, 1, 0.3, 1)',
+        'cubic-bezier(0.7, 0, 0.84, 0)',
+      );
+      const anchorX = align === 'left' ? sx + sw * 0.05 : align === 'right' ? sx + sw * 0.95 : width * 0.5;
+      const cy = height * yRatio;
+      const basePx = Math.round(
+        (fontStyle === 'monumental' ? 76 : fontStyle === 'modern' ? 60 : 72) * scale * sz,
+      );
+      const family =
+        fontStyle === 'monumental'
+          ? '"Cinzel", "Cormorant Garamond", Georgia, serif'
+          : fontStyle === 'modern'
+            ? '"Plus Jakarta Sans", "DM Sans", sans-serif'
+            : '"Cormorant Garamond", "Cinzel", Georgia, serif';
+      const baseWeight =
+        fontStyle === 'editorial' ? 'italic 500' : fontStyle === 'modern' ? '600' : '500';
+      const heroFamily =
+        fontStyle === 'editorial'
+          ? '"Cinzel", "Cormorant Garamond", Georgia, serif'
+          : '"Cormorant Garamond", "Cinzel", Georgia, serif';
+      const heroWeight = fontStyle === 'editorial' ? '600' : 'italic 600';
+
+      // Build rows honoring explicit \n breaks, 'stacked', and 'editorial_split'
+      interface LyricRow {
+        words: string[];
+        isLeadIn: boolean;
+        px: number;
+        indentX: number;
+        yOffset: number;
+      }
+      const rowTexts: string[][] = [];
+      if (explicitLines.length >= 2) {
+        for (const ln of explicitLines) {
+          const ws = ln.split(/\s+/).filter(Boolean);
+          if (ws.length > 0) rowTexts.push(ws);
+        }
+      } else if (layout === 'stacked' && allWords.length >= 2) {
+        const mid = Math.ceil(allWords.length / 2);
+        rowTexts.push(allWords.slice(0, mid));
+        rowTexts.push(allWords.slice(mid));
+      } else if (layout === 'editorial_split' && allWords.length >= 2) {
+        const splitAt = allWords.length >= 4 ? Math.floor(allWords.length / 2) : allWords.length - 1;
+        rowTexts.push(allWords.slice(0, splitAt));
+        rowTexts.push(allWords.slice(splitAt));
+      } else {
+        rowTexts.push(allWords);
+      }
+
+      const rows: LyricRow[] = rowTexts.map((ws, rIdx) => {
+        const isLeadIn = layout === 'editorial_split' && rIdx === 0 && rowTexts.length >= 2;
+        const isSplitHero = layout === 'editorial_split' && rIdx > 0;
+        const px = isLeadIn
+          ? Math.max(15 * scale, Math.round(basePx * 0.38))
+          : isSplitHero
+            ? Math.round(basePx * 1.24)
+            : basePx;
+        const indentX =
+          layout === 'stacked' && rowTexts.length >= 2 && align === 'center'
+            ? (rIdx % 2 === 0 ? -18 : 18) * scale
+            : 0;
+        return { words: ws, isLeadIn, px, indentX, yOffset: 0 };
+      });
+
+      // Tight vertical stacking centered around cy (1.08x leading for stacked, airy lead-in for editorial_split)
+      if (rows.length > 1) {
+        const gaps: number[] = [];
+        let totalSpan = 0;
+        for (let r = 0; r < rows.length - 1; r++) {
+          const gap =
+            layout === 'editorial_split' && r === 0
+              ? rows[r].px * 0.95 + rows[r + 1].px * 0.68
+              : Math.max(rows[r].px, rows[r + 1].px) * 1.08;
+          gaps.push(gap);
+          totalSpan += gap;
+        }
+        let acc = -totalSpan * 0.5;
+        rows.forEach((row, r) => {
+          row.yOffset = acc;
+          if (r < gaps.length) acc += gaps[r];
+        });
+      }
+
+      ctx.save();
+      ctx.globalAlpha = env;
+
+      if (scrimOpacity > 0.02) {
+        const sc = ctx.createRadialGradient(
+          anchorX,
+          cy,
+          Math.min(width, height) * 0.03,
+          anchorX,
+          cy,
+          Math.max(width, height) * 0.36,
+        );
+        sc.addColorStop(0, `rgba(6, 7, 14, ${scrimOpacity * env})`);
+        sc.addColorStop(1, 'rgba(6, 7, 14, 0)');
+        ctx.fillStyle = sc;
+        ctx.fillRect(0, 0, width, height);
+      }
+
+      // Optional monumental low-opacity ghost word behind lyric
+      if (showEcho && (ghostWord || allWords.length > 0)) {
+        const echoLabel = (ghostWord || allWords[allWords.length - 1]).toUpperCase();
+        const echoPx = Math.round(basePx * 2.45);
+        ctx.save();
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = `500 ${echoPx}px "Cinzel", "Cormorant Garamond", Georgia, serif`;
+        if ('letterSpacing' in ctx) {
+          (ctx as unknown as { letterSpacing: string }).letterSpacing = `${(18 * scale).toFixed(1)}px`;
+        }
+        ctx.fillStyle = `${safeAccent}18`;
+        ctx.fillText(echoLabel, width * 0.5, cy - 8 * scale, width * 0.94);
+        ctx.restore();
+      }
+
+      if (eyebrow) {
+        ctx.save();
+        const topRowY = cy + rows[0].yOffset;
+        const eyeY = topRowY - rows[0].px * 0.9;
+        const eyeText = eyebrow.toUpperCase();
+        const eyePx = Math.max(18 * scale, Math.round(22 * scale * sz));
+        ctx.font = `700 ${eyePx}px "Plus Jakarta Sans", "DM Sans", sans-serif`;
+        if ('letterSpacing' in ctx) {
+          (ctx as unknown as { letterSpacing: string }).letterSpacing = `${(6 * scale).toFixed(1)}px`;
+        }
+        const eyeW = ctx.measureText(eyeText).width;
+        const eyeCenterX =
+          align === 'left'
+            ? anchorX + eyeW * 0.5
+            : align === 'right'
+              ? anchorX - eyeW * 0.5
+              : anchorX;
+        const featherR = Math.max(eyeW * 0.95 + 32 * scale, 68 * scale * sz);
+        ctx.save();
+        ctx.translate(eyeCenterX, eyeY);
+        ctx.scale(1, 0.58);
+        const eyeFeather = ctx.createRadialGradient(0, 0, 1, 0, 0, featherR);
+        eyeFeather.addColorStop(0, 'rgba(4, 5, 11, 0.80)');
+        eyeFeather.addColorStop(0.55, 'rgba(4, 5, 11, 0.38)');
+        eyeFeather.addColorStop(1, 'rgba(4, 5, 11, 0)');
+        ctx.fillStyle = eyeFeather;
+        ctx.beginPath();
+        ctx.arc(0, 0, featherR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        ctx.textAlign = align;
+        ctx.textBaseline = 'middle';
+        ctx.lineJoin = 'round';
+        ctx.strokeStyle = 'rgba(4, 5, 11, 0.72)';
+        ctx.lineWidth = Math.max(2.0 * scale, 3.0 * scale * sz);
+        ctx.strokeText(eyeText, anchorX, eyeY);
+        fillTextCrisp(
+          ctx,
+          eyeText,
+          anchorX,
+          eyeY,
+          '#FFFFFF',
+          isPlaying,
+          'rgba(0, 0, 0, 0.95)',
+          18 * scale,
+          2 * scale,
+        );
+        ctx.restore();
+      }
+
+      // Pre-measure every word per row with heroWord contrasting typography + fit strictly to sw * 0.90
+      interface MeasuredWord {
+        displayText: string;
+        globalIdx: number;
+        isHero: boolean;
+        isLeadIn: boolean;
+        fontSpec: string;
+        trackPx: number;
+        px: number;
+        width: number;
+      }
+      interface MeasuredRow {
+        row: LyricRow;
+        items: MeasuredWord[];
+        spaceW: number;
+        rawW: number;
+      }
+
+      const maxW = sw * 0.9;
+      let gCounter = 0;
+      const measuredRows: MeasuredRow[] = rows.map((row) => {
+        const items: MeasuredWord[] = row.words.map((rawWord) => {
+          const globalIdx = gCounter++;
+          const isHero = !row.isLeadIn && heroSet.has(normalizeWordToken(rawWord));
+          const displayText = row.isLeadIn ? rawWord.toUpperCase() : rawWord;
+          const px = isHero ? Math.round(row.px * 1.34) : row.px;
+          const fontSpec = row.isLeadIn
+            ? `600 ${px}px "Plus Jakarta Sans", "DM Sans", sans-serif`
+            : isHero
+              ? `${heroWeight} ${px}px ${heroFamily}`
+              : `${baseWeight} ${px}px ${family}`;
+          const baseTrack = row.isLeadIn
+            ? px * 0.34
+            : animation === 'tracking_expand'
+              ? (0.04 + 0.14 * clamp(localTimeSec / Math.max(0.4, durationSec), 0, 1)) * px
+              : fontStyle === 'monumental' || (isHero && fontStyle === 'editorial')
+                ? px * 0.1
+                : px * 0.03;
+          ctx.font = fontSpec;
+          const baseTrackKey = `${Math.round(baseTrack)}`;
+          if ('letterSpacing' in ctx) {
+            (ctx as unknown as { letterSpacing: string }).letterSpacing = `${baseTrackKey}px`;
+          }
+          const w = measureTextCached(ctx, fontSpec, baseTrackKey, displayText);
+          return {
+            displayText,
+            globalIdx,
+            isHero,
+            isLeadIn: row.isLeadIn,
+            fontSpec,
+            trackPx: baseTrack,
+            px,
+            width: w,
+          };
+        });
+        ctx.font = row.isLeadIn
+          ? `600 ${row.px}px "Plus Jakarta Sans", "DM Sans", sans-serif`
+          : `${baseWeight} ${row.px}px ${family}`;
+        const spaceW = ctx.measureText(' ').width + row.px * (row.isLeadIn ? 0.36 : 0.16);
+        const rawW =
+          items.reduce((acc, it) => acc + it.width, 0) +
+          Math.max(0, items.length - 1) * spaceW;
+        return { row, items, spaceW, rawW };
+      });
+
+      const widestRow = Math.max(1, ...measuredRows.map((mr) => mr.rawW));
+      const fit = widestRow > maxW ? maxW / widestRow : 1;
+
+      const totalWordCount = allWords.length;
+      const isSpringSlam = animation === 'spring_slam';
+      const isLantern = animation === 'lantern_rise';
+      const isMaskRise = animation === 'mask_rise';
+      const isSlashWipe = animation === 'slash_wipe';
+      const isLetterCascade = animation === 'letter_cascade';
+      const isEditorialFocus = animation === 'editorial_focus';
+      const isSplitDrift = animation === 'split_drift';
+
+      let lastRowBottomY = cy + rows[rows.length - 1].yOffset;
+      let widestDrawW = widestRow * fit;
+
+      measuredRows.forEach((mr) => {
+        const { row, items, spaceW, rawW } = mr;
+        const rowDrawW = rawW * fit;
+        const rowY = cy + row.yOffset;
+        const maxRowPx = Math.max(row.px, ...items.map((it) => it.px)) * fit;
+        lastRowBottomY = Math.max(lastRowBottomY, rowY + maxRowPx * 0.56);
+        widestDrawW = Math.max(widestDrawW, rowDrawW);
+
+        let cursorX =
+          (align === 'left'
+            ? anchorX
+            : align === 'right'
+              ? anchorX - rowDrawW
+              : anchorX - rowDrawW * 0.5) + row.indentX;
+
+        ctx.save();
+        // TRUE baseline clip-masking for mask_rise & lantern_rise (descender-safe g/y/p/j/q!)
+        if (isMaskRise || isLantern) {
+          const clipPx = Math.max(row.px, ...items.map((it) => it.px)) * fit;
+          ctx.beginPath();
+          ctx.rect(0, rowY - clipPx * 0.88, width, clipPx * 1.56);
+          ctx.clip();
+        }
+
+        ctx.textBaseline = 'middle';
+        ctx.textAlign = 'left';
+
+        items.forEach((item) => {
+          const wScaled = item.width * fit;
+          const i = item.globalIdx;
+          const trig =
+            i < timings.length
+              ? timings[i]
+              : isLantern
+                ? Math.min(i * 0.032, Math.max(0, durationSec * 0.28))
+                : (i / Math.max(1, totalWordCount)) * Math.max(0.3, durationSec * 0.65);
+          const dt = localTimeSec - trig;
+          const enterDur = isSpringSlam ? 0.233 : isLantern ? 0.52 : isSlashWipe ? 0.3 : 0.34;
+          const wEnter = evaluateEasing(
+            clamp(dt / enterDur, 0, 1),
+            isSpringSlam ? 'spring(324, 24)' : 'cubic-bezier(0.16, 1, 0.3, 1)',
+          );
+          // Stardust-dissolve staggered exit curve
+          const exitStartLag = (totalWordCount - 1 - i) * 0.028;
+          const exitRem = (durationSec - localTimeSec - exitStartLag) / 0.32;
+          const wExit = evaluateEasing(clamp(exitRem, 0, 1), 'cubic-bezier(0.7, 0, 0.84, 0)');
+          const nextTrig = i + 1 < timings.length ? timings[i + 1] : trig + 0.55;
+          const isCurrent = dt >= -0.02 && localTimeSec < nextTrig + 0.12;
+          const isPostSung = !isCurrent && dt > 0;
+          const isPreWhisper = dt < 0 && (isSplitDrift || isEditorialFocus);
+
+          const lanternDriftX = isLantern
+            ? Math.sin(localTimeSec * 1.45 + i * 1.37) * 4.5 * scale
+            : 0;
+          const activeLiftY = isCurrent ? -beatPulse * 2.5 * scale : 0;
+          const exitLiftY = (1 - wExit) * 9 * scale;
+          const offsetY =
+            (isSpringSlam
+              ? (1 - wEnter) * 24 * scale
+              : isLantern
+                ? (1 - wEnter) * 40 * scale
+                : isSplitDrift
+                  ? (i % 2 === 0 ? -1 : 1) * (1 - wEnter) * 20 * scale
+                  : isMaskRise
+                    ? (1 - wEnter) * item.px * 0.72 * fit
+                    : isEditorialFocus || isSlashWipe || isLetterCascade
+                      ? 0
+                      : (1 - wEnter) * 26 * scale) -
+            exitLiftY +
+            activeLiftY;
+
+          const heroPunch =
+            item.isHero && dt >= 0 && dt <= 0.36
+              ? Math.sin((dt / 0.36) * Math.PI) * 0.07
+              : 0;
+          const wordScale =
+            (isSpringSlam
+              ? 1.18 - 0.18 * wEnter + (isCurrent ? beatPulse * 0.045 : 0)
+              : isEditorialFocus
+                ? 1.14 - 0.14 * wEnter + (isCurrent ? beatPulse * 0.025 : 0)
+                : isLantern
+                  ? 0.94 + 0.06 * wEnter + (isCurrent ? beatPulse * 0.028 : 0)
+                  : 1.0 + (isCurrent ? beatPulse * 0.025 : 0)) + heroPunch;
+
+          const wordCenterX = cursorX + wScaled * 0.5 + lanternDriftX;
+          const wordY = rowY + offsetY;
+          const baseAlpha = isPreWhisper
+            ? 0.22
+            : isCurrent
+              ? 1.0
+              : isPostSung
+                ? 0.8
+                : clamp((dt + 0.14) / 0.2, 0, 1);
+          const wordAlpha = env * wExit * baseAlpha;
+
+          if (dt >= -0.14 || isPreWhisper) {
+            ctx.save();
+            ctx.font = item.fontSpec;
+            const cascadeExtra =
+              !isPlaying && isLetterCascade && dt >= 0
+                ? item.px * 0.24 * (1 - evaluateEasing(clamp(dt / 0.3, 0, 1), 'expo_out'))
+                : 0;
+            const trackStr = `${Math.round(item.trackPx + cascadeExtra)}`;
+            if ('letterSpacing' in ctx) {
+              (ctx as unknown as { letterSpacing: string }).letterSpacing = `${trackStr}px`;
+            }
+
+            // Subtle feathered accent tint halo behind hero word when paused (zero shadowBlur during playback!)
+            if (item.isHero && !isPlaying && wordAlpha > 0.05) {
+              ctx.save();
+              ctx.translate(wordCenterX, wordY);
+              ctx.scale(1, 0.52);
+              const hR = Math.max(wScaled * 0.72 + 24 * scale, item.px * 0.95);
+              const hh = ctx.createRadialGradient(0, 0, 1, 0, 0, hR);
+              hh.addColorStop(0, `${safeAccent}38`);
+              hh.addColorStop(1, 'rgba(0,0,0,0)');
+              ctx.globalAlpha = wordAlpha * (isCurrent ? 0.9 : 0.45);
+              ctx.fillStyle = hh;
+              ctx.beginPath();
+              ctx.arc(0, 0, hR, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.restore();
+            }
+
+            ctx.translate(wordCenterX, wordY);
+            ctx.scale(wordScale * fit, wordScale * fit);
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+
+            const wordFill = item.isLeadIn
+              ? '#EAE6F5'
+              : item.isHero || isCurrent
+                ? '#FFFFFF'
+                : isPostSung
+                  ? '#EAE6F5'
+                  : textColor;
+
+            if (isLetterCascade) {
+              // Per-character staggered emergence inside ONE outer baseline clip rect (zero per-char clip thrash!)
+              const chars = Array.from(item.displayText);
+              const charWs = chars.map((ch) => measureTextCached(ctx, item.fontSpec, trackStr, ch));
+              const fullCW = charWs.reduce((a, b) => a + b, 0);
+              let chX = -fullCW * 0.5;
+              const clipH = item.px * 1.56;
+              ctx.save();
+              ctx.beginPath();
+              ctx.rect(-fullCW * 0.5 - 6, -item.px * 0.88, fullCW + 12, clipH);
+              ctx.clip();
+              for (let c = 0; c < chars.length; c++) {
+                const cDt = dt - c * 0.026;
+                const cProg = evaluateEasing(
+                  clamp(cDt / 0.28, 0, 1),
+                  'cubic-bezier(0.16, 1, 0.3, 1)',
+                );
+                const cW = charWs[c];
+                if (cProg > 0.01) {
+                  ctx.globalAlpha = wordAlpha * clamp(cProg * 1.25, 0, 1);
+                  const cOffY = (1 - cProg) * item.px * 0.62;
+                  fillTextCrisp(
+                    ctx,
+                    chars[c],
+                    chX + cW * 0.5,
+                    cOffY,
+                    wordFill,
+                    isPlaying,
+                    isCurrent || item.isHero ? `${safeAccent}88` : 'rgba(0, 0, 0, 0.82)',
+                    (isCurrent ? 20 : 14) * scale,
+                    2 * scale,
+                  );
+                }
+                chX += cW;
+              }
+              ctx.restore();
+            } else if (isSlashWipe) {
+              // Angled -14 deg diagonal clip-matte sweep left -> right + luminous wipe-front sheen
+              const wipeP = evaluateEasing(
+                clamp(dt / 0.3, 0, 1),
+                'cubic-bezier(0.16, 1, 0.3, 1)',
+              );
+              const halfW = item.width * 0.5 + 14 * scale;
+              const halfH = item.px * 0.82;
+              const skew = Math.tan((14 * Math.PI) / 180) * halfH;
+              const edgeX = -halfW + wipeP * (halfW * 2 + skew * 2) - skew;
+              if (wipeP > 0.01) {
+                ctx.save();
+                ctx.beginPath();
+                ctx.moveTo(-halfW - skew * 2, -halfH);
+                ctx.lineTo(edgeX + skew, -halfH);
+                ctx.lineTo(edgeX - skew, halfH);
+                ctx.lineTo(-halfW - skew * 2, halfH);
+                ctx.closePath();
+                ctx.clip();
+                ctx.globalAlpha = wordAlpha;
+                fillTextCrisp(
+                  ctx,
+                  item.displayText,
+                  0,
+                  0,
+                  wordFill,
+                  isPlaying,
+                  isCurrent || item.isHero ? `${safeAccent}88` : 'rgba(0, 0, 0, 0.82)',
+                  (isCurrent ? 20 : 16) * scale,
+                  2 * scale,
+                );
+                ctx.restore();
+
+                // Thin luminous wipe-front sheen along the moving -14 deg diagonal
+                if (wipeP > 0.02 && wipeP < 0.96) {
+                  ctx.save();
+                  ctx.strokeStyle = '#FFFDF8';
+                  ctx.lineWidth = Math.max(1.4, 2.8 * scale);
+                  ctx.globalAlpha = wordAlpha * Math.sin(wipeP * Math.PI) * 0.72;
+                  ctx.beginPath();
+                  ctx.moveTo(edgeX + skew, -halfH * 0.85);
+                  ctx.lineTo(edgeX - skew, halfH * 0.85);
+                  ctx.stroke();
+                  ctx.restore();
+                }
+              }
+            } else {
+              // Dual-pass feathered optical ghost trail for editorial_focus (alpha <= 0.22, converges in 0.26s)
+              if (isEditorialFocus && dt >= 0 && dt < 0.26) {
+                const gf = 1 - dt / 0.26;
+                const gOff = 7 * scale * gf;
+                ctx.save();
+                ctx.shadowBlur = 0;
+                ctx.shadowOffsetY = 0;
+                ctx.fillStyle = '#2DD4BF';
+                ctx.globalAlpha = wordAlpha * 0.22 * gf;
+                ctx.fillText(item.displayText, -gOff, -gOff * 0.35);
+                ctx.fillStyle = '#D5CEE4';
+                ctx.globalAlpha = wordAlpha * 0.22 * gf;
+                ctx.fillText(item.displayText, gOff, gOff * 0.35);
+                ctx.restore();
+              }
+
+              // Split-channel optical prism echo during the 14f (0.233s) spring slam
+              if (isSpringSlam && dt >= 0 && dt < 0.233) {
+                const echoFade = 1 - dt / 0.233;
+                const dx = 6 * scale * echoFade;
+                const dy = (1 - wEnter) * 14 * scale + 2.5 * scale * echoFade;
+                ctx.save();
+                ctx.shadowBlur = 0;
+                ctx.shadowOffsetY = 0;
+                ctx.fillStyle = '#2DD4BF';
+                ctx.globalAlpha = wordAlpha * 0.28 * echoFade;
+                ctx.fillText(item.displayText, -dx, -dy);
+                ctx.fillStyle = '#D5CEE4';
+                ctx.globalAlpha = wordAlpha * 0.28 * echoFade;
+                ctx.fillText(item.displayText, dx, dy);
+                ctx.restore();
+              }
+
+              ctx.globalAlpha = wordAlpha;
+              fillTextCrisp(
+                ctx,
+                item.displayText,
+                0,
+                0,
+                wordFill,
+                isPlaying,
+                isCurrent || isLantern || item.isHero ? `${safeAccent}99` : 'rgba(0, 0, 0, 0.80)',
+                (isCurrent || item.isHero ? 22 : isLantern ? 18 : 16) * scale,
+                isPlaying ? 2 * scale : 4 * scale,
+              );
+            }
+
+            // Diagonal specular glint sweep on active or hero word (dt in 0..0.36s, zero shadowBlur!)
+            if ((isCurrent || item.isHero) && dt >= 0 && dt < 0.36 && wordAlpha > 0.1) {
+              ctx.globalAlpha = wordAlpha;
+              drawDiagonalGlintOnText(
+                ctx,
+                item.displayText,
+                0,
+                0,
+                item.width,
+                item.px,
+                dt / 0.36,
+                safeAccent,
+                0.42,
+              );
+            }
+
+            ctx.restore();
+
+            // Deterministic zero-allocation exit stardust motes (4 tiny dots/word when wExit < 0.90)
+            if (wExit < 0.9 && wExit > 0.02) {
+              const moteProg = 1 - wExit;
+              ctx.save();
+              ctx.shadowBlur = 0;
+              ctx.shadowOffsetY = 0;
+              for (let m = 0; m < 4; m++) {
+                const seed = i * 17.3 + m * 31.7;
+                const mx = wordCenterX + (Math.sin(seed) * 0.42) * wScaled + Math.cos(seed * 1.9) * moteProg * 14 * scale;
+                const my = wordY - moteProg * (16 + (m % 3) * 10) * scale + Math.cos(seed) * 6 * scale;
+                const mr = (1.1 + (m & 1) * 0.7) * scale * (1 - moteProg * 0.4);
+                ctx.globalAlpha = env * Math.sin(moteProg * Math.PI) * 0.55;
+                ctx.fillStyle = m % 2 === 0 ? '#FFFFFF' : safeAccent;
+                ctx.fillRect(mx - mr, my - mr, mr * 2, mr * 2);
+              }
+              ctx.restore();
+            }
+          }
+
+          cursorX += wScaled + spaceW * fit;
+        });
+
+        ctx.restore();
+      });
+
+      // Optional thin 1.6px gradient accent underline sweeping left -> right with vocal progress
+      if (showUnderline && widestDrawW > 8) {
+        const ulProg = clamp(localTimeSec / Math.max(0.2, durationSec * 0.85), 0, 1);
+        const ulW = widestDrawW * evaluateEasing(ulProg, 'cubic-bezier(0.16, 1, 0.3, 1)');
+        const ulStartX =
+          align === 'left'
+            ? anchorX
+            : align === 'right'
+              ? anchorX - widestDrawW
+              : anchorX - widestDrawW * 0.5;
+        const ulY = lastRowBottomY + 8 * scale;
+        ctx.save();
+        ctx.globalAlpha = env * 0.88;
+        const ulGrad = ctx.createLinearGradient(ulStartX, 0, ulStartX + widestDrawW, 0);
+        ulGrad.addColorStop(0, 'rgba(255, 255, 255, 0)');
+        ulGrad.addColorStop(0.25, safeAccent);
+        ulGrad.addColorStop(0.5, '#FFFDF8');
+        ulGrad.addColorStop(0.75, safeAccent);
+        ulGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.fillStyle = ulGrad;
+        ctx.fillRect(ulStartX, ulY, ulW, Math.max(1.2, 1.6 * scale));
+        ctx.restore();
+      }
+
+      // Delicate cinema-optics hairline corner L-brackets (optional, default false)
+      if (props.showFrameBrackets === true && localTimeSec < 1.35) {
+        const bIn = evaluateEasing(
+          clamp(localTimeSec / 0.36, 0, 1),
+          'cubic-bezier(0.16, 1, 0.3, 1)',
+        );
+        const bFadeOut =
+          1 -
+          evaluateEasing(
+            clamp((localTimeSec - 0.55) / 0.8, 0, 1),
+            'cubic-bezier(0.7, 0, 0.84, 0)',
+          );
+        const bAlpha = 0.42 * env * bIn * bFadeOut;
+        if (bAlpha > 0.01) {
+          const centerBracketX =
+            align === 'left'
+              ? anchorX + widestDrawW * 0.5
+              : align === 'right'
+                ? anchorX - widestDrawW * 0.5
+                : anchorX;
+          const targetHalfW = widestDrawW * 0.5 + 34 * scale * sz;
+          const targetHalfH = basePx * 0.62 + 18 * scale * sz;
+          const halfW = targetHalfW * (0.48 + 0.52 * bIn);
+          const halfH = targetHalfH * (0.48 + 0.52 * bIn);
+          const arm = Math.min(28 * scale * sz, Math.max(14 * scale, Math.min(halfW, halfH) * 0.42));
+          const x0 = centerBracketX - halfW;
+          const x1 = centerBracketX + halfW;
+          const y0 = cy - halfH;
+          const y1 = cy + halfH;
+          ctx.save();
+          ctx.globalAlpha = bAlpha;
+          ctx.strokeStyle = safeAccent;
+          ctx.lineWidth = Math.max(1.0, 1.2 * scale);
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.beginPath();
+          ctx.moveTo(x0, y0 + arm); ctx.lineTo(x0, y0); ctx.lineTo(x0 + arm, y0);
+          ctx.moveTo(x1 - arm, y0); ctx.lineTo(x1, y0); ctx.lineTo(x1, y0 + arm);
+          ctx.moveTo(x0, y1 - arm); ctx.lineTo(x0, y1); ctx.lineTo(x0 + arm, y1);
+          ctx.moveTo(x1 - arm, y1); ctx.lineTo(x1, y1); ctx.lineTo(x1, y1 - arm);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+      ctx.restore();
+      break;
+    }
+
+    case 'amv_kinetic_card': {
+      const kicker = String(props.kicker ?? '').trim();
+      const text = String(props.text ?? props.line1 ?? '').trim();
+      const subtext = String(props.subtext ?? props.line2 ?? '').trim();
+      if (!text) break;
+
+      const outlineEcho = Boolean(props.outlineEcho);
+      const fontStyle =
+        props.fontStyle === 'editorial'
+          ? 'editorial'
+          : props.fontStyle === 'modern'
+            ? 'modern'
+            : 'monumental';
+      const align = props.align === 'left' ? 'left' : props.align === 'right' ? 'right' : 'center';
+      const yRatio = typeof props.yRatio === 'number' ? clamp(props.yRatio, 0.14, 0.9) : 0.5;
+      const sz = typeof props.sizeScale === 'number' ? clamp(props.sizeScale, 0.35, 2.2) : 1.0;
+      const textColor =
+        typeof props.textColor === 'string' && props.textColor.trim()
+          ? props.textColor.trim()
+          : '#F5F3FF';
+      const safeAccent = /^#[0-9a-fA-F]{6}$/.test(accent) ? accent : '#2DD4BF';
+      const ringPulse = Boolean(props.ringPulse);
+      const showBrackets = Boolean(props.showBrackets);
+      const staggerLetters = Boolean(props.staggerLetters);
+      const trackingSnap =
+        typeof props.trackingSnap === 'boolean' ? props.trackingSnap : staggerLetters;
+      const accentBar = Boolean(props.accentBar);
+      const lightSweep =
+        typeof props.lightSweep === 'boolean' ? props.lightSweep : staggerLetters;
+      const scrimOpacity =
+        typeof props.scrimOpacity === 'number' ? clamp(props.scrimOpacity, 0, 0.6) : 0.24;
+
+      // Motion physics: sharp clip-mask slice reveal + optical snap + clean upward stardust exit
+      const enterDur = Math.min(0.3, Math.max(0.14, durationSec * 0.32));
+      const exitDur = Math.min(0.28, Math.max(0.12, durationSec * 0.28));
+      const enter = evaluateEasing(
+        clamp(localTimeSec / enterDur, 0, 1),
+        'cubic-bezier(0.16, 1, 0.3, 1)',
+      );
+      const exit = evaluateEasing(
+        clamp((durationSec - localTimeSec) / exitDur, 0, 1),
+        'cubic-bezier(0.7, 0, 0.84, 0)',
+      );
+      const env = Math.min(clamp(localTimeSec / 0.12, 0, 1), exit);
+      if (env <= 0.002) break;
+
+      const anchorX =
+        align === 'left' ? sx + sw * 0.05 : align === 'right' ? sx + sw * 0.95 : width * 0.5;
+      const cy = height * yRatio;
+      const mainPx = Math.round(
+        (fontStyle === 'monumental' ? 92 : fontStyle === 'modern' ? 84 : 90) * scale * sz,
+      );
+      const displayFamily =
+        fontStyle === 'monumental'
+          ? '"Cinzel", "Cormorant Garamond", Georgia, serif'
+          : fontStyle === 'modern'
+            ? '"Plus Jakarta Sans", "DM Sans", sans-serif'
+            : '"Cormorant Garamond", "Cinzel", Georgia, serif';
+      const mainWeight =
+        fontStyle === 'modern' ? '700' : fontStyle === 'editorial' ? 'italic 500' : '600';
+      const trackPx =
+        fontStyle === 'monumental'
+          ? mainPx * 0.11
+          : fontStyle === 'modern'
+            ? mainPx * 0.04
+            : mainPx * 0.025;
+
+      ctx.save();
+      ctx.font = `${mainWeight} ${mainPx}px ${displayFamily}`;
+      if ('letterSpacing' in ctx) {
+        (ctx as unknown as { letterSpacing: string }).letterSpacing = `${trackPx.toFixed(1)}px`;
+      }
+      const rawMainW = ctx.measureText(text).width;
+      const maxMainW = sw * 0.9;
+      const fit = rawMainW > maxMainW ? maxMainW / Math.max(1, rawMainW) : 1;
+      const drawW = rawMainW * fit;
+      const visualCenterX =
+        align === 'left'
+          ? anchorX + drawW * 0.5
+          : align === 'right'
+            ? anchorX - drawW * 0.5
+            : anchorX;
+
+      // Subtle pill-free elliptical radial scrim strictly behind typography
+      if (scrimOpacity > 0.02) {
+        ctx.save();
+        ctx.translate(visualCenterX, cy);
+        ctx.scale(1, 0.58);
+        const scR = Math.max(drawW * 0.72 + 80 * scale, Math.min(width, height) * 0.34);
+        const sc = ctx.createRadialGradient(0, 0, Math.max(1, scR * 0.08), 0, 0, scR);
+        sc.addColorStop(0, `rgba(5, 6, 12, ${scrimOpacity * env})`);
+        sc.addColorStop(1, 'rgba(5, 6, 12, 0)');
+        ctx.fillStyle = sc;
+        ctx.beginPath();
+        ctx.arc(0, 0, scR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Delicate expanding syllable hairline ring pulse during first 0.45s (zero filled flash!)
+      if (ringPulse && localTimeSec >= 0 && localTimeSec < 0.45) {
+        const rpRaw = clamp(localTimeSec / 0.45, 0, 1);
+        const rp = evaluateEasing(rpRaw, 'cubic-bezier(0.16, 1, 0.3, 1)');
+        const rpAlpha = (1 - rpRaw) * env * 0.62;
+        if (rpAlpha > 0.01) {
+          const rStart = mainPx * 0.52;
+          const rEnd = Math.max(drawW * 0.64, mainPx * 1.95);
+          const rNow = rStart + (rEnd - rStart) * rp;
+          ctx.save();
+          ctx.strokeStyle = safeAccent;
+          ctx.lineWidth = Math.max(1.0, 1.5 * scale);
+          ctx.globalAlpha = rpAlpha;
+          ctx.beginPath();
+          ctx.arc(visualCenterX, cy, rNow, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.globalAlpha = rpAlpha * 0.32;
+          ctx.lineWidth = Math.max(0.75, 1.0 * scale);
+          ctx.beginPath();
+          ctx.arc(visualCenterX, cy, rNow * 1.24, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      // Monumental counter-drifting hollow-outlined strokeText echo anchored cleanly around visualCenterX
+      if (outlineEcho) {
+        const echoPx = Math.round(mainPx * 1.85);
+        const echoDir = align === 'left' ? 1 : align === 'right' ? -1 : 1;
+        const driftNorm = localTimeSec / Math.max(0.4, durationSec) - 0.5;
+        const echoDriftX = echoDir * driftNorm * 44 * scale * sz;
+        ctx.save();
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = `${fontStyle === 'modern' ? '700' : '500'} ${echoPx}px ${displayFamily}`;
+        if ('letterSpacing' in ctx) {
+          (ctx as unknown as { letterSpacing: string }).letterSpacing = `${(echoPx * 0.08).toFixed(1)}px`;
+        }
+        ctx.globalAlpha = env * 0.96;
+        ctx.lineJoin = 'round';
+        ctx.lineWidth = Math.max(1.0, 1.4 * scale);
+        ctx.strokeStyle = 'rgba(213, 206, 228, 0.28)';
+        ctx.strokeText(text, visualCenterX + echoDriftX, cy - 4 * scale, width * 0.96);
+        ctx.restore();
+      }
+
+      // Tiny wide-tracked uppercase kicker above main word with opposing horizontal lead-in
+      if (kicker) {
+        const kickerPx = Math.round(Math.max(14 * scale, 18 * scale * sz));
+        const kickerLeadX = (align === 'right' ? 26 : -26) * scale * (1 - enter);
+        const kickerY = cy - mainPx * 0.94 - (1 - enter) * 14 * scale - (1 - exit) * 10 * scale;
+        const kickerText = kicker.toUpperCase();
+        ctx.save();
+        ctx.font = `700 ${kickerPx}px "Plus Jakarta Sans", "DM Sans", sans-serif`;
+        if ('letterSpacing' in ctx) {
+          (ctx as unknown as { letterSpacing: string }).letterSpacing = `${(Math.max(4, 6.5 * sz) * scale).toFixed(1)}px`;
+        }
+        const kW = ctx.measureText(kickerText).width;
+        const kCx =
+          (align === 'left'
+            ? anchorX + kW * 0.5
+            : align === 'right'
+              ? anchorX - kW * 0.5
+              : anchorX) + kickerLeadX;
+        const kFeatherR = Math.max(kW * 0.85 + 24 * scale, 56 * scale * sz);
+        ctx.save();
+        ctx.translate(kCx, kickerY);
+        ctx.scale(1, 0.52);
+        const kf = ctx.createRadialGradient(0, 0, 1, 0, 0, kFeatherR);
+        kf.addColorStop(0, `rgba(4, 5, 11, ${0.58 * env})`);
+        kf.addColorStop(1, 'rgba(4, 5, 11, 0)');
+        ctx.fillStyle = kf;
+        ctx.beginPath();
+        ctx.arc(0, 0, kFeatherR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        ctx.textAlign = align;
+        ctx.textBaseline = 'middle';
+        ctx.globalAlpha = env * clamp((localTimeSec + 0.04) / 0.22, 0, 1);
+        fillTextCrisp(
+          ctx,
+          kickerText,
+          anchorX + kickerLeadX,
+          kickerY,
+          '#FFFFFF',
+          isPlaying,
+          'rgba(0, 0, 0, 0.92)',
+          16 * scale,
+          2 * scale,
+          sw * 0.9,
+        );
+        ctx.restore();
+      }
+
+      // Invisible horizontal clip-mask slice reveal + 1.28 -> 1.0 velocity settle + trackingSnap + staggerLetters
+      const mainScale = 1.28 - 0.28 * enter + beatPulse * 0.025;
+      const sliceOffsetY = (1 - enter) * mainPx * 0.95 - (1 - exit) * mainPx * 0.72;
+      const snapExtraTrack =
+        !isPlaying && trackingSnap
+          ? mainPx * 0.3 * (1 - evaluateEasing(clamp(localTimeSec / 0.24, 0, 1), 'expo_out'))
+          : 0;
+      const activeTrackPx = Math.round(trackPx + snapExtraTrack);
+      const activeTrackKey = `${activeTrackPx}`;
+      const mainFontSpec = `${mainWeight} ${mainPx}px ${displayFamily}`;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, cy - mainPx * 1.02, width, mainPx * 2.04);
+      ctx.clip();
+      ctx.font = mainFontSpec;
+      if ('letterSpacing' in ctx) {
+        (ctx as unknown as { letterSpacing: string }).letterSpacing = `${activeTrackKey}px`;
+      }
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.translate(visualCenterX, cy + (staggerLetters ? -(1 - exit) * mainPx * 0.72 : sliceOffsetY));
+      const dynamicMainW = measureTextCached(ctx, mainFontSpec, activeTrackKey, text);
+      const activeFit = dynamicMainW > maxMainW ? maxMainW / Math.max(1, dynamicMainW) : fit;
+      ctx.scale((staggerLetters ? 1 + beatPulse * 0.025 : mainScale) * activeFit, (staggerLetters ? 1 + beatPulse * 0.025 : mainScale) * activeFit);
+
+      const fgFill = localTimeSec < 0.18 ? '#FFFFFF' : textColor;
+
+      if (staggerLetters) {
+        const chars = Array.from(text);
+        const charWs = chars.map((ch) => measureTextCached(ctx, mainFontSpec, activeTrackKey, ch));
+        const totalCW = charWs.reduce((a, b) => a + b, 0);
+        let chX = -totalCW * 0.5;
+        for (let c = 0; c < chars.length; c++) {
+          const cW = charWs[c];
+          const cDt = localTimeSec - c * 0.02;
+          const cEnter = evaluateEasing(
+            clamp(cDt / 0.24, 0, 1),
+            'cubic-bezier(0.16, 1, 0.3, 1)',
+          );
+          if (cEnter > 0.01) {
+            const cOffY = (1 - cEnter) * mainPx * 0.78;
+            ctx.globalAlpha = env * clamp(cEnter * 1.25, 0, 1);
+            if (isPlaying) {
+              ctx.fillStyle = 'rgba(3, 4, 10, 0.90)';
+              ctx.fillText(chars[c], chX + cW * 0.5, cOffY + 2.5 * scale);
+              ctx.fillStyle = cDt < 0.18 ? '#FFFFFF' : textColor;
+              ctx.fillText(chars[c], chX + cW * 0.5, cOffY);
+            } else {
+              ctx.save();
+              ctx.shadowColor = 'rgba(3, 4, 10, 0.90)';
+              ctx.shadowBlur = 22 * scale;
+              ctx.shadowOffsetY = 3 * scale;
+              ctx.fillStyle = 'rgba(3, 4, 10, 0.90)';
+              ctx.fillText(chars[c], chX + cW * 0.5, cOffY);
+              ctx.restore();
+              ctx.save();
+              ctx.shadowColor = `${safeAccent}44`;
+              ctx.shadowBlur = 14 * scale;
+              ctx.shadowOffsetY = 0;
+              ctx.fillStyle = cDt < 0.18 ? '#FFFFFF' : textColor;
+              ctx.fillText(chars[c], chX + cW * 0.5, cOffY);
+              ctx.restore();
+            }
+          }
+          chX += cW;
+        }
+      } else {
+        if (localTimeSec >= 0 && localTimeSec < 0.18) {
+          const snapFade = 1 - localTimeSec / 0.18;
+          const dx = 5 * scale * snapFade;
+          const dy = 1.6 * scale * snapFade;
+          ctx.save();
+          ctx.shadowBlur = 0;
+          ctx.shadowOffsetY = 0;
+          ctx.fillStyle = '#2DD4BF';
+          ctx.globalAlpha = env * 0.34 * snapFade;
+          ctx.fillText(text, -dx, -dy);
+          ctx.fillStyle = '#D5CEE4';
+          ctx.globalAlpha = env * 0.34 * snapFade;
+          ctx.fillText(text, dx, dy);
+          ctx.restore();
+        }
+
+        ctx.globalAlpha = env;
+        if (isPlaying) {
+          ctx.fillStyle = 'rgba(3, 4, 10, 0.90)';
+          ctx.fillText(text, 0, 2.5 * scale);
+          ctx.fillStyle = fgFill;
+          ctx.fillText(text, 0, 0);
+        } else {
+          ctx.save();
+          ctx.shadowColor = 'rgba(3, 4, 10, 0.90)';
+          ctx.shadowBlur = 24 * scale;
+          ctx.shadowOffsetY = 3 * scale;
+          ctx.fillStyle = 'rgba(3, 4, 10, 0.90)';
+          ctx.fillText(text, 0, 0);
+          ctx.restore();
+          ctx.save();
+          ctx.shadowColor = `${safeAccent}44`;
+          ctx.shadowBlur = 16 * scale;
+          ctx.shadowOffsetY = 0;
+          ctx.fillStyle = fgFill;
+          ctx.fillText(text, 0, 0);
+          ctx.restore();
+        }
+      }
+
+      // Optional diagonal specular light sweep (0.10 -> 0.62s, zero shadowBlur!)
+      if (lightSweep && localTimeSec >= 0.1 && localTimeSec <= 0.62) {
+        ctx.globalAlpha = env;
+        drawDiagonalGlintOnText(
+          ctx,
+          text,
+          0,
+          0,
+          dynamicMainW,
+          mainPx,
+          (localTimeSec - 0.1) / 0.52,
+          safeAccent,
+          0.42,
+        );
+      }
+      ctx.restore();
+
+      // Optional thin 2px gradient accent bar shooting beneath text at cy + mainPx * 0.62
+      if (accentBar && drawW > 8) {
+        const barProg = evaluateEasing(
+          clamp((localTimeSec - 0.06) / 0.34, 0, 1),
+          'cubic-bezier(0.16, 1, 0.3, 1)',
+        );
+        const barFullW = Math.min(sw * 0.86, drawW + 28 * scale * sz);
+        const barW = barFullW * barProg;
+        const barStartX =
+          align === 'left'
+            ? anchorX
+            : align === 'right'
+              ? anchorX - barFullW
+              : visualCenterX - barFullW * 0.5;
+        const barY = cy + mainPx * 0.62;
+        ctx.save();
+        ctx.globalAlpha = env * 0.92;
+        const barGrad = ctx.createLinearGradient(barStartX, 0, barStartX + barFullW, 0);
+        barGrad.addColorStop(0, 'rgba(255, 255, 255, 0)');
+        barGrad.addColorStop(0.2, safeAccent);
+        barGrad.addColorStop(0.5, '#FFFDF8');
+        barGrad.addColorStop(0.8, safeAccent);
+        barGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.fillStyle = barGrad;
+        ctx.fillRect(barStartX, barY, barW, Math.max(1.5, 2.0 * scale));
+        ctx.restore();
+      }
+
+      // Optional compact italic secondary word below
+      if (subtext) {
+        const subEnter = evaluateEasing(
+          clamp((localTimeSec - 0.08) / 0.32, 0, 1),
+          'cubic-bezier(0.16, 1, 0.3, 1)',
+        );
+        const subPx = Math.round(Math.max(18 * scale, 34 * scale * sz));
+        const subY = cy + mainPx * 0.7 + (1 - subEnter) * 14 * scale - (1 - exit) * 8 * scale;
+        ctx.save();
+        ctx.font = `italic 500 ${subPx}px "Cormorant Garamond", Georgia, serif`;
+        ctx.textAlign = align;
+        ctx.textBaseline = 'middle';
+        ctx.globalAlpha = env * subEnter * 0.96;
+        fillTextCrisp(
+          ctx,
+          subtext,
+          anchorX,
+          subY,
+          safeAccent,
+          isPlaying,
+          'rgba(0, 0, 0, 0.88)',
+          14 * scale,
+          2 * scale,
+          sw * 0.9,
+        );
+        ctx.restore();
+      }
+
+      // Optional delicate corner L-brackets opening outward on entry
+      if (showBrackets && localTimeSec < 1.35) {
+        const bIn = evaluateEasing(
+          clamp(localTimeSec / 0.36, 0, 1),
+          'cubic-bezier(0.16, 1, 0.3, 1)',
+        );
+        const bFadeOut =
+          1 -
+          evaluateEasing(
+            clamp((localTimeSec - 0.55) / 0.8, 0, 1),
+            'cubic-bezier(0.7, 0, 0.84, 0)',
+          );
+        const bAlpha = 0.42 * env * bIn * bFadeOut;
+        if (bAlpha > 0.01) {
+          const targetHalfW = drawW * 0.5 + 36 * scale * sz;
+          const targetHalfH = mainPx * 0.64 + 18 * scale * sz;
+          const halfW = targetHalfW * (0.48 + 0.52 * bIn);
+          const halfH = targetHalfH * (0.48 + 0.52 * bIn);
+          const arm = Math.min(28 * scale * sz, Math.max(14 * scale, Math.min(halfW, halfH) * 0.42));
+          const x0 = visualCenterX - halfW;
+          const x1 = visualCenterX + halfW;
+          const y0 = cy - halfH;
+          const y1 = cy + halfH;
+          ctx.save();
+          ctx.globalAlpha = bAlpha;
+          ctx.strokeStyle = safeAccent;
+          ctx.lineWidth = Math.max(1.0, 1.2 * scale);
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.beginPath();
+          ctx.moveTo(x0, y0 + arm); ctx.lineTo(x0, y0); ctx.lineTo(x0 + arm, y0);
+          ctx.moveTo(x1 - arm, y0); ctx.lineTo(x1, y0); ctx.lineTo(x1, y0 + arm);
+          ctx.moveTo(x0, y1 - arm); ctx.lineTo(x0, y1); ctx.lineTo(x0 + arm, y1);
+          ctx.moveTo(x1 - arm, y1); ctx.lineTo(x1, y1); ctx.lineTo(x1, y1 - arm);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      ctx.restore();
+      break;
+    }
+
+    case 'cinema_scope': {
+      const barRatio =
+        typeof props.barRatio === 'number' ? clamp(props.barRatio, 0, 0.25) : 0.068;
+      const openAtSec =
+        typeof props.openAtSec === 'number' && Number.isFinite(props.openAtSec)
+          ? props.openAtSec
+          : Math.max(0, durationSec - 0.3);
+      const openDurSec =
+        typeof props.openDurSec === 'number' && props.openDurSec > 0.01
+          ? props.openDurSec
+          : 0.26;
+      const color = typeof props.color === 'string' && props.color.trim() ? props.color.trim() : '#04050A';
+      const edgeTint =
+        typeof props.edgeTint === 'string' && props.edgeTint.trim()
+          ? props.edgeTint.trim()
+          : '#D5CEE4';
+
+      const openProg =
+        localTimeSec >= openAtSec
+          ? evaluateEasing(clamp((localTimeSec - openAtSec) / openDurSec, 0, 1), 'expo_out')
+          : 0;
+      const barH = Math.round(height * barRatio * (1 - openProg));
+      if (barH <= 0) break;
+
+      ctx.save();
+      ctx.fillStyle = color;
+      ctx.fillRect(0, 0, width, barH);
+      ctx.fillRect(0, height - barH, width, barH);
+
+      const lineAlpha = 0.22 * (1 - openProg);
+      if (lineAlpha > 0.005) {
+        ctx.globalAlpha = lineAlpha;
+        ctx.fillStyle = edgeTint;
+        const lh = Math.max(1, scale);
+        ctx.fillRect(0, barH - lh, width, lh);
+        ctx.fillRect(0, height - barH, width, lh);
+      }
       ctx.restore();
       break;
     }

@@ -4,7 +4,7 @@ import { EQ_BANDS, normalizeMasterEq } from '../utils/parametricEq';
 import {
   decodeDataUriToArrayBuffer,
   getEmbeddedAssetDataUri,
-  resolveBrowserAssetUrl,
+  resolveProjectMediaUrl,
 } from '../utils/runtimeEnv';
 
 export interface AudioClipPlaybackParams {
@@ -104,7 +104,8 @@ export function shouldUseProceduralBgmFallback(
     activeBgmAssetPath.startsWith('blob:') ||
     activeBgmAssetPath.startsWith('/api/assets/file/') ||
     activeBgmAssetPath.startsWith('/assets/') ||
-    activeBgmAssetPath.startsWith('/src/assets/');
+    activeBgmAssetPath.startsWith('/src/assets/') ||
+    /\.(mp3|wav|m4a|ogg|aac|flac|opus)$/i.test(activeBgmAssetPath);
   return !isFileBacked;
 }
 
@@ -416,15 +417,26 @@ export class StudioAudioEngine {
     osc.stop(now + 0.15);
   }
 
-  private isPlayableAudioUrl(path: string): boolean {
-    if (!resolveBrowserAssetUrl(path)) return false;
-    return (
+  private isPlayableAudioUrl(path: string, projectId?: string): boolean {
+    return Boolean(this.resolveAudioUrl(path, projectId));
+  }
+
+  private resolveAudioUrl(path: string, projectId?: string): string | null {
+    if (!path || path.startsWith('procedural://')) return null;
+    if (
       path.startsWith('data:audio/') ||
       path.startsWith('blob:') ||
       path.startsWith('/api/assets/file/') ||
       path.startsWith('/assets/') ||
       path.startsWith('/src/assets/')
-    );
+    ) {
+      return resolveProjectMediaUrl(path, projectId);
+    }
+    // Project-relative audio file (e.g. "assets/song.mp3") served via Range-capable backend route
+    if (/\.(mp3|wav|m4a|ogg|aac|flac|opus)$/i.test(path)) {
+      return resolveProjectMediaUrl(path, projectId);
+    }
+    return null;
   }
 
   private loadAudioArrayBuffer(url: string): Promise<ArrayBuffer> {
@@ -691,20 +703,18 @@ export class StudioAudioEngine {
    * so every voice dialog clip enters on the exact millisecond with zero network decode lag.
    */
   preloadProjectAudio(project: StarEditProject): void {
-    const key = project.assets
-      .filter((a) => this.isPlayableAudioUrl(a.path))
-      .map((a) => a.path)
-      .sort()
-      .join('|');
+    const pid = project.project.id;
+    const resolvedUrls = project.assets
+      .map((a) => this.resolveAudioUrl(a.path, pid))
+      .filter((u): u is string => Boolean(u));
+    const key = resolvedUrls.slice().sort().join('|');
     if (!key || key === this.preloadedProjectKey) return;
     this.preloadedProjectKey = key;
-    for (const asset of project.assets) {
-      if (this.isPlayableAudioUrl(asset.path)) {
-        if (this.ctx) {
-          this.prefetchAudioBuffer(asset.path);
-        } else {
-          this.warmRawAudioFetch(asset.path);
-        }
+    for (const url of resolvedUrls) {
+      if (this.ctx) {
+        this.prefetchAudioBuffer(url);
+      } else {
+        this.warmRawAudioFetch(url);
       }
     }
   }
@@ -760,10 +770,11 @@ export class StudioAudioEngine {
         if (localTime < 0 || localTime >= clip.durationSec) continue;
 
         const asset = clip.assetId ? project.assets.find((a) => a.id === clip.assetId) : undefined;
-        if (asset && this.isPlayableAudioUrl(asset.path)) {
+        const resolvedUrl = asset ? this.resolveAudioUrl(asset.path, project.project.id) : null;
+        if (asset && resolvedUrl) {
           if (track.bus === 'bgm') hasActiveBufferBgm = true;
           currentlyActiveBufferIds.add(clip.id);
-          const buffer = this.prefetchAudioBuffer(asset.path);
+          const buffer = this.prefetchAudioBuffer(resolvedUrl);
           if (buffer) {
             const busDuck = track.bus === 'bgm' ? duckFactor : 1.0;
             const params = computeAudioClipPlaybackParams(
@@ -1140,6 +1151,37 @@ export class StudioAudioEngine {
     this.activeNodes.clear();
   }
 
+  /**
+   * Returns the active WebAudio hardware-synced timeline timestamp using
+   * AudioContext.getOutputTimestamp().contextTime when supported so visual rAF
+   * stays locked to real audio output without blocking.
+   */
+  getPlaybackClockSec(): number | null {
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== 'running' || this.activeNodes.size === 0) return null;
+    const outputTs =
+      typeof ctx.getOutputTimestamp === 'function' ? ctx.getOutputTimestamp() : null;
+    const hwTime =
+      outputTs &&
+      typeof outputTs.contextTime === 'number' &&
+      Number.isFinite(outputTs.contextTime) &&
+      outputTs.contextTime > 0
+        ? outputTs.contextTime
+        : ctx.currentTime;
+    let chosen: ActiveAudioNodeEntry | null = null;
+    for (const entry of this.activeNodes.values()) {
+      if (entry.clipId === '__preview_vo__') continue;
+      if (!entry.isDialogue) {
+        chosen = entry;
+        break;
+      }
+      if (!chosen) chosen = entry;
+    }
+    if (!chosen) return null;
+    const elapsedCtx = Math.max(0, hwTime - chosen.ctxStartTimeSec);
+    return chosen.startedAtSec + elapsedCtx * chosen.playbackRate;
+  }
+
   stop(): void {
     this.stopActiveBufferNodes();
     this.cancelVoiceovers();
@@ -1204,8 +1246,9 @@ export class StudioAudioEngine {
       for (const clip of track.clips) {
         if (clip.disabled || !clip.assetId) continue;
         const asset = project.assets.find((a) => a.id === clip.assetId);
-        if (asset && this.isPlayableAudioUrl(asset.path)) {
-          uniqueUrls.add(asset.path);
+        const resolved = asset ? this.resolveAudioUrl(asset.path, project.project.id) : null;
+        if (resolved) {
+          uniqueUrls.add(resolved);
         }
       }
     }
@@ -1260,8 +1303,9 @@ export class StudioAudioEngine {
         const clipEnd = Math.min(safeDur, clip.startSec + clip.durationSec);
         const playDur = Math.max(0.05, clipEnd - clipStart);
 
-        if (asset && this.isPlayableAudioUrl(asset.path)) {
-          const buf = decodedMap.get(asset.path);
+        const resolvedClipUrl = asset ? this.resolveAudioUrl(asset.path, project.project.id) : null;
+        if (asset && resolvedClipUrl) {
+          const buf = decodedMap.get(resolvedClipUrl);
           if (!buf) continue;
           const playbackRate = Math.max(0.25, Math.min(4.0, clip.speed ?? 1.0));
           const isDialogue = track.bus === 'dialogue';
